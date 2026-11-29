@@ -1,0 +1,95 @@
+🌟 Novità della Versione 2.0.13
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 29/11/2026. GitHub `v2.0.13` / `app-v2.0.13`. Il commit corto e il numero DataStore si aggiungono quando esistono. Prima: 2.0.12 il 28/11/2026, GitHub `v2.0.12` / `app-v2.0.12`, commit `0f55495`, DataStore #13344 via #13345 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.13
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.13
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Un PDF con un byte vuoto tra le lettere, come una ricevuta, ha le righe nel lettore. Invio sul pulsante Leggi documento, o un clic, lo apre. Prima le righe erano zero. A schermo e a voce ci sono le parole, la data e il numero. Descrivi immagine resta sul marchio. Vale per la Standalone e per l'Add-on.
+- Il riproduttore, Scrivi nel PDF, Taglia e unisci, Converti, le immagini e PDF e testo restano finestre a sé. La musica continua. Alt+Tab torna alla finestra principale, oppure un clic su di essa. NVDA non dice che non è disponibile. Non c'è un numero massimo di finestre. Il programma è uno solo, dalla 1.7.4: un secondo avvio consegna il file a quello già aperto. Una sola analisi alla volta: «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» Una domanda breve ferma le altre finestre solo finché si risponde. La fotocamera resta da sola, finché la si chiude. Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice a che punto sei, sulla durata: «In riproduzione. Sei a …, su ….» Vale per la Standalone e per l'Add-on.
+- In Scrivi nel PDF, se a destra della voce c'è un riquadro vuoto, la prima lettera lo dice subito, a voce e a schermo: «Il dato è nel riquadro a destra della voce.» Il dato va in quel riquadro. Due scritte distanti pochi punti restano due righe. Se la riga esce dalla pagina, due bip e lo Stato dice: «La riga esce dalla pagina. Non si vede: «…».» Alt+P lo ridice, due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Se accorci finché entra: «Ora la riga entra nella pagina.» oppure «Ora il dato entra nel riquadro a destra della voce.» Il conto dei caratteri arriva dopo Firma o Riscrivi, non mentre si scrive. La misura è quella scelta nell'elenco Misura. Alt+E, oppure Invio sul pulsante Riscrivi, o un clic, salva la pagina e non accende le caselle. Vale per la Standalone e per l'Add-on.
+- Se la casella di un modulo sta accanto alla sua frase, compare come casella. Tab dalla pagina in sola lettura ci arriva. Maiusc+Tab dalla pagina in modifica ci arriva, poi alla pagina in sola lettura. Spazio sulla riga della frase, nella pagina in sola lettura e in quella in modifica, la accende o la spegne e non scrive uno spazio. Un clic sulla casella fa la stessa cosa. Lo Stato dice «Casella accesa, accanto a «…».» oppure «Casella spenta, accanto a «…».» Se il quadrato non sta accanto alla frase, non compare e resta spento. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- A PDF whose letters are separated by an empty byte, such as a receipt, has its lines in the reader. Enter on Leggi documento, or a click, opens it. Before, there were zero lines. On screen and by voice the words, the date and the number are there. Describe image still sees the logo. Standalone and Add-on.
+- The player, Scrivi nel PDF, cut and join, convert, the images and PDF and text stay their own windows. The music keeps playing. Alt+Tab returns to the main window, or a click on it. NVDA does not say it is unavailable. There is no maximum number of windows. There is one program, since 1.7.4: a second start hands the file to the one already open. One analysis at a time: «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» A short question holds the other windows only until you answer. The camera stays alone until you close it. In the player, the letter S, outside a text field, or a click on the Stato label, says where you are, over the length: «In riproduzione. Sei a …, su ….» Standalone and Add-on.
+- In Scrivi nel PDF, if there is an empty box to the right of the label, the first letter says so at once, on screen and by voice: «Il dato è nel riquadro a destra della voce.» The value goes in that box. Two labels a few points apart stay two lines. If the line runs off the page, two beeps, and Status says: «La riga esce dalla pagina. Non si vede: «…».» Alt+P says it again, twice in a row copies it. A click on the Stato label does the same. If you shorten it until it fits: «Ora la riga entra nella pagina.» or «Ora il dato entra nel riquadro a destra della voce.» The character count comes after Firma or Riscrivi, not while typing. The size is the one chosen in Misura. Alt+E, or Enter on Riscrivi, or a click, saves the page and does not turn the boxes on. Standalone and Add-on.
+- If a form checkbox sits beside its phrase, it appears as a checkbox. Tab from the read-only page reaches it. Shift+Tab from the page you edit reaches it, then the read-only page. Space on the phrase line, on the read-only page and on the page you edit, turns it on or off and does not type a space. A click on the checkbox does the same. Status says «Casella accesa, accanto a «…».» or «Casella spenta, accanto a «…».» If the square does not sit beside the phrase, it does not appear and stays off. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.1. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.13.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.13
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.13
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.13.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.13.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Le ricevute con un byte vuoto tra le lettere si leggono. Più finestre insieme. Nel modulo il dato va nel riquadro, e la casella solo se sta accanto alla frase.
+
+Summary EN:
+Receipts with an empty byte between the letters are read. Several windows at once. On a form the value goes in the box, and a checkbox only if it sits beside its phrase.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.13/ricerca_testuale_accesso_digitale-2.0.13.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit (opzionale, non è Draft Release)
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.13
+
+Description:
+Le ricevute con un byte vuoto tra le lettere si leggono nel lettore. Più finestre restano aperte insieme, musica compresa. In Scrivi nel PDF il dato va nel riquadro a destra, e se la riga esce lo Stato lo dice subito, con due bip. La casella si accende con Spazio solo se sta accanto alla frase.

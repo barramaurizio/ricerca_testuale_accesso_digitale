@@ -766,11 +766,44 @@ def paths_on_clipboard() -> list:
 
 
 def open_dialog(parent, speaker, paths=None, make_pdf=False):
+    """Finestra non modale: musica, lettore e download restano raggiungibili."""
     import wx
-    dialog = ImageDialog(parent, speaker, paths or [], make_pdf=make_pdf)
-    dialog.ShowModal()
-    dialog.close_work()
-    dialog.Destroy()
+
+    dialog = None
+    try:
+        dialog = ImageDialog(parent, speaker, paths or [], make_pdf=make_pdf)
+        holder = getattr(parent, "_rtad_image_dialogs", None)
+        if holder is None:
+            holder = []
+            try:
+                parent._rtad_image_dialogs = holder
+            except Exception:
+                holder = None
+        if holder is not None:
+            holder.append(dialog)
+        dialog.Show()
+        dialog._modeless = True
+        return dialog
+    except Exception as exc:
+        msg = f"Errore nelle immagini: {exc}"
+        try:
+            speaker(msg)
+        except Exception:
+            pass
+        try:
+            wx.MessageBox(msg, "Immagini", wx.OK | wx.ICON_ERROR)
+        except Exception:
+            pass
+    finally:
+        if dialog is not None and not getattr(dialog, "_modeless", False):
+            try:
+                dialog.close_work()
+            except Exception:
+                pass
+            try:
+                dialog.Destroy()
+            except Exception:
+                pass
 
 
 class ImageDialog:
@@ -877,13 +910,20 @@ def _install_dialog():
             if rect and rect.width > 2 and rect.height > 2:
                 self._on_rect(rect.x, rect.y, rect.width, rect.height)
 
-    class ImageDialog(wx.Dialog):
+    class ImageDialog(wx.Frame):
         def __init__(self, parent, speaker, paths, make_pdf=False):
             super().__init__(
-                parent,
+                None,
                 title="Taglia e unisci immagini",
-                style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+                style=wx.DEFAULT_FRAME_STYLE,
             )
+            self._owner = parent
+            try:
+                icon = parent.GetIcon() if parent is not None else wx.NullIcon
+                if icon.IsOk():
+                    self.SetIcon(icon)
+            except Exception:
+                pass
             self._speaker = speaker or (lambda _text: None)
             self._rows: list[Shot] = []
             self._done: list[tuple[str, str]] = []
@@ -892,9 +932,10 @@ def _install_dialog():
             self._make_pdf = bool(make_pdf)
             self._view_image = None
 
+            self._panel = wx.Panel(self)
             vbox = wx.BoxSizer(wx.VERTICAL)
             intro = wx.TextCtrl(
-                self,
+                self._panel,
                 value=_INTRO,
                 style=wx.TE_MULTILINE | wx.TE_READONLY,
             )
@@ -903,7 +944,7 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Immagini, nell'ordine. "
                         "Invio o doppio clic dice la riga. "
@@ -912,7 +953,7 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
-            self.lst = wx.ListBox(self, style=wx.LB_SINGLE)
+            self.lst = wx.ListBox(self._panel, style=wx.LB_SINGLE)
             self.lst.SetMinSize((760, 120))
             vbox.Add(self.lst, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.lst.Bind(wx.EVT_LISTBOX, self._on_select)
@@ -920,7 +961,7 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Anteprima, più alta per vederci meglio. "
                         "Il file scritto resta a misura intera."
@@ -928,7 +969,7 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
-            self.view = CropPanel(self, self._on_mouse_rect)
+            self.view = CropPanel(self._panel, self._on_mouse_rect)
             try:
                 screen_h = wx.GetDisplaySize().height
             except Exception:
@@ -939,27 +980,27 @@ def _install_dialog():
             nums = wx.FlexGridSizer(2, 4, 6, 8)
             nums.AddGrowableCol(1, 1)
             nums.AddGrowableCol(3, 1)
-            self.txt_left = wx.TextCtrl(self)
-            self.txt_top = wx.TextCtrl(self)
-            self.txt_width = wx.TextCtrl(self)
-            self.txt_height = wx.TextCtrl(self)
+            self.txt_left = wx.TextCtrl(self._panel)
+            self.txt_top = wx.TextCtrl(self._panel)
+            self.txt_width = wx.TextCtrl(self._panel)
+            self.txt_height = wx.TextCtrl(self._panel)
             for label, ctrl in (
                 ("Sinistra", self.txt_left),
                 ("Alto", self.txt_top),
                 ("Larghezza", self.txt_width),
                 ("Altezza", self.txt_height),
             ):
-                nums.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
+                nums.Add(wx.StaticText(self._panel, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
                 nums.Add(ctrl, 1, wx.EXPAND)
             vbox.Add(nums, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
 
             row1 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_add = wx.Button(self, label="&Aggiungi file…")
-            self.btn_folder = wx.Button(self, label="Aggiungi cartella (&K)")
-            self.btn_paste = wx.Button(self, label="Incolla (&H)")
-            self.btn_up = wx.Button(self, label="Sposta &su")
-            self.btn_down = wx.Button(self, label="Sposta &giù")
-            self.btn_remove = wx.Button(self, label="Ri&muovi")
+            self.btn_add = wx.Button(self._panel, label="&Aggiungi file…")
+            self.btn_folder = wx.Button(self._panel, label="Aggiungi cartella (&K)")
+            self.btn_paste = wx.Button(self._panel, label="Incolla (&H)")
+            self.btn_up = wx.Button(self._panel, label="Sposta &su")
+            self.btn_down = wx.Button(self._panel, label="Sposta &giù")
+            self.btn_remove = wx.Button(self._panel, label="Ri&muovi")
             for btn in (
                 self.btn_add, self.btn_folder, self.btn_paste,
                 self.btn_up, self.btn_down, self.btn_remove,
@@ -968,11 +1009,11 @@ def _install_dialog():
             vbox.Add(row1, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             row2 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_left = wx.ToggleButton(self, label="Metà s&inistra")
-            self.btn_right = wx.ToggleButton(self, label="Metà &destra")
-            self.btn_top = wx.ToggleButton(self, label="Metà so&pra")
-            self.btn_bottom = wx.ToggleButton(self, label="Metà sott&o")
-            self.btn_center = wx.ToggleButton(self, label="&Centro")
+            self.btn_left = wx.ToggleButton(self._panel, label="Metà s&inistra")
+            self.btn_right = wx.ToggleButton(self._panel, label="Metà &destra")
+            self.btn_top = wx.ToggleButton(self._panel, label="Metà so&pra")
+            self.btn_bottom = wx.ToggleButton(self._panel, label="Metà sott&o")
+            self.btn_center = wx.ToggleButton(self._panel, label="&Centro")
             for btn in (
                 self.btn_left, self.btn_right, self.btn_top,
                 self.btn_bottom, self.btn_center,
@@ -981,20 +1022,20 @@ def _install_dialog():
             vbox.Add(row2, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             row_turn = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_turn_right = wx.Button(self, label="Un quarto a destra (&B)")
-            self.btn_turn_left = wx.Button(self, label="Un quarto a sinistra (&J)")
-            self.btn_turn_half = wx.Button(self, label="Mezzo giro (&N)")
+            self.btn_turn_right = wx.Button(self._panel, label="Un quarto a destra (&B)")
+            self.btn_turn_left = wx.Button(self._panel, label="Un quarto a sinistra (&J)")
+            self.btn_turn_half = wx.Button(self._panel, label="Mezzo giro (&N)")
             for btn in (self.btn_turn_right, self.btn_turn_left, self.btn_turn_half):
                 row_turn.Add(btn, 0, wx.RIGHT, 6)
             vbox.Add(row_turn, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             row3 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_keep = wx.Button(self, label="&Tieni questo taglio")
-            self.btn_run = wx.Button(self, label="&Esegui")
-            self.btn_under = wx.Button(self, label="Uno sotto l'altro (&V)")
-            self.btn_side = wx.Button(self, label="Uno accanto all'altro (&Q)")
-            self.btn_pdf = wx.Button(self, label="In un PDF (&F)")
-            self.btn_close = wx.Button(self, wx.ID_CANCEL, "Chiudi")
+            self.btn_keep = wx.Button(self._panel, label="&Tieni questo taglio")
+            self.btn_run = wx.Button(self._panel, label="&Esegui")
+            self.btn_under = wx.Button(self._panel, label="Uno sotto l'altro (&V)")
+            self.btn_side = wx.Button(self._panel, label="Uno accanto all'altro (&Q)")
+            self.btn_pdf = wx.Button(self._panel, label="In un PDF (&F)")
+            self.btn_close = wx.Button(self._panel, wx.ID_CANCEL, "Chiudi")
             for btn in (
                 self.btn_keep, self.btn_run, self.btn_under,
                 self.btn_side, self.btn_pdf, self.btn_close,
@@ -1004,7 +1045,7 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Fatti. Invio o doppio clic rimette il file nell'elenco di lavoro. "
                         "Un clic solo seleziona la riga."
@@ -1012,21 +1053,20 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT, 8,
             )
-            self.lst_done = wx.ListBox(self, style=wx.LB_SINGLE)
+            self.lst_done = wx.ListBox(self._panel, style=wx.LB_SINGLE)
             self.lst_done.SetMinSize((760, 80))
             vbox.Add(self.lst_done, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.lst_done.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._on_use_done())
 
-            vbox.Add(wx.StaticText(self, label="Stato"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            vbox.Add(wx.StaticText(self._panel, label="Stato"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.txt_status = wx.TextCtrl(
-                self, value=MSG_EMPTY, style=wx.TE_READONLY | wx.TE_MULTILINE,
+                self._panel, value=MSG_EMPTY, style=wx.TE_READONLY | wx.TE_MULTILINE,
             )
             self.txt_status.SetMinSize((760, 72))
             vbox.Add(self.txt_status, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self._status_bar = wx.StatusBar(self)
-            self._status_bar.SetMinSize((760, 28))
             self._status_bar.SetStatusText(MSG_EMPTY)
-            vbox.Add(self._status_bar, 0, wx.EXPAND | wx.ALL, 4)
+            self.SetStatusBar(self._status_bar)
 
             self.btn_add.Bind(wx.EVT_BUTTON, self._on_add)
             self.btn_folder.Bind(wx.EVT_BUTTON, self._on_add_folder)
@@ -1049,9 +1089,13 @@ def _install_dialog():
             self.btn_side.Bind(wx.EVT_BUTTON, lambda e: self._on_join(True))
             self.btn_pdf.Bind(wx.EVT_BUTTON, self._on_pdf)
             self.Bind(wx.EVT_CHAR_HOOK, self._on_char)
+            self.Bind(wx.EVT_BUTTON, self._on_cancel_button, id=wx.ID_CANCEL)
             self.Bind(wx.EVT_CLOSE, self._on_close)
-            self.SetEscapeId(wx.ID_CANCEL)
-            self.SetSizer(vbox)
+            self._panel.SetSizer(vbox)
+            _outer = wx.BoxSizer(wx.VERTICAL)
+            _outer.Add(self._panel, 1, wx.EXPAND)
+            self.SetSizer(_outer)
+
             try:
                 area = wx.Display(wx.Display.GetFromWindow(parent) if parent else 0).GetClientArea()
                 dialog_h = min(area.height - 24, preview_height(area.height) + 760)
@@ -1059,7 +1103,7 @@ def _install_dialog():
             except Exception:
                 dialog_h, dialog_w = 980, 860
             self.SetInitialSize((max(820, dialog_w), max(860, dialog_h)))
-            self.CentreOnParent()
+            self.Centre()
             self._refresh(0)
             self._refresh_done()
             self.lst.SetFocus()
@@ -1069,8 +1113,17 @@ def _install_dialog():
         def close_work(self):
             self._open = False
 
+        def _on_cancel_button(self, event):
+            if event.GetEventObject() is not self.btn_close:
+                event.Skip()
+                return
+            self.Close()
+
         def _on_close(self, event):
             self.close_work()
+            holder = getattr(self._owner, "_rtad_image_dialogs", None)
+            if holder and self in holder:
+                holder.remove(self)
             event.Skip()
 
         def _say(self, text: str):
@@ -1482,6 +1535,18 @@ def _install_dialog():
 
         def _on_char(self, event):
             key = event.GetKeyCode()
+            if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
+                target = self.FindFocus()
+                if target is not None:
+                    target.Navigate(
+                        wx.NavigationKeyEvent.IsBackward
+                        if event.ShiftDown()
+                        else wx.NavigationKeyEvent.IsForward
+                    )
+                return
+            if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+                self.Close()
+                return
             if (
                 event.ControlDown()
                 and event.AltDown()

@@ -118,11 +118,26 @@ _INTRO = (
     "La pagina in sola lettura si aggiorna subito, a schermo. "
     "Maiusc+Tab torna sulla pagina. "
     "Se la pagina è modificata e non ancora scritta, lo Stato lo dice. "
+    "Se mentre scrivi la riga esce dalla pagina, lo Stato lo dice subito, "
+    "a voce e a schermo, e dice che cosa non si vede. "
+    "Insieme alla frase parte un bip. "
+    "Se accorci la riga e torna a entrare, lo Stato lo dice. "
+    "Se la voce ha un riquadro a destra, lo Stato lo dice appena scrivi, prima di Riscrivi. "
+    "Alt+P lo ridice, due volte di seguito lo copia. "
+    "Un clic sull'etichetta Stato fa la stessa cosa. "
     "La stessa frase è a schermo e a voce. "
     "Nell'elenco Posto, freccia su e giù scelgono dove scrivere. "
     "Nell'elenco Carattere, freccia su e giù scelgono il carattere. "
     "Nell'elenco Misura, freccia su e giù scelgono la misura. "
     "Alt+E, oppure Invio sul pulsante Riscrivi, o un clic, salva sempre questa pagina. "
+    "Non accende la casella. "
+    "Se una casella sta accanto alla sua frase, compare come casella. "
+    "Tab arriva alla casella, dalla pagina in sola lettura e, con Maiusc+Tab, dalla pagina in modifica. "
+    "Spazio la accende o la spegne in tutte e due, sulla riga della frase. "
+    "Un clic sulla casella fa la stessa cosa. "
+    "Si continua sulla pagina. "
+    "Lo Stato lo dice, a voce e a schermo. Alt+P lo ridice. "
+    "Se la casella non è accanto alla frase, non compare e resta spenta. "
     "Lo Stato dice Salvato, e il nome del file. C'è tutto quello che è in questa pagina. "
     "Dopo una nota, un segno o la firma, il cursore resta dove hai finito. Lo Stato dice prima quello che hai appena fatto, poi la pagina e la riga. "
     "Chiudi non scrive: se c'è qualcosa da scrivere, la prima volta lo dice. "
@@ -769,6 +784,269 @@ def _join_fragments(frags: list) -> tuple:
     return text, x0, y0, max(8.0, end - x0), size, font
 
 
+def _hidden_detail(text: str, x: float, limit: float, size: float) -> tuple:
+    """(frase, parte che non si vede). La frase, mentre si scrive, non conta i caratteri."""
+    text = text or ""
+    if not text.strip():
+        return "", ""
+    width = text_width(text, size)
+    if float(x) + width <= float(limit) - 2:
+        return "", ""
+    room = max(0.0, float(limit) - 2 - float(x))
+    step = max(float(size or 12) * 0.52, 1.0)
+    fit = max(0, int(room / step))
+    hidden = text[fit:].strip()
+    if not hidden:
+        return "", ""
+    shown = hidden
+    if len(shown) > 80:
+        shown = shown[:77].rstrip() + "…"
+    return f"La riga esce dalla pagina. Non si vede: «{shown}».", hidden
+
+
+def _hidden_tail(text: str, x: float, limit: float, size: float) -> str:
+    """Se la scritta supera il bordo, la frase dice che cosa non si vede."""
+    note, _hidden = _hidden_detail(text, x, limit, size)
+    return note
+
+
+def _count_phrase(hidden: str) -> str:
+    """Dopo Firma o Riscrivi: quanti caratteri, e le parole, non si vedono."""
+    n = len(hidden or "")
+    if n <= 0:
+        return ""
+    if n == 1:
+        body = "È 1 carattere"
+    else:
+        body = f"Sono {n} caratteri"
+    words = [
+        word for word in hidden.split()
+        if sum(ch.isalpha() for ch in word) >= 2
+    ]
+    if len(words) == 1:
+        body += ", 1 parola"
+    elif len(words) > 1:
+        body += f", {len(words)} parole"
+    return body + "."
+
+
+def _put_overflow(action: dict, text: str, x: float, limit: float, size: float) -> None:
+    note, hidden = _hidden_detail(text, x, limit, size)
+    if note:
+        action["overflow"] = note
+        action["overflow_count"] = _count_phrase(hidden)
+    else:
+        action.pop("overflow", None)
+        action.pop("overflow_count", None)
+
+
+def _overflow_beep() -> None:
+    """Due toni alti, senza bloccare la scrittura."""
+    def _run():
+        try:
+            import winsound
+            winsound.Beep(1480, 160)
+            winsound.Beep(1480, 220)
+        except Exception:
+            pass
+
+    import threading
+    threading.Thread(target=_run, daemon=True).start()
+
+
+def _text_widgets(page) -> list:
+    """Campi di testo della pagina, con il rettangolo. I pulsanti restano fuori."""
+    try:
+        annots = page.get("/Annots") or []
+    except Exception:
+        return []
+    found = []
+    for ref in annots:
+        try:
+            obj = ref.get_object()
+        except Exception:
+            continue
+        if str(obj.get("/Subtype") or "") != "/Widget":
+            continue
+        kind = str(obj.get("/FT") or "")
+        name = str(obj.get("/T") or "")
+        parent = None
+        try:
+            parent = obj.get("/Parent")
+            if parent is not None:
+                parent = parent.get_object()
+        except Exception:
+            parent = None
+        if parent is not None:
+            if not kind:
+                kind = str(parent.get("/FT") or "")
+            if not name or name == "Widget":
+                name = str(parent.get("/T") or name)
+        if kind != "/Tx" or not name:
+            continue
+        rect = obj.get("/Rect")
+        if not rect or len(rect) < 4:
+            continue
+        try:
+            x1, y1, x2, y2 = (float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3]))
+        except (TypeError, ValueError):
+            continue
+        value = obj.get("/V")
+        if value is None and parent is not None:
+            try:
+                value = parent.get("/V")
+            except Exception:
+                value = None
+        shown = "" if value is None else str(value).strip()
+        if shown.startswith("/"):
+            shown = ""
+        found.append(
+            {
+                "name": name,
+                "x": min(x1, x2),
+                "y": min(y1, y2),
+                "w": abs(x2 - x1),
+                "h": abs(y2 - y1),
+                "value": shown,
+            }
+        )
+    return found
+
+
+def _assign_right_fields(page, page_rows) -> None:
+    """Se a destra della voce c'è un riquadro vuoto, il dato di quella voce è suo."""
+    fields = _text_widgets(page)
+    if not fields or not page_rows:
+        return
+    candidates = []
+    for index, item in enumerate(page_rows):
+        for field in fields:
+            if field["x"] < float(item["x"]) + 60:
+                continue
+            center = field["y"] + field["h"] / 2
+            limit = max(float(item["h"] or 12), 12) * 0.95
+            distance = abs(center - float(item["y"]))
+            if distance > limit:
+                continue
+            candidates.append((distance, index, field))
+    candidates.sort(key=lambda item: item[0])
+    used_rows = set()
+    used_fields = set()
+    for _distance, index, field in candidates:
+        if index in used_rows or field["name"] in used_fields:
+            continue
+        used_rows.add(index)
+        used_fields.add(field["name"])
+        item = page_rows[index]
+        item["field"] = field["name"]
+        item["prompt"] = item["text"]
+        item["field_x"] = field["x"]
+        item["field_y"] = field["y"]
+        item["field_w"] = field["w"]
+        value = (field.get("value") or "").strip()
+        if value and value not in item["text"]:
+            item["text"] = (item["text"].rstrip() + " " + value).strip()
+
+
+def _field_value_from_line(row, line: str) -> str:
+    prompt = (getattr(row, "prompt", "") or "").strip()
+    line = (line or "").strip()
+    if prompt and line.startswith(prompt):
+        return line[len(prompt):].strip()
+    return line
+
+
+def _line_fate(rows, shown: str, line_index: int, draw_size: float = 0) -> str:
+    """Che cosa farà Riscrivi con la riga del cursore. Vuota se la riga è ancora quella di partenza."""
+    import difflib
+
+    rows = [row for row in rows if getattr(row, "kind", "riga") == "riga"]
+    lines = (shown or "").replace("\r\n", "\n").replace("\r", "\n").split("\n") if shown else []
+    if not lines or not (0 <= line_index < len(lines)):
+        return ""
+    old = [_line_plain(row.text) for row in rows]
+    mapping = {}
+    matcher = difflib.SequenceMatcher(a=old, b=lines, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag not in ("equal", "replace"):
+            continue
+        span = min(i2 - i1, j2 - j1)
+        for offset in range(span):
+            mapping[j1 + offset] = i1 + offset
+    anchor_line = line_index if line_index in mapping else None
+    if anchor_line is None:
+        for prev in range(line_index - 1, -1, -1):
+            if prev in mapping:
+                anchor_line = prev
+                break
+    if anchor_line is None:
+        return ""
+    row = rows[mapping[anchor_line]]
+    block_end = anchor_line + 1
+    while block_end < len(lines) and block_end not in mapping:
+        block_end += 1
+    if line_index >= block_end:
+        return ""
+    anchor_now = lines[anchor_line]
+    extras = [
+        lines[i].strip()
+        for i in range(anchor_line + 1, block_end)
+        if lines[i].strip()
+    ]
+    if _line_plain(anchor_now) == _line_plain(row.text) and not extras:
+        return ""
+    if getattr(row, "field", ""):
+        value = _field_value_from_line(row, anchor_now)
+        if extras:
+            value = (value + " " + " ".join(extras)).strip()
+        x = float(getattr(row, "field_x", row.x) or row.x)
+        width = float(getattr(row, "field_w", 0) or 0)
+        if not (value or "").strip():
+            return "Il riquadro a destra della voce è vuoto."
+        note = _hidden_tail(value, x, x + width, row.size or 12)
+        if note:
+            return note
+        return "Il dato è nel riquadro a destra della voce."
+    if line_index != anchor_line:
+        text = lines[line_index]
+        if not text.strip():
+            return ""
+        ink = float(draw_size or row.size or 12)
+        return _hidden_tail(text, row.x, float(row.page_w or 595), ink)
+    ink = float(draw_size or row.size or 12)
+    return _hidden_tail(anchor_now, row.x, float(row.page_w or 595), ink)
+
+
+def _remember_field(actions, row, value: str) -> None:
+    value = (value or "").strip()
+    x = float(getattr(row, "field_x", row.x) or row.x)
+    width = float(getattr(row, "field_w", 0) or 0)
+    for action in actions:
+        if action.get("op") == "field" and action.get("field") == row.field and action.get("page") == row.page:
+            prev = (action.get("text") or "").strip()
+            if value and value not in prev:
+                value = (prev + " " + value).strip()
+            elif not value:
+                value = ""
+            else:
+                value = prev
+            action["text"] = value
+            _put_overflow(action, value, x, x + width, row.size)
+            return
+    action = {
+        "op": "field",
+        "page": row.page,
+        "field": row.field,
+        "text": value,
+        "x": x,
+        "y": float(getattr(row, "field_y", row.y) or row.y),
+        "w": width,
+        "size": row.size,
+    }
+    _put_overflow(action, value, x, x + width, row.size)
+    actions.append(action)
+
+
 def read_marks(path: str) -> tuple:
     """(righe, pagine, errore)."""
     from pypdf import PdfReader
@@ -818,7 +1096,9 @@ def read_marks(path: str) -> tuple:
         for frag in frags:
             y = frag[1]
             size = frag[2] or 12
-            if current_y is None or abs(y - current_y) > max(2.0, size * 0.45):
+            # Due scritte distanti pochi punti restano due righe.
+            # Una soglia larga quanto il carattere le univa (Data ordine e la nota a destra).
+            if current_y is None or abs(y - current_y) > 2.0:
                 if current:
                     lines.append(current)
                 current = [frag]
@@ -849,31 +1129,37 @@ def read_marks(path: str) -> tuple:
             )
             if len(rows) + len(page_rows) >= _MAX_LINES:
                 break
+        _assign_right_fields(page, page_rows)
         _attach_annots(page, page_rows)
         total = len(page_rows)
         for index, item in enumerate(page_rows, start=1):
-            rows.append(
-                PdfMark(
-                    kind="riga",
-                    page=page_index + 1,
-                    index=index,
-                    total=total,
-                    text=item["text"],
-                    x=item["x"],
-                    y=item["y"],
-                    w=item["w"],
-                    h=item["h"],
-                    size=item["size"],
-                    page_w=item["page_w"],
-                    page_h=item["page_h"],
-                    base_font=item["font"],
-                    marks=item.get("marks") or [],
-                    link=item.get("link") or "",
-                )
+            mark = PdfMark(
+                kind="riga",
+                page=page_index + 1,
+                index=index,
+                total=total,
+                text=item["text"],
+                x=item["x"],
+                y=item["y"],
+                w=item["w"],
+                h=item["h"],
+                size=item["size"],
+                page_w=item["page_w"],
+                page_h=item["page_h"],
+                base_font=item["font"],
+                marks=item.get("marks") or [],
+                link=item.get("link") or "",
+                field=item.get("field") or "",
             )
+            mark.prompt = item.get("prompt") or ""
+            mark.field_x = item.get("field_x")
+            mark.field_y = item.get("field_y")
+            mark.field_w = item.get("field_w")
+            rows.append(mark)
         if len(rows) >= _MAX_LINES:
             break
         _append_fields(reader, page, page_index, page_w, page_h, rows)
+        _append_checks(page, page_index, page_w, page_h, rows)
     return rows, len(pages), ""
 
 
@@ -1399,6 +1685,9 @@ def _queue_inserts(actions, rows, anchor_i, next_i, lines, font, size):
         return "blank" if any(not line.strip() for line in lines) else None
     anchor = rows[anchor_i] if anchor_i is not None and anchor_i >= 0 else None
     nxt = rows[next_i] if next_i is not None and 0 <= next_i < len(rows) else None
+    if anchor is not None and getattr(anchor, "field", ""):
+        _remember_field(actions, anchor, " ".join(line.strip() for line in useful))
+        return None
     ys = _slot_ys(anchor, nxt, len(useful), float(size or 12))
     if not ys:
         joined = " ".join(line.strip() for line in useful)
@@ -1422,6 +1711,152 @@ def _queue_inserts(actions, rows, anchor_i, next_i, lines, font, size):
     return None
 
 
+def _fold_phrase(text: str) -> str:
+    folded = (text or "").lower().replace("’", "'").replace("`", "'")
+    chars = []
+    for ch in folded:
+        chars.append(ch if (ch.isalnum() or ch == "'") else " ")
+    return " ".join("".join(chars).split())
+
+
+def _phrase_beside(line: str, name: str) -> bool:
+    """La riga accanto alla casella è la sua frase, non un'altra scritta alla stessa altezza."""
+    spoken = _fold_phrase(line)
+    label = _fold_phrase(name)
+    if len(label) < 3 or not spoken:
+        return False
+    return label in spoken or spoken in label
+
+
+def _append_checks(page, page_index: int, page_w: float, page_h: float, rows: list) -> None:
+    """Caselle vere. Il nome è la frase. Lo stato acceso sta nell'aspetto, di solito /Yes."""
+    try:
+        annots = page.get("/Annots") or []
+    except Exception:
+        return
+    for ref in annots:
+        try:
+            obj = ref.get_object()
+        except Exception:
+            continue
+        if str(obj.get("/Subtype") or "") != "/Widget":
+            continue
+        parent = None
+        try:
+            parent = obj.get("/Parent")
+            if parent is not None:
+                parent = parent.get_object()
+        except Exception:
+            parent = None
+        kind = str(obj.get("/FT") or "")
+        if parent is not None and not kind:
+            kind = str(parent.get("/FT") or "")
+        if kind != "/Btn":
+            continue
+        raw_flag = obj.get("/Ff")
+        if raw_flag is None and parent is not None:
+            raw_flag = parent.get("/Ff")
+        try:
+            flags = int(raw_flag or 0)
+        except (TypeError, ValueError):
+            flags = 0
+        if flags & 32768 or flags & 65536:
+            continue
+        parent_name = str(parent.get("/T") or "") if parent is not None else ""
+        widget_name = str(obj.get("/T") or "")
+        name = parent_name or widget_name
+        if name == "Widget":
+            name = parent_name
+        if not name or name == "Widget":
+            continue
+        rect = obj.get("/Rect")
+        if not rect or len(rect) < 4:
+            continue
+        try:
+            x1, y1, x2, y2 = (float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3]))
+        except (TypeError, ValueError):
+            continue
+        states = []
+        try:
+            normal = (obj.get("/AP") or {}).get("/N")
+            if normal is not None:
+                states = [str(key) for key in normal.keys()]
+        except Exception:
+            states = []
+        on_state = "/Yes" if "/Yes" in states else ""
+        if not on_state:
+            for key in states:
+                if key != "/Off":
+                    on_state = key
+                    break
+        if not on_state:
+            continue
+        current = str(obj.get("/AS") or obj.get("/V") or "")
+        if not current and parent is not None:
+            current = str(parent.get("/V") or "")
+        mark = PdfMark(
+            kind="spunta",
+            page=page_index + 1,
+            text=name,
+            x=min(x1, x2),
+            y=min(y1, y2),
+            w=abs(x2 - x1),
+            h=abs(y2 - y1) or 9,
+            page_w=page_w,
+            page_h=page_h,
+            field=name,
+        )
+        mark.on_state = on_state
+        mark.check_state = current if current.startswith("/") else f"/{current}" if current else "/Off"
+        rows.append(mark)
+
+
+def _checks_beside(rows) -> list:
+    """Accende solo la casella la cui frase è la riga più vicina. Le altre restano spente."""
+    lines = [row for row in rows if getattr(row, "kind", "") == "riga"]
+    actions = []
+    for box in rows:
+        if getattr(box, "kind", "") != "spunta":
+            continue
+        center = float(box.y) + float(box.h or 0) / 2
+        nearest = None
+        best = None
+        for line in lines:
+            if line.page != box.page:
+                continue
+            distance = abs(center - float(line.y))
+            if best is None or distance < best:
+                best = distance
+                nearest = line
+        if nearest is None or best is None:
+            continue
+        limit = max(float(box.h or 0), float(nearest.size or 12), 12.0) * 1.1
+        if best > limit:
+            continue
+        if not _phrase_beside(nearest.text, box.field):
+            continue
+        on_state = getattr(box, "on_state", "") or "/Yes"
+        current = getattr(box, "check_state", "") or "/Off"
+        phrase = " ".join((nearest.text or box.field or "").split())
+        if len(phrase) > 80:
+            phrase = phrase[:77].rstrip() + "…"
+        lit = current == on_state and current != "/Off"
+        actions.append(
+            {
+                "op": "check",
+                "page": box.page,
+                "field": box.field,
+                "on": on_state,
+                "x": box.x,
+                "y": box.y,
+                "phrase": phrase,
+                "lit": lit,
+                "say": f"Casella accesa, accanto a «{phrase}».",
+            }
+        )
+    return actions
+
+
 def plan_page_edits(rows, new_text: str, font: str, size) -> tuple:
     """(azioni, errore). Le azioni riscrivono, tolgono o aggiungono righe di una pagina."""
     import difflib
@@ -1442,13 +1877,24 @@ def plan_page_edits(rows, new_text: str, font: str, size) -> tuple:
             continue
         if tag == "delete":
             for row in rows[i1:i2]:
-                actions.append(_replace_action(row, "", font, size))
+                if getattr(row, "field", ""):
+                    _remember_field(actions, row, "")
+                else:
+                    actions.append(_replace_action(row, "", font, size))
             continue
         if tag == "replace":
             span = min(i2 - i1, j2 - j1)
             for offset in range(span):
                 if new[j1 + offset] != old[i1 + offset]:
-                    actions.append(_replace_action(rows[i1 + offset], new[j1 + offset], font, size))
+                    row = rows[i1 + offset]
+                    if getattr(row, "field", ""):
+                        _remember_field(actions, row, _field_value_from_line(row, new[j1 + offset]))
+                    else:
+                        action = _replace_action(row, new[j1 + offset], font, size)
+                        _put_overflow(
+                            action, new[j1 + offset], row.x, row.page_w, size or row.size,
+                        )
+                        actions.append(action)
             if j2 - j1 > span:
                 err = _queue_inserts(
                     actions, rows, i1 + span - 1, i1 + span, new[j1 + span:j2], font, size,
@@ -1476,7 +1922,13 @@ def _edit_summary(actions) -> str:
     changed = 0
     added = 0
     removed = 0
+    turned = []
     for action in actions:
+        if action.get("op") == "check":
+            said = action.get("say") or ""
+            if said and said not in turned:
+                turned.append(said)
+            continue
         if action.get("op") == "insert":
             added += 1
         elif not (action.get("text") or "").strip():
@@ -1497,7 +1949,7 @@ def _edit_summary(actions) -> str:
     if removed:
         parts.append(_piece(removed, "1 riga tolta", "righe tolte"))
     if not parts:
-        sentence = "Scritte le modifiche di questa pagina."
+        sentence = "" if turned else "Scritte le modifiche di questa pagina."
     else:
         sentence = "Scritte le modifiche di questa pagina: " + ", ".join(parts) + "."
     if any(action.get("joined_before") for action in actions):
@@ -1510,7 +1962,23 @@ def _edit_summary(actions) -> str:
             " Non c'era spazio per una riga a sé: "
             "il testo sta in fondo alla riga prima."
         )
-    return sentence
+    if any(action.get("op") == "field" and (action.get("text") or "").strip() for action in actions):
+        sentence += " Il dato è nel riquadro a destra della voce."
+    elif any(action.get("op") == "field" for action in actions):
+        sentence += " Il riquadro a destra della voce è vuoto."
+    seen = []
+    for action in actions:
+        note = action.get("overflow") or ""
+        extra = action.get("overflow_count") or ""
+        if note and extra:
+            note = f"{note} {extra}"
+        if note and note not in seen:
+            seen.append(note)
+    if seen:
+        sentence += " " + " ".join(seen)
+    if turned:
+        sentence = (sentence + " " + " ".join(turned)).strip()
+    return sentence.strip()
 
 
 def apply_edits(src: str, dest: str, actions) -> tuple:
@@ -1634,6 +2102,8 @@ def _run(writer, action: dict, page_count: int) -> tuple:
         return _op_replace(writer, page, action, font, size)
     if op == "field":
         return _op_field(writer, page, action)
+    if op == "check":
+        return _op_check(page, action)
     if op == "insert":
         return _op_insert(writer, page, action, page_w, page_h, font, size, "0 0 0")
     if op == "link":
@@ -1716,6 +2186,62 @@ def _op_field(writer, page, action) -> tuple:
         log.exception("casella %s", name)
         return "", MSG_FAIL
     return f"Casella {name} aggiornata.", ""
+
+
+def _op_check(page, action) -> tuple:
+    """Accende la casella accanto alla frase. /V e /AS prendono lo stato acceso, di solito /Yes."""
+    name = (action.get("field") or "").strip()
+    on_state = str(action.get("on") or "/Yes")
+    if on_state and not on_state.startswith("/"):
+        on_state = "/" + on_state
+    target_y = float(action.get("y") or 0)
+    from pypdf.generic import NameObject
+
+    found = False
+    try:
+        annots = page.get("/Annots") or []
+    except Exception:
+        annots = []
+    for ref in annots:
+        try:
+            obj = ref.get_object()
+        except Exception:
+            continue
+        if str(obj.get("/Subtype") or "") != "/Widget":
+            continue
+        parent = None
+        try:
+            parent = obj.get("/Parent")
+            if parent is not None:
+                parent = parent.get_object()
+        except Exception:
+            parent = None
+        parent_name = str(parent.get("/T") or "") if parent is not None else ""
+        widget_name = str(obj.get("/T") or "")
+        label = parent_name or widget_name
+        if label == "Widget":
+            label = parent_name
+        if label != name:
+            continue
+        rect = obj.get("/Rect")
+        if not rect or len(rect) < 4:
+            continue
+        try:
+            bottom = min(float(rect[1]), float(rect[3]))
+        except (TypeError, ValueError):
+            continue
+        if abs(bottom - target_y) > 2:
+            continue
+        state = NameObject(on_state)
+        obj[NameObject("/AS")] = state
+        obj[NameObject("/V")] = state
+        if parent is not None:
+            parent[NameObject("/V")] = state
+            parent[NameObject("/AS")] = state
+        found = True
+    if not found:
+        return "", ""
+    return "", ""
 
 
 def _op_insert(writer, page, action, page_w, page_h, font, size, color) -> tuple:
@@ -1971,12 +2497,20 @@ def _op_sign(writer, page, action, page_w, font, size) -> tuple:
 
 
 def open_dialog(parent, speaker, paths=None):
-    import wx
-
+    """Finestra non modale: il lettore, la musica e un altro documento restano aperti."""
     dialog = PdfDialog(parent, speaker, paths or [])
-    dialog.ShowModal()
-    dialog.close_work()
-    dialog.Destroy()
+    dialog._modeless = True
+    holder = getattr(parent, "_rtad_pdf_dialogs", None)
+    if holder is None:
+        holder = []
+        try:
+            parent._rtad_pdf_dialogs = holder
+        except Exception:
+            holder = None
+    if holder is not None:
+        holder.append(dialog)
+    dialog.Show()
+    return dialog
 
 
 class PdfDialog:
@@ -1994,13 +2528,20 @@ def _install_dialog():
         def GetName(self, childId=0):
             return (wx.ACC_OK, self._acc_name)
 
-    class PdfDialog(wx.Dialog):
+    class PdfDialog(wx.Frame):
         def __init__(self, parent, speaker, paths):
             super().__init__(
-                parent,
+                None,
                 title="Scrivi nel PDF",
-                style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+                style=wx.DEFAULT_FRAME_STYLE,
             )
+            self._owner = parent
+            try:
+                icon = parent.GetIcon() if parent is not None else wx.NullIcon
+                if icon.IsOk():
+                    self.SetIcon(icon)
+            except Exception:
+                pass
             self._speaker = speaker or (lambda _text: None)
             self._rows: list[PdfMark] = []
             self._src = ""
@@ -2028,11 +2569,17 @@ def _install_dialog():
             self._mark_col = 0
             self._acc_keep = []
             self._alt_p_time = 0.0
+            self._fate_kind = ""
+            self._fate_key = None
+            self._overflow_beeped = False
+            self._check_items = []
+            self._check_fill = False
             self._initial = [p for p in (paths or []) if p]
 
+            self._panel = wx.Panel(self)
             vbox = wx.BoxSizer(wx.VERTICAL)
             intro = wx.TextCtrl(
-                self,
+                self._panel,
                 value=_INTRO,
                 style=wx.TE_MULTILINE | wx.TE_READONLY,
             )
@@ -2040,10 +2587,10 @@ def _install_dialog():
             vbox.Add(intro, 0, wx.EXPAND | wx.ALL, 8)
 
             nav = wx.BoxSizer(wx.HORIZONTAL)
-            self.lbl_page = wx.StaticText(self, label="Nessun PDF aperto.")
+            self.lbl_page = wx.StaticText(self._panel, label="Nessun PDF aperto.")
             self.lbl_page.SetName("Pagina")
-            self.btn_prev = wx.Button(self, label="Pagina precedente")
-            self.btn_next = wx.Button(self, label="Pagina successiva")
+            self.btn_prev = wx.Button(self._panel, label="Pagina precedente")
+            self.btn_next = wx.Button(self._panel, label="Pagina successiva")
             nav.Add(self.lbl_page, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
             nav.Add(self.btn_prev, 0, wx.RIGHT, 6)
             nav.Add(self.btn_next, 0)
@@ -2051,44 +2598,55 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Pagina, sola lettura. Le frecce e un clic si muovono nel testo. "
                         "Pagina su e Pagina giù cambiano pagina. "
-                        "Invio o doppio clic, oppure Tab, porta sulla pagina in modifica. "
+                        "Invio o doppio clic porta sulla pagina in modifica. "
+                        "Tab arriva alla casella, se c'è, oppure alla pagina in modifica. "
+                        "Se la riga ha la casella accanto, Spazio la accende o la spegne. "
+                        "Un clic sulla casella fa la stessa cosa. "
                         "La lettera S, oppure Alt+P, legge i dettagli."
                     ),
                 ),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
             self.page_view = wx.TextCtrl(
-                self, style=wx.TE_MULTILINE | wx.TE_READONLY,
+                self._panel, style=wx.TE_MULTILINE | wx.TE_READONLY,
             )
             self.page_view.SetName("Pagina, sola lettura")
             self.page_view.SetMinSize((780, 160))
             vbox.Add(self.page_view, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            self.page_view.Bind(wx.EVT_KEY_DOWN, self._on_page_keydown)
             self.page_view.Bind(wx.EVT_KEY_UP, self._on_page_key)
             self.page_view.Bind(wx.EVT_LEFT_UP, self._on_page_click)
             self.page_view.Bind(wx.EVT_LEFT_DCLICK, self._on_page_dclick)
 
+            self._check_host = wx.BoxSizer(wx.VERTICAL)
+            vbox.Add(self._check_host, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
+
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Pagina in modifica, tutta. Invio va a capo: si può scrivere tra una riga e l'altra. "
                         "Backspace cancella il carattere prima del cursore, Canc quello dopo. "
                         "Le frecce e un clic si muovono nel testo. "
                         "Qui la lettera S scrive la esse. "
-                        "La pagina sopra si aggiorna subito. Maiusc+Tab torna sulla pagina. "
+                        "Se la riga ha la casella accanto, Spazio la accende o la spegne, "
+                        "come nella pagina sopra. "
+                        "Maiusc+Tab arriva alla casella, se c'è, poi alla pagina in sola lettura. "
+                        "La pagina sopra si aggiorna subito. "
                         "Alt+P legge i dettagli."
                     ),
                 ),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
-            self.txt = wx.TextCtrl(self, style=wx.TE_MULTILINE)
+            self.txt = wx.TextCtrl(self._panel, style=wx.TE_MULTILINE)
             self.txt.SetName("Pagina in modifica")
             self.txt.SetMinSize((780, 140))
             vbox.Add(self.txt, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            self.txt.Bind(wx.EVT_KEY_DOWN, self._on_editor_keydown)
             self.txt.Bind(wx.EVT_KEY_UP, self._on_editor_key)
             self.txt.Bind(wx.EVT_LEFT_UP, self._on_editor_click)
             self.txt.Bind(wx.EVT_TEXT, self._on_editor_text)
@@ -2097,20 +2655,20 @@ def _install_dialog():
             grid = wx.FlexGridSizer(2, 4, 6, 8)
             grid.AddGrowableCol(1, 1)
             grid.AddGrowableCol(3, 1)
-            self.place = wx.Choice(self, choices=[label for _key, label in PLACES])
+            self.place = wx.Choice(self._panel, choices=[label for _key, label in PLACES])
             self.place.SetName("Posto")
             self.place.SetSelection(0)
-            self.font = wx.Choice(self, choices=[label for _key, label in FONTS])
+            self.font = wx.Choice(self._panel, choices=[label for _key, label in FONTS])
             self.font.SetName("Carattere")
             self.font.SetSelection(0)
-            self.size = wx.Choice(self, choices=[label for _key, label in SIZES])
+            self.size = wx.Choice(self._panel, choices=[label for _key, label in SIZES])
             self.size.SetName("Misura")
             self.size.SetSelection(1)
-            grid.Add(wx.StaticText(self, label="Posto"), 0, wx.ALIGN_CENTER_VERTICAL)
+            grid.Add(wx.StaticText(self._panel, label="Posto"), 0, wx.ALIGN_CENTER_VERTICAL)
             grid.Add(self.place, 1, wx.EXPAND)
-            grid.Add(wx.StaticText(self, label="Carattere"), 0, wx.ALIGN_CENTER_VERTICAL)
+            grid.Add(wx.StaticText(self._panel, label="Carattere"), 0, wx.ALIGN_CENTER_VERTICAL)
             grid.Add(self.font, 1, wx.EXPAND)
-            grid.Add(wx.StaticText(self, label="Misura"), 0, wx.ALIGN_CENTER_VERTICAL)
+            grid.Add(wx.StaticText(self._panel, label="Misura"), 0, wx.ALIGN_CENTER_VERTICAL)
             grid.Add(self.size, 1, wx.EXPAND)
             grid.Add((1, 1), 0)
             grid.Add((1, 1), 0)
@@ -2124,7 +2682,7 @@ def _install_dialog():
             vbox.Add(link_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Collegamento. Nel primo campo il nome del sito, per esempio Juventus. "
                         "Nel secondo l'indirizzo, per esempio https://www.juventus.com/it/news/. "
@@ -2136,15 +2694,15 @@ def _install_dialog():
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
             link_buttons = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_link = wx.Button(self, label="Collegamento &web")
-            self.btn_open_link = wx.Button(self, label="Apri collegamento")
+            self.btn_link = wx.Button(self._panel, label="Collegamento &web")
+            self.btn_open_link = wx.Button(self._panel, label="Apri collegamento")
             link_buttons.Add(self.btn_link, 0, wx.RIGHT, 6)
             link_buttons.Add(self.btn_open_link, 0)
             vbox.Add(link_buttons, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Nota. Alt+J, oppure Invio sul pulsante Annotazione, o un clic, "
                         "scrive Nota dove sta il cursore, davanti al testo già scritto. "
@@ -2164,16 +2722,16 @@ def _install_dialog():
 
             sign = wx.BoxSizer(wx.HORIZONTAL)
             name_sign, self.txt_name = self._named_field("Nome e cognome")
-            self.txt_image = wx.TextCtrl(self, style=wx.TE_READONLY)
+            self.txt_image = wx.TextCtrl(self._panel, style=wx.TE_READONLY)
             self.txt_image.SetName("Immagine della firma")
-            self.btn_image = wx.Button(self, label="Scegli immagine…")
+            self.btn_image = wx.Button(self._panel, label="Scegli immagine…")
             sign.Add(name_sign, 1, wx.EXPAND | wx.RIGHT, 8)
             sign.Add(self.txt_image, 1, wx.ALIGN_BOTTOM | wx.RIGHT, 6)
             sign.Add(self.btn_image, 0, wx.ALIGN_BOTTOM)
             vbox.Add(sign, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Firma. Nome e cognome, per esempio Maurizio Barra. "
                         "Non è il collegamento. "
@@ -2188,11 +2746,11 @@ def _install_dialog():
             )
 
             row1 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_open = wx.Button(self, label="Apri d&ocumento…")
-            self.btn_replace = wx.Button(self, label="Riscrivi (&E)")
-            self.btn_insert = wx.Button(self, label="Scritta n&uova")
-            self.btn_note = wx.Button(self, label="Annotazione (&J)")
-            self.btn_note_mine = wx.Button(self, label="Nota mia")
+            self.btn_open = wx.Button(self._panel, label="Apri d&ocumento…")
+            self.btn_replace = wx.Button(self._panel, label="Riscrivi (&E)")
+            self.btn_insert = wx.Button(self._panel, label="Scritta n&uova")
+            self.btn_note = wx.Button(self._panel, label="Annotazione (&J)")
+            self.btn_note_mine = wx.Button(self._panel, label="Nota mia")
             for btn in (
                 self.btn_open, self.btn_replace, self.btn_insert, self.btn_note,
                 self.btn_note_mine,
@@ -2201,11 +2759,11 @@ def _install_dialog():
             vbox.Add(row1, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             row2 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_hi = wx.Button(self, label="Evidenzia (&X)")
-            self.btn_under = wx.Button(self, label="Sottolinea (&Y)")
-            self.btn_strike = wx.Button(self, label="Barra")
-            self.btn_sign = wx.Button(self, label="Firma (&D)")
-            self.btn_close = wx.Button(self, wx.ID_ANY, "Chiudi")
+            self.btn_hi = wx.Button(self._panel, label="Evidenzia (&X)")
+            self.btn_under = wx.Button(self._panel, label="Sottolinea (&Y)")
+            self.btn_strike = wx.Button(self._panel, label="Barra")
+            self.btn_sign = wx.Button(self._panel, label="Firma (&D)")
+            self.btn_close = wx.Button(self._panel, wx.ID_ANY, "Chiudi")
             for btn in (
                 self.btn_hi, self.btn_under, self.btn_strike,
                 self.btn_sign, self.btn_close,
@@ -2214,7 +2772,7 @@ def _install_dialog():
             vbox.Add(row2, 0, wx.ALL, 8)
 
             self.lbl_stato = wx.StaticText(
-                self,
+                self._panel,
                 label=(
                     "Stato. Un clic, la lettera S, o Alt+P, legge i dettagli. "
                     "Alt+P due volte lo copia."
@@ -2223,14 +2781,14 @@ def _install_dialog():
             self.lbl_stato.Bind(wx.EVT_LEFT_UP, lambda e: self._say(self._cursor_status()))
             vbox.Add(self.lbl_stato, 0, wx.LEFT | wx.RIGHT, 8)
             self.txt_status = wx.TextCtrl(
-                self, value=MSG_EMPTY, style=wx.TE_READONLY | wx.TE_MULTILINE,
+                self._panel, value=MSG_EMPTY, style=wx.TE_READONLY | wx.TE_MULTILINE,
             )
             self.txt_status.SetName("Stato")
             self.txt_status.SetMinSize((780, 72))
             vbox.Add(self.txt_status, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self._status_bar = wx.StatusBar(self)
             self._status_bar.SetStatusText(MSG_EMPTY)
-            vbox.Add(self._status_bar, 0, wx.EXPAND | wx.ALL, 4)
+            self.SetStatusBar(self._status_bar)
 
             self.btn_prev.Bind(wx.EVT_BUTTON, lambda e: self._change_page(-1))
             self.btn_next.Bind(wx.EVT_BUTTON, lambda e: self._change_page(1))
@@ -2249,8 +2807,11 @@ def _install_dialog():
             self.btn_sign.Bind(wx.EVT_BUTTON, self._on_sign)
             self.btn_image.Bind(wx.EVT_BUTTON, self._on_image)
             self._enable_file_drop()
-            self.Bind(wx.EVT_CHAR_HOOK, self._on_char)
-            self.SetSizer(vbox)
+            self._panel.Bind(wx.EVT_CHAR_HOOK, self._on_char)
+            self._panel.SetSizer(vbox)
+            outer = wx.BoxSizer(wx.VERTICAL)
+            outer.Add(self._panel, 1, wx.EXPAND)
+            self.SetSizer(outer)
             self.SetMinSize((860, 820))
             self.Fit()
             self.Centre()
@@ -2259,9 +2820,9 @@ def _install_dialog():
             wx.CallAfter(self._focus_page)
 
         def _named_field(self, caption: str):
-            label = wx.StaticText(self, label=caption)
+            label = wx.StaticText(self._panel, label=caption)
             label.SetName(caption)
-            ctrl = wx.TextCtrl(self, size=(280, -1))
+            ctrl = wx.TextCtrl(self._panel, size=(280, -1))
             ctrl.SetName(caption)
             try:
                 ctrl.SetHint(caption)
@@ -2543,6 +3104,165 @@ def _install_dialog():
             if lines and self._line > 0:
                 pos = sum(len(lines[i]) + 1 for i in range(min(self._line, len(lines)))) + col
             self._fill_editor(pos, speak=speak)
+            self._refresh_checks()
+
+        def _refresh_checks(self):
+            host = getattr(self, "_check_host", None)
+            if host is None:
+                return
+            self._check_fill = True
+            try:
+                host.Clear(True)
+            finally:
+                self._check_fill = False
+            self._check_items = []
+            items = _checks_beside(self._rows_on_page()) if self._src else []
+            if not items:
+                self._panel.Layout()
+                return
+            host.Add(
+                wx.StaticText(
+                    self._panel,
+                    label=(
+                        "Caselle accanto alla frase. "
+                        "Tab, dalla pagina in sola lettura, arriva alla casella. "
+                        "Maiusc+Tab, dalla pagina in modifica, ci arriva lo stesso. "
+                        "Spazio la accende o la spegne in tutte e due, sulla riga della frase. "
+                        "Un clic sulla casella fa la stessa cosa. "
+                        "Si continua sulla pagina. "
+                        "Alt+E resta il salvataggio di tutta la pagina."
+                    ),
+                ),
+                0, wx.BOTTOM, 4,
+            )
+            for action in items:
+                box = wx.CheckBox(self._panel, label=action["phrase"])
+                box.SetName(action["phrase"])
+                self._check_fill = True
+                try:
+                    box.SetValue(bool(action.get("lit")))
+                finally:
+                    self._check_fill = False
+                box.Bind(
+                    wx.EVT_CHECKBOX,
+                    lambda event, act=action, ctrl=box: self._on_pdf_check(event, act, ctrl),
+                )
+                host.Add(box, 0, wx.TOP, 2)
+                self._check_items.append({"box": box, "action": action, "phrase": action["phrase"]})
+            previous = self.page_view
+            for item in self._check_items:
+                try:
+                    item["box"].MoveAfterInTabOrder(previous)
+                except Exception:
+                    pass
+                previous = item["box"]
+            try:
+                self.txt.MoveAfterInTabOrder(previous)
+            except Exception:
+                pass
+            self._panel.Layout()
+            self.Layout()
+
+        def _check_for_line(self, line_text: str):
+            for item in self._check_items:
+                phrase = item["phrase"]
+                field = item["action"].get("field") or ""
+                if _fold_phrase(line_text) == _fold_phrase(phrase) or _phrase_beside(line_text, field):
+                    return item
+            return None
+
+        def _check_note(self, line_text: str) -> str:
+            item = self._check_for_line(line_text or "")
+            if item is None:
+                return ""
+            word = "accesa" if item["box"].GetValue() else "spenta"
+            return (
+                f"Casella {word}, accanto a «{item['phrase']}». "
+                "Spazio la accende o la spegne, nella pagina in modifica e in quella in sola lettura. "
+                "Un clic sulla casella fa la stessa cosa."
+            )
+
+        def _write_check(self, action: dict, turn_on: bool, back: str = "box"):
+            src, dest = self._work_paths()
+            if not src or not dest:
+                self._say("Apri un PDF. Invio sul pulsante Apri documento, o un clic.")
+                return False
+            phrase = action.get("phrase") or action.get("field") or ""
+            word = "accesa" if turn_on else "spenta"
+            said = f"Casella {word}, accanto a «{phrase}»."
+            op = {
+                "op": "check",
+                "page": action.get("page") or self._page,
+                "field": action.get("field") or "",
+                "on": (action.get("on") or "/Yes") if turn_on else "/Off",
+                "x": action.get("x"),
+                "y": action.get("y"),
+                "say": said,
+            }
+            if not turn_on:
+                op["on"] = "/Off"
+            ok, sentence, written = apply_edits(src, dest, [op])
+            if not ok or not written:
+                self._say(sentence or MSG_FAIL)
+                return False
+            if back == "editor":
+                line, col, _text, _total = self._caret_bits_from(self.txt)
+            elif back == "page":
+                line, col, _text, _total = self._caret_bits_from(self.page_view)
+            else:
+                line = self._line
+                col = self._saved_col
+            self._line = line
+            self._saved_col = col
+            self._dest = written
+            self._src = written
+            self._keep_line = line
+            self._keep_col = col
+            self._keep_find = ""
+            self._reload("")
+            if back == "editor":
+                try:
+                    self.txt.SetFocus()
+                except Exception:
+                    pass
+            elif back == "page":
+                try:
+                    self.page_view.SetFocus()
+                except Exception:
+                    pass
+            else:
+                for item in self._check_items:
+                    if item["action"].get("field") == action.get("field"):
+                        try:
+                            item["box"].SetFocus()
+                        except Exception:
+                            pass
+                        break
+            name = os.path.basename(written)
+            self._say(
+                f"{said} Scritto in {name}, nella stessa cartella. "
+                "Il file di partenza resta com'è."
+            )
+            return True
+
+        def _on_pdf_check(self, _event, action, ctrl):
+            if self._check_fill:
+                return
+            turn_on = bool(ctrl.GetValue())
+            wx.CallAfter(self._finish_check, action, turn_on)
+
+        def _finish_check(self, action, turn_on):
+            if self._write_check(action, turn_on):
+                return
+            for item in self._check_items:
+                if item["action"].get("field") != action.get("field"):
+                    continue
+                self._check_fill = True
+                try:
+                    item["box"].SetValue(not turn_on)
+                finally:
+                    self._check_fill = False
+                break
 
         def _fill_editor(self, pos: int, speak: bool):
             text = self._shown_page_text()
@@ -2628,6 +3348,12 @@ def _install_dialog():
                 extra.append("Firma già in questa pagina: " + signed[0])
             if extra:
                 phrase = " ".join(extra) + " " + phrase
+            note = self._check_note(line_text)
+            if note:
+                phrase = note + " " + phrase
+            live = self._line_fate()
+            if live:
+                phrase = live + " " + phrase
             if self._page_dirty():
                 phrase += (
                     " Non ancora scritta nel file. "
@@ -2701,6 +3427,55 @@ def _install_dialog():
             except Exception:
                 pass
 
+        def _on_page_keydown(self, event):
+            key = event.GetKeyCode()
+            if (
+                key == wx.WXK_TAB
+                and not event.ControlDown()
+                and not event.AltDown()
+                and not event.ShiftDown()
+            ):
+                self._enter_editor()
+                return
+            if (
+                key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
+                and not event.ControlDown()
+                and not event.AltDown()
+            ):
+                self._enter_editor()
+                return
+            if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+                self._on_close_ask(None)
+                return
+            if (
+                key == wx.WXK_SPACE
+                and not event.ControlDown()
+                and not event.AltDown()
+                and not event.ShiftDown()
+            ):
+                _line, _col, line_text, _total = self._caret_bits_from(self.page_view)
+                item = self._check_for_line(line_text)
+                if item is not None:
+                    self._write_check(item["action"], not item["box"].GetValue(), back="page")
+                    return
+                names = [entry["phrase"] for entry in self._check_items]
+                if len(names) == 1:
+                    where = f"La casella è accanto a «{names[0]}»."
+                elif names:
+                    where = "Le caselle sono accanto a " + " e ".join(
+                        f"«{name}»" for name in names
+                    ) + "."
+                else:
+                    where = ""
+                self._say(
+                    "Su questa riga non c'è una casella. "
+                    + where
+                    + " Spazio sulla riga della frase la accende o la spegne. "
+                    "Un clic sulla casella fa la stessa cosa."
+                )
+                return
+            event.Skip()
+
         def _on_page_key(self, event):
             event.Skip()
             wx.CallAfter(self._after_page_caret, False)
@@ -2760,9 +3535,75 @@ def _install_dialog():
                 pass
             self._line = self._saved_line
             self._show_status(self._cursor_status())
+            self._announce_fate()
+
+        def _line_fate(self) -> str:
+            line, _col, _text, _total = self._caret_bits()
+            _place, _font, size = self._choices()
+            return _line_fate(self._text_rows(), self._shown_page_text(), line, size)
+
+        def _announce_fate(self):
+            """A voce solo quando la riga cambia sorte. Lo Stato, a schermo, è già aggiornato."""
+            note = self._line_fate()
+            if note.startswith("La riga esce dalla pagina."):
+                kind = "overflow"
+            elif note.startswith("Il dato è nel riquadro"):
+                kind = "box"
+            elif note.startswith("Il riquadro a destra"):
+                kind = "emptybox"
+            else:
+                kind = ""
+            key = (self._page, self._saved_line)
+            prev = self._fate_kind
+            same = self._fate_key == key
+            self._fate_kind = kind
+            self._fate_key = key
+            if kind == prev and same:
+                return
+            if kind == "overflow":
+                if not self._overflow_beeped:
+                    self._overflow_beeped = True
+                    _overflow_beep()
+                self._say(note)
+            elif same and prev == "overflow" and kind == "box":
+                self._overflow_beeped = False
+                self._say("Ora il dato entra nel riquadro a destra della voce.")
+            elif same and prev == "overflow" and kind == "":
+                self._overflow_beeped = False
+                self._say("Ora la riga entra nella pagina.")
+            elif kind == "box":
+                self._say(self._cursor_status())
+            elif same and kind == "emptybox" and prev in ("box", "overflow"):
+                if prev == "overflow":
+                    self._overflow_beeped = False
+                self._say(note)
 
         def _on_editor_leave(self, event):
             self._remember_editor_caret()
+            event.Skip()
+
+        def _on_editor_keydown(self, event):
+            key = event.GetKeyCode()
+            if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
+                if event.ShiftDown():
+                    self.txt.Navigate(wx.NavigationKeyEvent.IsBackward)
+                    return
+                self.txt.Navigate(wx.NavigationKeyEvent.IsForward)
+                return
+            if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+                self._on_close_ask(None)
+                return
+            if (
+                key == wx.WXK_SPACE
+                and not event.ControlDown()
+                and not event.AltDown()
+                and not event.ShiftDown()
+            ):
+                _line, _col, line_text, _total = self._caret_bits_from(self.txt)
+                item = self._check_for_line(line_text)
+                if item is not None:
+                    self._write_check(item["action"], not item["box"].GetValue(), back="editor")
+                    return
             event.Skip()
 
         def _on_editor_key(self, event):
@@ -3033,7 +3874,11 @@ def _install_dialog():
             if sentence == MSG_NOTHING_NEW:
                 self._confirm_saved()
                 return
-            self._say("Salvato. " + (sentence or ""))
+            spoken = "Salvato. " + (sentence or "")
+            if "La riga esce dalla pagina." in spoken and not self._overflow_beeped:
+                self._overflow_beeped = True
+                _overflow_beep()
+            self._say(spoken)
 
         def _insert_action(self, op: str) -> dict:
             place, font, size = self._choices()
@@ -3161,7 +4006,7 @@ def _install_dialog():
 
         def _commit_text(self, text: str, prefer: str) -> tuple:
             _place, font, size = self._choices()
-            rows = self._text_rows()
+            rows = self._rows_on_page()
             actions, err = plan_page_edits(rows, text, font, size)
             if err:
                 self._say(err)
@@ -3672,7 +4517,11 @@ def _install_dialog():
                         prefer=piece[:40],
                     )
                     return
-                self._say(spoken + " La firma elettronica p7m resta di Aruba Sign.")
+                spoken = spoken + " La firma elettronica p7m resta di Aruba Sign."
+                if "La riga esce dalla pagina." in spoken and not self._overflow_beeped:
+                    self._overflow_beeped = True
+                    _overflow_beep()
+                self._say(spoken)
                 return
             row = self._row()
             page = row.page if row is not None else (self._page_count or 1)
@@ -3713,6 +4562,12 @@ def _install_dialog():
                         pass
                 return
             self._open = False
+            if getattr(self, "_modeless", False):
+                holder = getattr(self._owner, "_rtad_pdf_dialogs", None)
+                if holder and self in holder:
+                    holder.remove(self)
+                self.Destroy()
+                return
             self.EndModal(wx.ID_CANCEL)
 
         def _on_paste(self):
@@ -3857,6 +4712,21 @@ def _install_dialog():
                     return
             if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
                 self._on_close_ask(None)
+                return
+            if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
+                focused = self.FindFocus()
+                if focused is self.page_view and not event.ShiftDown():
+                    focused.Navigate(wx.NavigationKeyEvent.IsForward)
+                    return
+                if focused is self.txt and event.ShiftDown():
+                    focused.Navigate(wx.NavigationKeyEvent.IsBackward)
+                    return
+                if focused is not None:
+                    focused.Navigate(
+                        wx.NavigationKeyEvent.IsBackward
+                        if event.ShiftDown()
+                        else wx.NavigationKeyEvent.IsForward
+                    )
                 return
             if key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
                 focused = self.FindFocus()

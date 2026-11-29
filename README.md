@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.12)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.13)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,13 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.13
+
+- Un PDF con un byte vuoto tra le lettere, come una ricevuta, ha le righe nel lettore. Invio sul pulsante Leggi documento, o un clic, lo apre. Prima le righe erano zero. A schermo e a voce ci sono le parole, la data e il numero. Descrivi immagine resta sul marchio. Vale per la Standalone e per l'Add-on.
+- Il riproduttore, Scrivi nel PDF, Taglia e unisci, Converti, le immagini e PDF e testo restano finestre a sé. La musica continua. Alt+Tab torna alla finestra principale, oppure un clic su di essa. NVDA non dice che non è disponibile. Non c'è un numero massimo di finestre. Il programma è uno solo, dalla 1.7.4: un secondo avvio consegna il file a quello già aperto. Una sola analisi alla volta: «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» Una domanda breve ferma le altre finestre solo finché si risponde. La fotocamera resta da sola, finché la si chiude. Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice a che punto sei, sulla durata: «In riproduzione. Sei a …, su ….» Vale per la Standalone e per l'Add-on.
+- In Scrivi nel PDF, se a destra della voce c'è un riquadro vuoto, la prima lettera lo dice subito, a voce e a schermo: «Il dato è nel riquadro a destra della voce.» Il dato va in quel riquadro. Due scritte distanti pochi punti restano due righe. Se la riga esce dalla pagina, due bip e lo Stato dice: «La riga esce dalla pagina. Non si vede: «…».» Alt+P lo ridice, due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Se accorci finché entra: «Ora la riga entra nella pagina.» oppure «Ora il dato entra nel riquadro a destra della voce.» Il conto dei caratteri arriva dopo Firma o Riscrivi, non mentre si scrive. La misura è quella scelta nell'elenco Misura. Alt+E, oppure Invio sul pulsante Riscrivi, o un clic, salva la pagina e non accende le caselle. Vale per la Standalone e per l'Add-on.
+- Se la casella di un modulo sta accanto alla sua frase, compare come casella. Tab dalla pagina in sola lettura ci arriva. Maiusc+Tab dalla pagina in modifica ci arriva, poi alla pagina in sola lettura. Spazio sulla riga della frase, nella pagina in sola lettura e in quella in modifica, la accende o la spegne e non scrive uno spazio. Un clic sulla casella fa la stessa cosa. Lo Stato dice «Casella accesa, accanto a «…».» oppure «Casella spenta, accanto a «…».» Se il quadrato non sta accanto alla frase, non compare e resta spento. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.12
 
@@ -439,6 +446,13 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.13
+
+- A PDF whose letters are separated by an empty byte, such as a receipt, has its lines in the reader. Enter on Leggi documento, or a click, opens it. Before, there were zero lines. On screen and by voice the words, the date and the number are there. Describe image still sees the logo. Standalone and Add-on.
+- The player, Scrivi nel PDF, cut and join, convert, the images and PDF and text stay their own windows. The music keeps playing. Alt+Tab returns to the main window, or a click on it. NVDA does not say it is unavailable. There is no maximum number of windows. There is one program, since 1.7.4: a second start hands the file to the one already open. One analysis at a time: «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» A short question holds the other windows only until you answer. The camera stays alone until you close it. In the player, the letter S, outside a text field, or a click on the Stato label, says where you are, over the length: «In riproduzione. Sei a …, su ….» Standalone and Add-on.
+- In Scrivi nel PDF, if there is an empty box to the right of the label, the first letter says so at once, on screen and by voice: «Il dato è nel riquadro a destra della voce.» The value goes in that box. Two labels a few points apart stay two lines. If the line runs off the page, two beeps, and Status says: «La riga esce dalla pagina. Non si vede: «…».» Alt+P says it again, twice in a row copies it. A click on the Stato label does the same. If you shorten it until it fits: «Ora la riga entra nella pagina.» or «Ora il dato entra nel riquadro a destra della voce.» The character count comes after Firma or Riscrivi, not while typing. The size is the one chosen in Misura. Alt+E, or Enter on Riscrivi, or a click, saves the page and does not turn the boxes on. Standalone and Add-on.
+- If a form checkbox sits beside its phrase, it appears as a checkbox. Tab from the read-only page reaches it. Shift+Tab from the page you edit reaches it, then the read-only page. Space on the phrase line, on the read-only page and on the page you edit, turns it on or off and does not type a space. A click on the checkbox does the same. Status says «Casella accesa, accanto a «…».» or «Casella spenta, accanto a «…».» If the square does not sit beside the phrase, it does not appear and stays off. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.12
 

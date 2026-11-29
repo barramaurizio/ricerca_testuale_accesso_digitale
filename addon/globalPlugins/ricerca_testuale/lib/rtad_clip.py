@@ -2130,12 +2130,44 @@ def preview_wav(
 
 
 def open_dialog(parent, speaker, paths=None):
+    """Finestra non modale: musica, lettore e download restano raggiungibili."""
     import wx
 
-    dialog = ClipDialog(parent, speaker, paths or [])
-    dialog.ShowModal()
-    dialog.close_work()
-    dialog.Destroy()
+    dialog = None
+    try:
+        dialog = ClipDialog(parent, speaker, paths or [])
+        holder = getattr(parent, "_rtad_clip_dialogs", None)
+        if holder is None:
+            holder = []
+            try:
+                parent._rtad_clip_dialogs = holder
+            except Exception:
+                holder = None
+        if holder is not None:
+            holder.append(dialog)
+        dialog.Show()
+        dialog._modeless = True
+        return dialog
+    except Exception as exc:
+        msg = f"Errore in Taglia e unisci: {exc}"
+        try:
+            speaker(msg)
+        except Exception:
+            pass
+        try:
+            wx.MessageBox(msg, "Taglia e unisci", wx.OK | wx.ICON_ERROR)
+        except Exception:
+            pass
+    finally:
+        if dialog is not None and not getattr(dialog, "_modeless", False):
+            try:
+                dialog.close_work()
+            except Exception:
+                pass
+            try:
+                dialog.Destroy()
+            except Exception:
+                pass
 
 
 class ClipDialog:
@@ -2413,13 +2445,20 @@ def _install_dialog():
             }
             self.EndModal(wx.ID_OK)
 
-    class ClipDialog(wx.Dialog):
+    class ClipDialog(wx.Frame):
         def __init__(self, parent, speaker, paths):
             super().__init__(
-                parent,
+                None,
                 title="Taglia e unisci",
-                style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+                style=wx.DEFAULT_FRAME_STYLE,
             )
+            self._owner = parent
+            try:
+                icon = parent.GetIcon() if parent is not None else wx.NullIcon
+                if icon.IsOk():
+                    self.SetIcon(icon)
+            except Exception:
+                pass
             self._speaker = speaker or (lambda _text: None)
             self._rows: list[Piece] = []
             self._done: list[tuple[str, str]] = []
@@ -2442,14 +2481,15 @@ def _install_dialog():
             self._announce_gen = 0
             self._initial = list(paths or [])
 
+            self._panel = wx.Panel(self)
             vbox = wx.BoxSizer(wx.VERTICAL)
-            intro = wx.StaticText(self, label=_INTRO)
+            intro = wx.StaticText(self._panel, label=_INTRO)
             intro.Wrap(680)
             vbox.Add(intro, 0, wx.ALL | wx.EXPAND, 10)
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "File, nell'ordine. "
                         "Invio o doppio clic ascolta il pezzo. "
@@ -2465,58 +2505,58 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
-            self.lst = wx.ListBox(self, style=wx.LB_SINGLE)
+            self.lst = wx.ListBox(self._panel, style=wx.LB_SINGLE)
             self.lst.SetMinSize((680, 180))
             vbox.Add(self.lst, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.lst.Bind(wx.EVT_LISTBOX, self._on_select)
             self.lst.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._on_listen())
 
             times = wx.BoxSizer(wx.HORIZONTAL)
-            times.Add(wx.StaticText(self, label="Inizio"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
-            self.txt_start = wx.TextCtrl(self)
+            times.Add(wx.StaticText(self._panel, label="Inizio"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+            self.txt_start = wx.TextCtrl(self._panel)
             times.Add(self.txt_start, 1, wx.RIGHT, 12)
-            times.Add(wx.StaticText(self, label="Fine"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
-            self.txt_end = wx.TextCtrl(self)
+            times.Add(wx.StaticText(self._panel, label="Fine"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+            self.txt_end = wx.TextCtrl(self._panel)
             times.Add(self.txt_end, 1)
             vbox.Add(times, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
-            self.lbl_clock = wx.StaticText(self, label=_CLOCK_HINT)
+            self.lbl_clock = wx.StaticText(self._panel, label=_CLOCK_HINT)
             self.lbl_clock.Wrap(680)
             vbox.Add(self.lbl_clock, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
             self.txt_start.Bind(wx.EVT_TEXT, lambda e: self._update_clock_label())
             self.txt_end.Bind(wx.EVT_TEXT, lambda e: self._update_clock_label())
 
             row1 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_add = wx.Button(self, label="&Aggiungi file…")
-            self.btn_folder = wx.Button(self, label="Aggiungi cartella (&K)")
-            self.btn_up = wx.Button(self, label="Sposta &su")
-            self.btn_down = wx.Button(self, label="Sposta &giù")
-            self.btn_remove = wx.Button(self, label="Ri&muovi")
+            self.btn_add = wx.Button(self._panel, label="&Aggiungi file…")
+            self.btn_folder = wx.Button(self._panel, label="Aggiungi cartella (&K)")
+            self.btn_up = wx.Button(self._panel, label="Sposta &su")
+            self.btn_down = wx.Button(self._panel, label="Sposta &giù")
+            self.btn_remove = wx.Button(self._panel, label="Ri&muovi")
             for btn in (self.btn_add, self.btn_folder, self.btn_up, self.btn_down, self.btn_remove):
                 row1.Add(btn, 0, wx.RIGHT, 6)
             vbox.Add(row1, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
             row2 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_listen = wx.Button(self, label="As&colta il pezzo")
-            self.btn_stop = wx.Button(self, label="&Ferma")
-            self.btn_keep = wx.Button(self, label="&Tieni da qui a qui")
-            self.btn_drop = wx.Button(self, label="T&ogli questo tratto")
-            self.btn_another = wx.Button(self, label="A&ltro tratto")
+            self.btn_listen = wx.Button(self._panel, label="As&colta il pezzo")
+            self.btn_stop = wx.Button(self._panel, label="&Ferma")
+            self.btn_keep = wx.Button(self._panel, label="&Tieni da qui a qui")
+            self.btn_drop = wx.Button(self._panel, label="T&ogli questo tratto")
+            self.btn_another = wx.Button(self._panel, label="A&ltro tratto")
             for btn in (self.btn_listen, self.btn_stop, self.btn_keep, self.btn_drop, self.btn_another):
                 row2.Add(btn, 0, wx.RIGHT, 6)
             vbox.Add(row2, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
             # Alt+S (non Alt+2: il &20 faceva leggere «Alt+2» a NVDA).
             self.chk_listen_head = wx.CheckBox(
-                self, label="Ascolto &solo i primi 20 secondi"
+                self._panel, label="Ascolto &solo i primi 20 secondi"
             )
             self.chk_listen_head.SetValue(False)
             vbox.Add(self.chk_listen_head, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
             self.chk_listen_head.Bind(wx.EVT_CHECKBOX, self._on_listen_head_toggle)
 
             row3 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_run = wx.Button(self, label="&Esegui")
-            self.btn_join = wx.Button(self, label="&Unisci")
-            self.btn_audio_on_video = wx.Button(self, label="Audio sul &video")
-            self.btn_close = wx.Button(self, wx.ID_CANCEL, "Chiudi")
+            self.btn_run = wx.Button(self._panel, label="&Esegui")
+            self.btn_join = wx.Button(self._panel, label="&Unisci")
+            self.btn_audio_on_video = wx.Button(self._panel, label="Audio sul &video")
+            self.btn_close = wx.Button(self._panel, wx.ID_CANCEL, "Chiudi")
             row3.Add(self.btn_run, 0, wx.RIGHT, 6)
             row3.Add(self.btn_join, 0, wx.RIGHT, 6)
             row3.Add(self.btn_audio_on_video, 0, wx.RIGHT, 6)
@@ -2525,7 +2565,7 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Fatti. Invio o doppio clic rimette il file nell'elenco di lavoro. "
                         "Spazio ascolta il risultato; Spazio di nuovo pausa con orario; "
@@ -2535,15 +2575,15 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
-            self.lst_done = wx.ListBox(self, style=wx.LB_SINGLE)
+            self.lst_done = wx.ListBox(self._panel, style=wx.LB_SINGLE)
             self.lst_done.SetMinSize((680, 110))
             vbox.Add(self.lst_done, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.lst_done.Bind(wx.EVT_LISTBOX, self._on_select_done)
             self.lst_done.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._on_use_done())
 
-            vbox.Add(wx.StaticText(self, label="Stato"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            vbox.Add(wx.StaticText(self._panel, label="Stato"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.txt_status = wx.TextCtrl(
-                self,
+                self._panel,
                 value=MSG_EMPTY,
                 style=wx.TE_READONLY | wx.TE_MULTILINE,
             )
@@ -2551,9 +2591,8 @@ def _install_dialog():
             vbox.Add(self.txt_status, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             self._status_bar = wx.StatusBar(self)
-            self._status_bar.SetMinSize((680, 28))
             self._status_bar.SetStatusText(MSG_EMPTY)
-            vbox.Add(self._status_bar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
+            self.SetStatusBar(self._status_bar)
 
             self.btn_add.Bind(wx.EVT_BUTTON, self._on_add)
             self.btn_folder.Bind(wx.EVT_BUTTON, self._on_add_folder)
@@ -2569,12 +2608,16 @@ def _install_dialog():
             self.btn_join.Bind(wx.EVT_BUTTON, self._on_join)
             self.btn_audio_on_video.Bind(wx.EVT_BUTTON, self._on_audio_on_video)
             self.Bind(wx.EVT_CHAR_HOOK, self._on_char)
+            self.Bind(wx.EVT_BUTTON, self._on_cancel_button, id=wx.ID_CANCEL)
             self.Bind(wx.EVT_CLOSE, self._on_close)
-            self.SetEscapeId(wx.ID_CANCEL)
 
-            self.SetSizer(vbox)
+            self._panel.SetSizer(vbox)
+            _outer = wx.BoxSizer(wx.VERTICAL)
+            _outer.Add(self._panel, 1, wx.EXPAND)
+            self.SetSizer(_outer)
+
             self.SetInitialSize((780, 860))
-            self.CentreOnParent()
+            self.Centre()
             self._refresh(0)
             self._refresh_done()
             self.lst.SetFocus()
@@ -2593,8 +2636,17 @@ def _install_dialog():
             # Recovery se una build precedente aveva abbassato il wave del processo.
             _restore_wave_out_volume()
 
+        def _on_cancel_button(self, event):
+            if event.GetEventObject() is not self.btn_close:
+                event.Skip()
+                return
+            self.Close()
+
         def _on_close(self, event):
             self.close_work()
+            holder = getattr(self._owner, "_rtad_clip_dialogs", None)
+            if holder and self in holder:
+                holder.remove(self)
             event.Skip()
 
         def _on_listen_head_toggle(self, _event=None):
@@ -2752,6 +2804,15 @@ def _install_dialog():
 
         def _on_char(self, event):
             key = event.GetKeyCode()
+            if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
+                target = self.FindFocus()
+                if target is not None:
+                    target.Navigate(
+                        wx.NavigationKeyEvent.IsBackward
+                        if event.ShiftDown()
+                        else wx.NavigationKeyEvent.IsForward
+                    )
+                return
             if key == wx.WXK_ESCAPE and (
                 self._busy
                 or self._playing
@@ -2759,6 +2820,9 @@ def _install_dialog():
                 or self._paused_at is not None
             ):
                 self._on_stop()
+                return
+            if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+                self.Close()
                 return
             if (
                 event.AltDown()

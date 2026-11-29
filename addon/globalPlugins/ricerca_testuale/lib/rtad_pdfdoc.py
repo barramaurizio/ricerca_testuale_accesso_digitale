@@ -607,12 +607,44 @@ class PdfRow:
 
 
 def open_dialog(parent, speaker, paths=None, extract_text=None):
+    """Finestra non modale: musica, lettore e download restano raggiungibili."""
     import wx
 
-    dialog = PdfDialog(parent, speaker, paths or [], extract_text)
-    dialog.ShowModal()
-    dialog.close_work()
-    dialog.Destroy()
+    dialog = None
+    try:
+        dialog = PdfDialog(parent, speaker, paths or [], extract_text)
+        holder = getattr(parent, "_rtad_pdfdoc_dialogs", None)
+        if holder is None:
+            holder = []
+            try:
+                parent._rtad_pdfdoc_dialogs = holder
+            except Exception:
+                holder = None
+        if holder is not None:
+            holder.append(dialog)
+        dialog.Show()
+        dialog._modeless = True
+        return dialog
+    except Exception as exc:
+        msg = f"Errore in PDF e testo: {exc}"
+        try:
+            speaker(msg)
+        except Exception:
+            pass
+        try:
+            wx.MessageBox(msg, "PDF e testo", wx.OK | wx.ICON_ERROR)
+        except Exception:
+            pass
+    finally:
+        if dialog is not None and not getattr(dialog, "_modeless", False):
+            try:
+                dialog.close_work()
+            except Exception:
+                pass
+            try:
+                dialog.Destroy()
+            except Exception:
+                pass
 
 
 class PdfDialog:
@@ -622,13 +654,20 @@ class PdfDialog:
 def _install_dialog():
     import wx
 
-    class PdfDialog(wx.Dialog):
+    class PdfDialog(wx.Frame):
         def __init__(self, parent, speaker, paths, extract_text):
             super().__init__(
-                parent,
+                None,
                 title="PDF e testo",
-                style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+                style=wx.DEFAULT_FRAME_STYLE,
             )
+            self._owner = parent
+            try:
+                icon = parent.GetIcon() if parent is not None else wx.NullIcon
+                if icon.IsOk():
+                    self.SetIcon(icon)
+            except Exception:
+                pass
             self._speaker = speaker or (lambda _text: None)
             self._extract = extract_text
             self._rows: list[PdfRow] = []
@@ -639,9 +678,10 @@ def _install_dialog():
             self._initial = list(paths or [])
             self._alt_p_time = 0.0
 
+            self._panel = wx.Panel(self)
             vbox = wx.BoxSizer(wx.VERTICAL)
             intro = wx.TextCtrl(
-                self,
+                self._panel,
                 value=_INTRO,
                 style=wx.TE_MULTILINE | wx.TE_READONLY,
             )
@@ -650,7 +690,7 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "PDF, nell'ordine. "
                         "Il nome resta quello del file caricato. "
@@ -663,7 +703,7 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8,
             )
-            self.lst = wx.ListBox(self, style=wx.LB_SINGLE)
+            self.lst = wx.ListBox(self._panel, style=wx.LB_SINGLE)
             self.lst.SetName("PDF")
             self.lst.SetMinSize((760, 110))
             vbox.Add(self.lst, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
@@ -673,23 +713,23 @@ def _install_dialog():
             nums = wx.FlexGridSizer(1, 4, 6, 8)
             nums.AddGrowableCol(1, 1)
             nums.AddGrowableCol(3, 1)
-            self.txt_from = wx.TextCtrl(self)
-            self.txt_to = wx.TextCtrl(self)
+            self.txt_from = wx.TextCtrl(self._panel)
+            self.txt_to = wx.TextCtrl(self._panel)
             self.txt_from.SetName("Da")
             self.txt_to.SetName("A")
-            nums.Add(wx.StaticText(self, label="Da"), 0, wx.ALIGN_CENTER_VERTICAL)
+            nums.Add(wx.StaticText(self._panel, label="Da"), 0, wx.ALIGN_CENTER_VERTICAL)
             nums.Add(self.txt_from, 1, wx.EXPAND)
-            nums.Add(wx.StaticText(self, label="A"), 0, wx.ALIGN_CENTER_VERTICAL)
+            nums.Add(wx.StaticText(self._panel, label="A"), 0, wx.ALIGN_CENTER_VERTICAL)
             nums.Add(self.txt_to, 1, wx.EXPAND)
             vbox.Add(nums, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             row1 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_add = wx.Button(self, label="&Aggiungi file…")
-            self.btn_folder = wx.Button(self, label="Aggiungi cartella (&K)")
-            self.btn_paste = wx.Button(self, label="Incolla (&H)")
-            self.btn_up = wx.Button(self, label="Sposta &su")
-            self.btn_down = wx.Button(self, label="Sposta &giù")
-            self.btn_aside = wx.Button(self, label="Metti da parte (&D)")
+            self.btn_add = wx.Button(self._panel, label="&Aggiungi file…")
+            self.btn_folder = wx.Button(self._panel, label="Aggiungi cartella (&K)")
+            self.btn_paste = wx.Button(self._panel, label="Incolla (&H)")
+            self.btn_up = wx.Button(self._panel, label="Sposta &su")
+            self.btn_down = wx.Button(self._panel, label="Sposta &giù")
+            self.btn_aside = wx.Button(self._panel, label="Metti da parte (&D)")
             for btn in (
                 self.btn_add, self.btn_folder, self.btn_paste,
                 self.btn_up, self.btn_down, self.btn_aside,
@@ -698,11 +738,11 @@ def _install_dialog():
             vbox.Add(row1, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
             row2 = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_keep = wx.Button(self, label="&Tieni queste pagine")
-            self.btn_write = wx.Button(self, label="Scrivi il PDF (&E)")
-            self.btn_merge = wx.Button(self, label="&Unisci i PDF")
-            self.btn_text = wx.Button(self, label="Unisci i testi (&Z)")
-            self.btn_close = wx.Button(self, wx.ID_CANCEL, "Chiudi")
+            self.btn_keep = wx.Button(self._panel, label="&Tieni queste pagine")
+            self.btn_write = wx.Button(self._panel, label="Scrivi il PDF (&E)")
+            self.btn_merge = wx.Button(self._panel, label="&Unisci i PDF")
+            self.btn_text = wx.Button(self._panel, label="Unisci i testi (&Z)")
+            self.btn_close = wx.Button(self._panel, wx.ID_CANCEL, "Chiudi")
             for btn in (
                 self.btn_keep, self.btn_write, self.btn_merge,
                 self.btn_text, self.btn_close,
@@ -712,7 +752,7 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Da parte. Invio sul pulsante Metti da parte, o un clic, "
                         "toglie la riga dall'elenco e la lascia qui. "
@@ -723,7 +763,7 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT, 8,
             )
-            self.lst_aside = wx.ListBox(self, style=wx.LB_SINGLE)
+            self.lst_aside = wx.ListBox(self._panel, style=wx.LB_SINGLE)
             self.lst_aside.SetName("Da parte")
             self.lst_aside.SetMinSize((760, 64))
             vbox.Add(self.lst_aside, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
@@ -731,7 +771,7 @@ def _install_dialog():
 
             vbox.Add(
                 wx.StaticText(
-                    self,
+                    self._panel,
                     label=(
                         "Fatti. Invio o doppio clic rimette il file nell'elenco di lavoro. "
                         "Un clic solo seleziona la riga."
@@ -739,22 +779,22 @@ def _install_dialog():
                 ),
                 0, wx.LEFT | wx.RIGHT, 8,
             )
-            self.lst_done = wx.ListBox(self, style=wx.LB_SINGLE)
+            self.lst_done = wx.ListBox(self._panel, style=wx.LB_SINGLE)
             self.lst_done.SetName("Fatti")
             self.lst_done.SetMinSize((760, 80))
             vbox.Add(self.lst_done, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.lst_done.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._on_use_done())
 
-            vbox.Add(wx.StaticText(self, label="Stato"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            vbox.Add(wx.StaticText(self._panel, label="Stato"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self.txt_status = wx.TextCtrl(
-                self, value=MSG_EMPTY, style=wx.TE_READONLY | wx.TE_MULTILINE,
+                self._panel, value=MSG_EMPTY, style=wx.TE_READONLY | wx.TE_MULTILINE,
             )
             self.txt_status.SetName("Stato")
             self.txt_status.SetMinSize((760, 72))
             vbox.Add(self.txt_status, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
             self._status_bar = wx.StatusBar(self)
             self._status_bar.SetStatusText(MSG_EMPTY)
-            vbox.Add(self._status_bar, 0, wx.EXPAND | wx.ALL, 4)
+            self.SetStatusBar(self._status_bar)
 
             self.btn_add.Bind(wx.EVT_BUTTON, self._on_add)
             self.btn_folder.Bind(wx.EVT_BUTTON, self._on_add_folder)
@@ -768,7 +808,13 @@ def _install_dialog():
             self.btn_merge.Bind(wx.EVT_BUTTON, self._on_merge)
             self.btn_text.Bind(wx.EVT_BUTTON, self._on_text)
             self.Bind(wx.EVT_CHAR_HOOK, self._on_char)
-            self.SetSizer(vbox)
+            self.Bind(wx.EVT_BUTTON, self._on_cancel_button, id=wx.ID_CANCEL)
+            self.Bind(wx.EVT_CLOSE, self._on_close)
+            self._panel.SetSizer(vbox)
+            _outer = wx.BoxSizer(wx.VERTICAL)
+            _outer.Add(self._panel, 1, wx.EXPAND)
+            self.SetSizer(_outer)
+
             self.SetMinSize((820, 760))
             self.Fit()
             self.Centre()
@@ -781,6 +827,19 @@ def _install_dialog():
 
         def close_work(self):
             self._open = False
+
+        def _on_cancel_button(self, event):
+            if event.GetEventObject() is not self.btn_close:
+                event.Skip()
+                return
+            self.Close()
+
+        def _on_close(self, event):
+            self.close_work()
+            holder = getattr(self._owner, "_rtad_pdfdoc_dialogs", None)
+            if holder and self in holder:
+                holder.remove(self)
+            event.Skip()
 
         def _say(self, text: str):
             text = (text or "").strip()
@@ -1254,6 +1313,18 @@ def _install_dialog():
 
         def _on_char(self, event):
             key = event.GetKeyCode()
+            if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
+                target = self.FindFocus()
+                if target is not None:
+                    target.Navigate(
+                        wx.NavigationKeyEvent.IsBackward
+                        if event.ShiftDown()
+                        else wx.NavigationKeyEvent.IsForward
+                    )
+                return
+            if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+                self.Close()
+                return
             if (
                 event.ControlDown()
                 and event.AltDown()

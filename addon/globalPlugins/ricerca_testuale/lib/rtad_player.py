@@ -68,6 +68,7 @@ MSG_RESUME_ASK_NAMED = (
     "Invio su Dall'inizio, o un clic, riparte da zero."
 )
 HINT = (
+    "Questa finestra resta a sé. Alt+Tab torna alla finestra principale. "
     "Per tutti: chi vede trascina il file qui col mouse; "
     "chi usa la tastiera, in Esplora Control+C e qui Control+Alt+V "
     "(stessa cosa del trascinamento), oppure Invio su Incolla, o un clic. "
@@ -75,7 +76,9 @@ HINT = (
     "In riproduzione il pulsante è Pausa; in pausa diventa Riprendi "
     "(Ferma resta Ferma). Il focus resta sul pulsante usato: "
     "dopo Pausa resta su Riprendi; dopo Ferma resta su Ferma. "
-    "Con Tab si arriva all'elenco Segnalibri: frecce su e giù scorrono; "
+    "Con Tab si passa al controllo dopo e si arriva all'elenco Segnalibri; "
+    "Maiusc+Tab torna a quello prima. "
+    "La lettera S, oppure un clic sullo stato, dice il punto in cui sei. "
     "Sull'elenco: frecce su/giù scelgono; Invio, Spazio o un clic "
     "(o Vai al segnalibro) riparte da quel punto, senza crearne di nuovi. "
     "Segnalibri nuovi solo con Pausa o Ferma, oppure dopo frecce sinistra/destra. "
@@ -332,13 +335,20 @@ def _build_player():
 
     import rtad_clip as clip
 
-    class _PlayerDialog(wx.Dialog):
+    class _PlayerDialog(wx.Frame):
         def __init__(self, parent, speaker, path, config_dir, clipboard_paths=None):
             super().__init__(
-                parent,
+                None,
                 title="Riproduttore audio/video",
-                style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+                style=wx.DEFAULT_FRAME_STYLE,
             )
+            self._owner = parent
+            try:
+                icon = parent.GetIcon() if parent is not None else wx.NullIcon
+                if icon.IsOk():
+                    self.SetIcon(icon)
+            except Exception:
+                pass
             self._speaker = speaker or (lambda _t: None)
             self._config_dir = config_dir or ""
             self._clipboard_paths = clipboard_paths
@@ -362,62 +372,69 @@ def _build_player():
             # Ogni preparazione asincrona ha un generatore: i risultati vecchi si ignorano.
             self._play_gen = 0
 
+            self._panel = wx.Panel(self)
             root = wx.BoxSizer(wx.VERTICAL)
-            intro = wx.StaticText(self, label=HINT)
+            intro = wx.StaticText(self._panel, label=HINT)
             intro.Wrap(700)
             root.Add(intro, 0, wx.ALL | wx.EXPAND, 10)
 
-            self.lbl_file = wx.StaticText(self, label="Nessun file.")
+            self.lbl_file = wx.StaticText(self._panel, label="Nessun file.")
             self.lbl_file.Wrap(700)
             root.Add(self.lbl_file, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 10)
 
             path_row = wx.BoxSizer(wx.HORIZONTAL)
             path_row.Add(
-                wx.StaticText(self, label="Percorso:"),
+                wx.StaticText(self._panel, label="Percorso:"),
                 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6,
             )
             self.txt_path = wx.TextCtrl(
-                self, value=self._path or "", style=wx.TE_PROCESS_ENTER
+                self._panel, value=self._path or "", style=wx.TE_PROCESS_ENTER
             )
             self.txt_path.SetName("Percorso")
             path_row.Add(self.txt_path, 1, wx.EXPAND | wx.RIGHT, 6)
-            self.btn_paste = wx.Button(self, label="&Incolla…")
-            self.btn_browse = wx.Button(self, label="&Sfoglia…")
-            self.btn_open = wx.Button(self, label="A&pri")
+            self.btn_paste = wx.Button(self._panel, label="&Incolla…")
+            self.btn_browse = wx.Button(self._panel, label="&Sfoglia…")
+            self.btn_open = wx.Button(self._panel, label="A&pri")
             path_row.Add(self.btn_paste, 0, wx.RIGHT, 6)
             path_row.Add(self.btn_browse, 0, wx.RIGHT, 6)
             path_row.Add(self.btn_open, 0)
             root.Add(path_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
-            self.lbl_status = wx.StaticText(self, label="Fermo.")
+            self.lbl_status = wx.StaticText(self._panel, label="Fermo.")
+            self.lbl_status.SetName("Stato")
+            self.lbl_status.Bind(wx.EVT_LEFT_UP, lambda e: self._say_where())
             root.Add(self.lbl_status, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.EXPAND, 10)
 
             row = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_pause = wx.Button(self, label="&Pausa")
-            self.btn_stop = wx.Button(self, label="&Ferma")
+            self.btn_pause = wx.Button(self._panel, label="&Pausa")
+            self.btn_stop = wx.Button(self._panel, label="&Ferma")
             for btn in (self.btn_pause, self.btn_stop):
                 row.Add(btn, 0, wx.RIGHT, 8)
             root.Add(row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
             root.Add(
-                wx.StaticText(self, label="Segnalibri di questo file"),
+                wx.StaticText(self._panel, label="Segnalibri di questo file"),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 10,
             )
-            self.lst_marks = wx.ListBox(self, style=wx.LB_SINGLE | wx.LB_NEEDED_SB)
+            self.lst_marks = wx.ListBox(self._panel, style=wx.LB_SINGLE | wx.LB_NEEDED_SB)
             self.lst_marks.SetName("Segnalibri")
             self.lst_marks.SetMinSize((680, 140))
             root.Add(self.lst_marks, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
             row_m = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_goto = wx.Button(self, label="&Vai al segnalibro")
-            self.btn_rename = wx.Button(self, label="&Rinomina…")
-            self.btn_delete = wx.Button(self, label="&Elimina segnalibro")
-            self.btn_close = wx.Button(self, wx.ID_CANCEL, "Chiudi")
+            self.btn_goto = wx.Button(self._panel, label="&Vai al segnalibro")
+            self.btn_rename = wx.Button(self._panel, label="&Rinomina…")
+            self.btn_delete = wx.Button(self._panel, label="&Elimina segnalibro")
+            self.btn_close = wx.Button(self._panel, wx.ID_CANCEL, "Chiudi")
             for btn in (self.btn_goto, self.btn_rename, self.btn_delete, self.btn_close):
                 row_m.Add(btn, 0, wx.RIGHT, 8)
             root.Add(row_m, 0, wx.ALL, 10)
 
-            self.SetSizerAndFit(root)
+            self._panel.SetSizer(root)
+            _outer = wx.BoxSizer(wx.VERTICAL)
+            _outer.Add(self._panel, 1, wx.EXPAND)
+            self.SetSizerAndFit(_outer)
+
             self.SetMinSize((720, 420))
 
             self.btn_paste.Bind(wx.EVT_BUTTON, lambda e: self._paste_from_clipboard())
@@ -436,6 +453,7 @@ def _build_player():
             self.lst_marks.Bind(wx.EVT_KEY_DOWN, self._on_marks_key)
             self.lst_marks.Bind(wx.EVT_LEFT_UP, self._on_marks_click)
             self.Bind(wx.EVT_CHAR_HOOK, self._on_char)
+            self.Bind(wx.EVT_BUTTON, self._on_cancel_button, id=wx.ID_CANCEL)
             self.Bind(wx.EVT_CLOSE, self._on_close)
             # Evita che Invio attivi un pulsante "default" diverso da quello col focus.
             try:
@@ -479,6 +497,9 @@ def _build_player():
                 pass
             self._say(
                 "Riproduttore pronto. "
+                "Questa finestra resta a sé. Alt+Tab torna alla finestra principale. "
+                "Tab passa al controllo dopo, Maiusc+Tab a quello prima. "
+                "La lettera S, oppure un clic sullo stato, dice il punto in cui sei. "
                 "Trascina un audio o un video, oppure Control+Alt+V, "
                 "oppure Invio su Incolla o su Sfoglia."
             )
@@ -486,12 +507,44 @@ def _build_player():
         def _say(self, text: str):
             self.lbl_status.SetLabel(text)
             try:
+                self.lbl_status.Wrap(700)
+            except Exception:
+                pass
+            try:
                 self._speaker(text)
             except Exception:
                 pass
 
+        def _say_where(self):
+            pos = max(0.0, float(self._position() or 0))
+            where = clip.speak_position(pos)
+            total = float(self._preview_dur or 0)
+            piece = self._piece
+            if total <= 1 and piece is not None:
+                try:
+                    total = float(getattr(piece, "duration", 0) or 0)
+                except Exception:
+                    total = 0.0
+            if pos < 0.5 and not self._playing and not self._paused:
+                sentence = "Fermo. Sei all'inizio."
+            else:
+                if total > 1:
+                    sentence = f"Sei a {where}, su {clip.speak_duration(total)}."
+                else:
+                    sentence = f"Sei a {where}."
+                if self._paused:
+                    sentence = "In pausa. " + sentence
+                elif self._playing:
+                    sentence = "In riproduzione. " + sentence
+                else:
+                    sentence = "Fermo. " + sentence
+            self._say(sentence)
+
         def _on_char(self, event):
             key = event.GetKeyCode()
+            if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+                self.Close()
+                return
             # Prima di tutto: Control+Alt+V (anche con focus su pulsante o campo).
             if (
                 event.ControlDown()
@@ -508,6 +561,24 @@ def _build_player():
                 focused = None
             in_text = isinstance(focused, wx.TextCtrl)
             on_marks = self._focus_is_marks(focused)
+            if (
+                key in (ord("S"), ord("s"))
+                and not event.ControlDown()
+                and not event.AltDown()
+                and not event.ShiftDown()
+                and not in_text
+            ):
+                self._say_where()
+                return
+            if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
+                target = focused or self.FindFocus()
+                if target is not None:
+                    target.Navigate(
+                        wx.NavigationKeyEvent.IsBackward
+                        if event.ShiftDown()
+                        else wx.NavigationKeyEvent.IsForward
+                    )
+                return
             session = bool(self._playing or self._paused)
             actively = bool(self._playing and self._player.is_playing())
 
@@ -1619,8 +1690,18 @@ def _build_player():
             self._cancel.set()
             self._halt(clear_preview=True)
 
+        def _on_cancel_button(self, event):
+            # Un Annulla di una finestra interna non è questo Chiudi.
+            if event.GetEventObject() is not self.btn_close:
+                event.Skip()
+                return
+            self.Close()
+
         def _on_close(self, event):
             self.close_work()
+            holder = getattr(self._owner, "_rtad_player_dialogs", None)
+            if holder and self in holder:
+                holder.remove(self)
             event.Skip()
 
     return _PlayerDialog
@@ -1684,7 +1765,18 @@ def open_dialog(
             config_dir or "",
             clipboard_paths=clipboard_paths,
         )
-        dialog.ShowModal()
+        holder = getattr(parent, "_rtad_player_dialogs", None)
+        if holder is None:
+            holder = []
+            try:
+                parent._rtad_player_dialogs = holder
+            except Exception:
+                holder = None
+        if holder is not None:
+            holder.append(dialog)
+        dialog.Show()
+        dialog._modeless = True
+        return dialog
     except Exception as exc:
         log.exception("open_dialog riproduttore")
         msg = f"Errore nel riproduttore: {exc}"
@@ -1697,7 +1789,7 @@ def open_dialog(
         except Exception:
             pass
     finally:
-        if dialog is not None:
+        if dialog is not None and not getattr(dialog, "_modeless", False):
             try:
                 dialog.close_work()
             except Exception:

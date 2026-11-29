@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.13
 
-**Pubblicata** il 29/11/2026. GitHub `v2.0.13` / `app-v2.0.13`. Il commit corto e il numero DataStore si aggiungono quando esistono. Vale per Standalone e Add-on. Non si tocca la `2.0.12` pubblicata il 28/11/2026 (GitHub `v2.0.12` / `app-v2.0.12`, commit `0f55495`, DataStore #13344 via #13345 accettato).
+**Pubblicata** il 29/11/2026. GitHub `v2.0.13` / `app-v2.0.13`, commit `ad23149`. Il numero DataStore si aggiunge quando lo store l'accetta. Vale per Standalone e Add-on. Non si tocca la `2.0.12` pubblicata il 28/11/2026 (GitHub `v2.0.12` / `app-v2.0.12`, commit `0f55495`, DataStore #13344 via #13345 accettato).
 
 Quattro cose, nella stessa versione. A voce e a schermo, la stessa frase. Il tasto e il gesto del mouse che fa la stessa cosa stanno nella stessa frase.
 

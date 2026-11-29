@@ -7,7 +7,7 @@ Ordine campi GitHub «Draft new release»:
 Ordine campi NVDA Add-on DataStore:
   Summary → Download URL → Source URL → Nome e cognome → License → License URL
 
-Pubblicata il 29/11/2026. GitHub `v2.0.13` / `app-v2.0.13`. Il commit corto e il numero DataStore si aggiungono quando esistono. Prima: 2.0.12 il 28/11/2026, GitHub `v2.0.12` / `app-v2.0.12`, commit `0f55495`, DataStore #13344 via #13345 accettato.
+Pubblicata il 29/11/2026. GitHub `v2.0.13` / `app-v2.0.13`, commit `ad23149`. Il numero DataStore si aggiunge quando lo store l'accetta. Prima: 2.0.12 il 28/11/2026, GitHub `v2.0.12` / `app-v2.0.12`, commit `0f55495`, DataStore #13344 via #13345 accettato.
 
 ════════════════════════════════════════════════════════
 ADD-ON — Release GitHub

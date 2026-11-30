@@ -5,6 +5,7 @@ RTAD — tool di preparazione rilascio (Standalone + Add-on NVDA)
 
 Cosa fa lo script (automatico):
   - controlla che i numeri di versione siano allineati
+  - controlla che ogni file Python di Standalone e Add-on compili
   - aggiorna la versione in tutti i file tecnici
   - genera un modello di note di rilascio bilingue
   - ricostruisce il pacchetto .nvda-addon
@@ -30,8 +31,10 @@ from __future__ import annotations
 
 import argparse
 import os
+import py_compile
 import re
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -136,6 +139,54 @@ def check_notes_commit_block(version: str) -> None:
         print("  «GitHub Desktop — Commit» con Summary: e Description: (non il placeholder).")
 
 
+_SKIP_PY_PARTS = {"__pycache__", "build", "dist", "InstallerOutput"}
+
+
+def python_sources() -> list[Path]:
+    """Sorgenti di Standalone e Add-on. build, dist e la cache restano fuori."""
+    found: list[Path] = []
+    for base in (ROOT / "Standalone", ROOT / "addon"):
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*.py"):
+            if any(part in _SKIP_PY_PARTS for part in path.parts):
+                continue
+            found.append(path)
+    return sorted(found)
+
+
+def check_python_sources() -> None:
+    """Ogni file di Standalone e Add-on deve compilare."""
+    print("=== Verifica integrità dei file Python ===\n")
+    files = python_sources()
+    standalone = ROOT / "Standalone"
+    n_sa = sum(1 for path in files if standalone in path.parents or path.parent == standalone)
+    bad: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        cache = Path(tmp)
+        for index, path in enumerate(files):
+            try:
+                py_compile.compile(
+                    str(path),
+                    cfile=str(cache / f"{index}.pyc"),
+                    doraise=True,
+                    quiet=2,
+                )
+            except py_compile.PyCompileError as exc:
+                bad.append(str(exc))
+    print(f"  Standalone: {n_sa} file")
+    print(f"  Add-on: {len(files) - n_sa} file")
+    if bad:
+        print("ATTENZIONE: questi file non compilano.")
+        for item in bad:
+            print(item)
+        die(
+            "Un file spezzato ferma la Standalone all'avvio "
+            "e impedisce il caricamento dell'Add-on."
+        )
+    print("OK: Standalone e Add-on compilano.\n")
+
+
 def cmd_check(_: argparse.Namespace) -> None:
     versions = collect_versions()
     print("=== Verifica allineamento versioni ===\n")
@@ -150,6 +201,7 @@ def cmd_check(_: argparse.Namespace) -> None:
     if len(unique) == 1:
         print(f"OK: tutte allineate a {present[0]}")
         check_notes_commit_block(present[0])
+        check_python_sources()
         print_manual_checklist(present[0], include_build_hints=False)
     else:
         print("ATTENZIONE: versioni NON allineate.")
@@ -451,6 +503,7 @@ def cmd_bump(args: argparse.Namespace) -> None:
 
 def build_addon() -> Path:
     """Ricostruisce .nvda-addon leggendo la versione da manifest.ini."""
+    check_python_sources()
     version = extract_version_from_manifest(FILES["manifest"])
     if not version:
         die("Versione mancante in manifest.ini")
@@ -544,7 +597,7 @@ def main() -> None:
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_check = sub.add_parser("check", help="Verifica allineamento versioni")
+    p_check = sub.add_parser("check", help="Verifica versioni e integrità dei file Python")
     p_check.set_defaults(func=cmd_check)
 
     p_bump = sub.add_parser("bump", help="Aggiorna versione in tutti i file tecnici")

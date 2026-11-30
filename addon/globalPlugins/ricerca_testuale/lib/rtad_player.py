@@ -484,6 +484,10 @@ def _build_player():
             except Exception:
                 log.exception("file drop")
 
+            self._end_timer = wx.Timer(self)
+            self.Bind(wx.EVT_TIMER, self._on_watch_end, self._end_timer)
+            self._end_timer.Start(400)
+
             if self._path and os.path.isfile(self._path):
                 wx.CallAfter(self._load_path, self._path, ask_resume=True)
             else:
@@ -516,6 +520,7 @@ def _build_player():
                 pass
 
         def _say_where(self):
+            self._settle_natural_end()
             pos = max(0.0, float(self._position() or 0))
             where = clip.speak_position(pos)
             total = float(self._preview_dur or 0)
@@ -525,8 +530,19 @@ def _build_player():
                     total = float(getattr(piece, "duration", 0) or 0)
                 except Exception:
                     total = 0.0
+            at_end = (
+                not self._playing
+                and not self._paused
+                and total > 1
+                and pos >= max(0.0, total - 1.5)
+            )
             if pos < 0.5 and not self._playing and not self._paused:
                 sentence = "Fermo. Sei all'inizio."
+            elif at_end:
+                sentence = (
+                    "Fermo. La riproduzione è finita. "
+                    f"Sei a {where}, su {clip.speak_duration(total)}."
+                )
             else:
                 if total > 1:
                     sentence = f"Sei a {where}, su {clip.speak_duration(total)}."
@@ -1139,6 +1155,55 @@ def _build_player():
             else:
                 self._say(MSG_PLAYING if not phrase else f"{phrase} {MSG_PLAYING}")
 
+        def _natural_end_sec(self) -> float | None:
+            """Se l'audio è arrivato in fondo da solo, il secondo finale. Altrimenti None."""
+            if not self._open or not self._playing or self._paused or self._listen_busy:
+                return None
+            try:
+                if self._player.is_playing():
+                    return None
+            except Exception:
+                return None
+            origin = float(self._preview_origin or 0)
+            wav_dur = 0.0
+            try:
+                wav_dur = float(self._player.duration_sec() or 0)
+            except Exception:
+                wav_dur = 0.0
+            if wav_dur <= 1.0:
+                wav_dur = float(self._preview_dur or 0)
+            if wav_dur <= 1.0:
+                return None
+            try:
+                heard = float(self._player.position_sec() or 0)
+            except Exception:
+                heard = 0.0
+            # Thread fermo a metà (pausa, stop, salto): non è la fine del file.
+            if heard < max(0.0, wav_dur - 1.5):
+                return None
+            if origin <= 0.01:
+                shown = float(self._preview_dur or 0)
+                if shown > 1.0:
+                    return shown
+            return origin + wav_dur
+
+        def _settle_natural_end(self) -> bool:
+            """A fine file: il punto diventa la durata. Nessun segnalibro sul punto di prima."""
+            end = self._natural_end_sec()
+            if end is None:
+                return False
+            self._play_pos = float(end)
+            self._playing = False
+            self._paused = False
+            self._set_pause_label(paused=False)
+            return True
+
+        def _on_watch_end(self, event=None):
+            if not self._open:
+                return
+            if self._settle_natural_end():
+                self._say_where()
+
         def _position(self) -> float:
             """Orario nel file originale (tiene conto se il wav inizia a un segnalibro)."""
             origin = float(self._preview_origin or 0)
@@ -1220,6 +1285,10 @@ def _build_player():
         def _on_pause_toggle(self, stay_on_list: bool = False):
             if self._listen_busy:
                 return
+            # Audio già in fondo: non è una pausa, e non nasce un segnalibro.
+            if self._settle_natural_end():
+                self._say_where()
+                return
             # Pausa anche se il flag e il thread non coincidono un attimo.
             if self._playing or self._player.is_playing():
                 # Orario nel FILE (con offset se si era saltati a un segnalibro).
@@ -1293,6 +1362,11 @@ def _build_player():
 
         def _on_stop(self):
             if self._listen_busy:
+                return
+            # Audio già in fondo: resta sulla durata, senza segnalibro e senza tornare a zero.
+            if self._settle_natural_end():
+                self._say_where()
+                self._focus_stop()
                 return
             # Già fermo (non in pausa): solo avviso, nessun segnalibro nuovo.
             if (not self._playing) and (not self._paused):
@@ -1687,6 +1761,10 @@ def _build_player():
 
         def close_work(self):
             self._open = False
+            try:
+                self._end_timer.Stop()
+            except Exception:
+                pass
             self._cancel.set()
             self._halt(clear_preview=True)
 

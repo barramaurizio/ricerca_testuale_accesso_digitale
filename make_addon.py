@@ -4,10 +4,14 @@
 
 import os
 import re
+import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "tools"))
+from rtad_release import check_python_sources  # noqa: E402
+
 addon_dir = ROOT / "addon"
 manifest = addon_dir / "manifest.ini"
 skip_dirs = {"__pycache__"}
@@ -24,6 +28,8 @@ def read_version() -> str:
 version = read_version()
 output_name = f"ricerca_testuale_accesso_digitale-{version}.nvda-addon"
 output_path = ROOT / output_name
+
+check_python_sources()
 
 print(f"Creazione del pacchetto NVDA per la versione {version}...")
 

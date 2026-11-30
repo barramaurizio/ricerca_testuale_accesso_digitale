@@ -1,0 +1,89 @@
+🌟 Novità della Versione 2.0.14
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.14
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.14
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nella ricerca, un PDF e un EPUB elencano ogni punto in cui stanno le parole, come già fa un documento. In un PDF la riga dell'elenco dice «Testo PDF, riga N». In un EPUB dice «Testo EPUB, paragrafo N». Invio o un doppio clic apre il file nel lettore. Un clic solo seleziona la riga. Nel lettore, Ctrl+F, oppure Invio sul pulsante Cerca nel testo, o un clic, scorre il testo già aperto, un punto alla volta. Vale per la Standalone e per l'Add-on.
+- Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice il punto in cui sei adesso. Mentre il file suona, è l'orario vero. Quando l'audio arriva in fondo da solo, a schermo e a voce: «Fermo. La riproduzione è finita. Sei a …, su ….» I due tempi sono la durata del file. La S lo ridice. Pausa mentre il file suona ancora crea il segnalibro. A file finito, Pausa e Ferma non lo creano. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In search, a PDF and an EPUB list every place the words appear, as a document already does. In a PDF the row says «Testo PDF, riga N». In an EPUB it says «Testo EPUB, paragrafo N». Enter or a double-click opens the file in the reader. A single click only selects the row. In the reader, Ctrl+F, or Enter on the button Cerca nel testo, or a click, walks the text already open, one place at a time. Standalone and Add-on.
+- In the player, the letter S, outside a text field, or a click on the Stato label, says the point you are at now. While the file is playing, it is the real time. When the audio reaches the end by itself, on screen and by voice: «Fermo. La riproduzione è finita. Sei a …, su ….» Both times are the length of the file. S says it again. Pause while the file is still playing creates the bookmark. When the file has finished, Pause and Stop do not create it. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.1. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.14.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.14
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.14
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.14.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.14.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nella ricerca un PDF e un EPUB elencano ogni punto, come un documento. Nel riproduttore, a file finito, la S dice «Fermo. La riproduzione è finita. Sei a …, su ….»
+
+Summary EN:
+In search a PDF and an EPUB list every hit, as a document does. In the player, when the file ends, S says «Fermo. La riproduzione è finita. Sei a …, su ….»
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.14/ricerca_testuale_accesso_digitale-2.0.14.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit (opzionale, non è Draft Release)
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.14
+
+Description:
+Nella ricerca un PDF e un EPUB elencano ogni punto, come già fa un documento: «Testo PDF, riga N» e «Testo EPUB, paragrafo N». Invio o un doppio clic apre il file nel lettore. Nel riproduttore la S dice il punto in cui sei. A file finito, a schermo e a voce: «Fermo. La riproduzione è finita. Sei a …, su ….»

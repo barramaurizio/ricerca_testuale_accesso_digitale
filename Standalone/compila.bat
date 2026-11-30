@@ -1,6 +1,6 @@
 @echo off
 echo ======================================================
-echo Compilazione Ricerca Testuale Accesso Digitale v2.0.13
+echo Compilazione Ricerca Testuale Accesso Digitale v2.0.14
 echo ======================================================
 
 REM Prerequisiti Python (stessa python del PATH):
@@ -16,6 +16,15 @@ if errorlevel 1 (
     echo [ERRORE] EasyOCR/torch non importabili in questa Python.
     echo Esegui: pip install -r requirements-ocr-easy.txt
     echo Poi rilancia compila.bat. Senza di loro l'exe resta ~20 MB.
+    pause
+    exit /b 1
+)
+
+REM Stesso controllo dell'Add-on: un file Python spezzato non diventa exe.
+python -c "import sys; sys.path.insert(0, r'%~dp0..\tools'); from rtad_release import check_python_sources; check_python_sources()"
+if errorlevel 1 (
+    echo.
+    echo [ERRORE] Un file Python non compila. La Standalone non viene creata.
     pause
     exit /b 1
 )

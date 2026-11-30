@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.13)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.14)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,11 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.14
+
+- Nella ricerca, un PDF e un EPUB elencano ogni punto in cui stanno le parole, come già fa un documento. In un PDF la riga dell'elenco dice «Testo PDF, riga N». In un EPUB dice «Testo EPUB, paragrafo N». Invio o un doppio clic apre il file nel lettore. Un clic solo seleziona la riga. Nel lettore, Ctrl+F, oppure Invio sul pulsante Cerca nel testo, o un clic, scorre il testo già aperto, un punto alla volta. Vale per la Standalone e per l'Add-on.
+- Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice il punto in cui sei adesso. Mentre il file suona, è l'orario vero. Quando l'audio arriva in fondo da solo, a schermo e a voce: «Fermo. La riproduzione è finita. Sei a …, su ….» I due tempi sono la durata del file. La S lo ridice. Pausa mentre il file suona ancora crea il segnalibro. A file finito, Pausa e Ferma non lo creano. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.13
 
@@ -446,6 +451,11 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.14
+
+- In search, a PDF and an EPUB list every place the words appear, as a document already does. In a PDF the row says «Testo PDF, riga N». In an EPUB it says «Testo EPUB, paragrafo N». Enter or a double-click opens the file in the reader. A single click only selects the row. In the reader, Ctrl+F, or Enter on the button Cerca nel testo, or a click, walks the text already open, one place at a time. Standalone and Add-on.
+- In the player, the letter S, outside a text field, or a click on the Stato label, says the point you are at now. While the file is playing, it is the real time. When the audio reaches the end by itself, on screen and by voice: «Fermo. La riproduzione è finita. Sei a …, su ….» Both times are the length of the file. S says it again. Pause while the file is still playing creates the bookmark. When the file has finished, Pause and Stop do not create it. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.13
 

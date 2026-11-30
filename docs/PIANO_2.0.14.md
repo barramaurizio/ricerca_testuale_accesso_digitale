@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.14
 
-**Pubblicata** il 30/11/2026. GitHub `v2.0.14` / `app-v2.0.14`. Il commit corto si aggiunge prima del push. Il numero DataStore quando l'issue è chiusa. Vale per Standalone e Add-on. Non si tocca la `2.0.13` pubblicata il 29/11/2026 (GitHub `v2.0.13` / `app-v2.0.13`, commit `ad23149`, DataStore #13381 via #13382 accettato).
+**Pubblicata** il 30/11/2026. GitHub `v2.0.14` / `app-v2.0.14`, commit `c83f8d4`. Il numero DataStore quando l'issue è chiusa. Vale per Standalone e Add-on. Non si tocca la `2.0.13` pubblicata il 29/11/2026 (GitHub `v2.0.13` / `app-v2.0.13`, commit `ad23149`, DataStore #13381 via #13382 accettato).
 
 ## 1. La S dice il punto in cui sei — già risolto
 

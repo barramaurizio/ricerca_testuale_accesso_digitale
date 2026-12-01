@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.15
 
-**Pubblicata** il 01/12/2026. GitHub `v2.0.15` / `app-v2.0.15`. Vale per Standalone e Add-on. Non si tocca la `2.0.14` pubblicata il 30/11/2026 (GitHub `v2.0.14` / `app-v2.0.14`, commit `c83f8d4`, DataStore #13393 via #13394 accettato). Il commit corto e il numero DataStore si aggiungono quando esistono.
+**Pubblicata** il 01/12/2026. GitHub `v2.0.15` / `app-v2.0.15`, commit `5f24168`. Vale per Standalone e Add-on. Non si tocca la `2.0.14` pubblicata il 30/11/2026 (GitHub `v2.0.14` / `app-v2.0.14`, commit `c83f8d4`, DataStore #13393 via #13394 accettato). Il numero DataStore si aggiunge quando l'issue è chiusa.
 
 Due cose, nella stessa versione. Si provano separate.
 

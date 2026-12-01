@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.14
 
-**Pubblicata** il 30/11/2026. GitHub `v2.0.14` / `app-v2.0.14`, commit `c83f8d4`. Il numero DataStore quando l'issue è chiusa. Vale per Standalone e Add-on. Non si tocca la `2.0.13` pubblicata il 29/11/2026 (GitHub `v2.0.13` / `app-v2.0.13`, commit `ad23149`, DataStore #13381 via #13382 accettato).
+**Pubblicata** il 30/11/2026. GitHub `v2.0.14` / `app-v2.0.14`, commit `c83f8d4`, DataStore #13393 via #13394 accettato. Vale per Standalone e Add-on. Non si tocca la `2.0.13` pubblicata il 29/11/2026 (GitHub `v2.0.13` / `app-v2.0.13`, commit `ad23149`, DataStore #13381 via #13382 accettato).
 
 ## 1. La S dice il punto in cui sei — già risolto
 
@@ -30,7 +30,7 @@ La prova sull’Add-on non è «ricarica gli Add-on». Quel comando rilegge la c
 
 Non in questa versione.
 
-- `2.0.15`: confronto del testo di un'immagine.
+- `2.0.15`: confronto del testo di un'immagine, e la lista del font di un PDF letta una volta sola. Piano `docs/PIANO_2.0.15.md`.
 - `2.0.16`: confronto del parlato.
 - `2.0.17`: dettatura vocale.
 - `2.0.18`: operatore integrato. Prima serve il primo passo, detto da Maurizio.

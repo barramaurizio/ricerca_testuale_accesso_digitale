@@ -620,24 +620,43 @@ class AttachFolderDialog(wx.Dialog):
         if kind not in ("audio", "video"):
             self.lbl_dur.SetLabel("")
             return
+        path = row["path"]
         self.lbl_dur.SetLabel("Durata: lettura…")
-        wx.CallAfter(self._read_duration_now, gen, index)
 
-    def _read_duration_now(self, gen: int, index: int) -> None:
-        if not self._alive or gen != self._dur_gen:
-            return
-        if index < 0 or index >= len(self._rows):
-            return
-        row = self._rows[index]
-        label = ""
-        try:
-            import rtad_media
-
-            info = rtad_media.get_media_tech_info(row["path"])
-            label = (info.get("duration_label") or "").strip()
-        except Exception:
+        def work():
+            # Shell e ffprobe non stanno sul filo della finestra:
+            # con Control+freccia la lista deve passare anche sul video.
             label = ""
-        if not self._alive or gen != self._dur_gen:
+            co_init = False
+            try:
+                try:
+                    import pythoncom
+
+                    pythoncom.CoInitialize()
+                    co_init = True
+                except Exception:
+                    co_init = False
+                try:
+                    import rtad_media
+
+                    info = rtad_media.get_media_tech_info(path) or {}
+                    label = (info.get("duration_label") or "").strip()
+                except Exception:
+                    label = ""
+            finally:
+                if co_init:
+                    try:
+                        import pythoncom
+
+                        pythoncom.CoUninitialize()
+                    except Exception:
+                        pass
+            wx.CallAfter(self._show_duration, gen, index, label)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_duration(self, gen: int, index: int, label: str) -> None:
+        if not self._alive or gen != self._dur_gen or index != self._cursor:
             return
         if label:
             self.lbl_dur.SetLabel(f"Durata: {label}")

@@ -1,0 +1,91 @@
+🌟 Novità della Versione 2.0.15
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 01/12/2026. GitHub `v2.0.15` / `app-v2.0.15`. Il commit corto e il numero DataStore si aggiungono quando esistono.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.15
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.15
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Una ricevuta PDF con le lettere in una lista, come quella di Yoast del 30/11/2026, si legge: Invoice, Yoast, Torino e €101.46. Invio sul pulsante Leggi documento, o un clic, apre il lettore, e Salva testo scrive quelle parole. Prima il testo salvato iniziava con opqrstu. La stessa lista, in un altro PDF scritto allo stesso modo, si legge senza un intervento nuovo. L'euro e le lettere accentate escono da quella lista. Una pagina che è solo una scansione resta una scansione: lì serve l'OCR. Vale per la Standalone e per l'Add-on.
+- In Confronta file, già dalla 1.8.9, un'immagine si legge con l'OCR già scelto. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se sull'immagine non ci sono lettere, a schermo e a voce: «Nessun testo letto.» Un audio o un video non si trascrivono in questo confronto. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- A PDF receipt whose letters sit in a list, such as the Yoast receipt of 30/11/2026, reads Invoice, Yoast, Torino and €101.46. Enter on Leggi documento, or a click, opens the reader, and Salva testo writes those words. Before, the saved text began with opqrstu. The same list, in another PDF written the same way, is read without a new change. The euro sign and accented letters come from that list. A page that is only a scan stays a scan: OCR is what reads it. Standalone and Add-on.
+- In Confronta file, already there since 1.8.9, an image is read with the OCR already chosen. Enter on Confronta, or a click, shows and speaks only the parts that differ, with the file name in front. If the image has no letters, on screen and by voice: «Nessun testo letto.» An audio or a video is not transcribed in this comparison. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.1. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.15.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.15
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.15
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.15.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.15.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Una ricevuta PDF con le lettere in una lista, come quella di Yoast, si legge: Invoice, Yoast, Torino e €101.46. Nel confronto un'immagine si legge con l'OCR già scelto.
+
+Summary EN:
+A PDF receipt whose letters sit in a list, such as the Yoast one, reads Invoice, Yoast, Torino and €101.46. In comparison, an image is read with the OCR already chosen.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.15/ricerca_testuale_accesso_digitale-2.0.15.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit (opzionale, non è Draft Release)
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.15
+
+Description:
+Una ricevuta PDF con le lettere in una lista, come quella di Yoast, si legge: Invoice, Yoast, Torino e €101.46. Invio sul pulsante Leggi documento, o un clic, apre il lettore. Nel confronto un'immagine si legge con l'OCR già scelto: Invio sul pulsante Confronta, o un clic, mostra solo le parti diverse.

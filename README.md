@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.14)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.15)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,11 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.15
+
+- Una ricevuta PDF con le lettere in una lista, come quella di Yoast del 30/11/2026, si legge: Invoice, Yoast, Torino e €101.46. Invio sul pulsante Leggi documento, o un clic, apre il lettore, e Salva testo scrive quelle parole. Prima il testo salvato iniziava con opqrstu. La stessa lista, in un altro PDF scritto allo stesso modo, si legge senza un intervento nuovo. L'euro e le lettere accentate escono da quella lista. Una pagina che è solo una scansione resta una scansione: lì serve l'OCR. Vale per la Standalone e per l'Add-on.
+- In Confronta file, già dalla 1.8.9, un'immagine si legge con l'OCR già scelto. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se sull'immagine non ci sono lettere, a schermo e a voce: «Nessun testo letto.» Un audio o un video non si trascrivono in questo confronto. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.14
 
@@ -451,6 +456,11 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.15
+
+- A PDF receipt whose letters sit in a list, such as the Yoast receipt of 30/11/2026, reads Invoice, Yoast, Torino and €101.46. Enter on Leggi documento, or a click, opens the reader, and Salva testo writes those words. Before, the saved text began with opqrstu. The same list, in another PDF written the same way, is read without a new change. The euro sign and accented letters come from that list. A page that is only a scan stays a scan: OCR is what reads it. Standalone and Add-on.
+- In Confronta file, already there since 1.8.9, an image is read with the OCR already chosen. Enter on Confronta, or a click, shows and speaks only the parts that differ, with the file name in front. If the image has no letters, on screen and by voice: «Nessun testo letto.» An audio or a video is not transcribed in this comparison. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.14
 

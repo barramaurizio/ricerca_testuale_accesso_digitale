@@ -27,6 +27,10 @@ INSTRUCTIONS = (
     "Control+Spazio aggiunge o toglie un file, Alt+C cambia cartella. "
     "Sotto, i file già nel confronto: Alt+L ne toglie uno prima di Invio. "
     "Confronta mostra solo le parti diverse, a schermo e a voce. "
+    "Un'immagine si legge con l'OCR già scelto. "
+    "Invio sul pulsante Confronta, o un clic, confronta quel testo. "
+    "Se non ci sono lettere: «Nessun testo letto.» "
+    "Un audio o un video non si trascrivono qui. "
     "Chiedi a Gemini spiega quelle differenze. "
     "Senza la chiave il confronto resta."
 )
@@ -246,6 +250,23 @@ def compare_named_texts(named: list) -> tuple[str, str]:
         summary += f" Alcune parti non sono in elenco: {hidden}."
     report = summary + "\n\n" + "\n\n".join(blocks)
     return summary, report
+
+
+def _image_text(path: str) -> str:
+    """Lettere di un'immagine, con l'OCR già scelto. Un audio resta vuoto."""
+    try:
+        import rtad_ocr
+    except Exception:
+        return ""
+    try:
+        if not rtad_ocr.is_image_path(path):
+            return ""
+    except Exception:
+        return ""
+    try:
+        return rtad_ocr.ocr_image_file(path) or ""
+    except Exception:
+        return ""
 
 
 def _display_name(path: str, paths: list[str]) -> str:
@@ -553,6 +574,8 @@ class CompareFrame(wx.Frame):
                     text = self._extract(path) or ""
                 except Exception:
                     text = ""
+                if not str(text).strip():
+                    text = _image_text(path)
                 named.append((_display_name(path, paths), text, file_facts(path)))
             summary, report = compare_named_texts(named)
             wx.CallAfter(self._finish, summary, report)

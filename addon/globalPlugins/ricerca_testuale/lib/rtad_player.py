@@ -9,6 +9,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -78,7 +81,15 @@ HINT = (
     "dopo Pausa resta su Riprendi; dopo Ferma resta su Ferma. "
     "Con Tab si passa al controllo dopo e si arriva all'elenco Segnalibri; "
     "Maiusc+Tab torna a quello prima. "
-    "La lettera S, oppure un clic sullo stato, dice il punto in cui sei. "
+    "La lettera S, oppure un clic sullo stato, dice il punto in cui sei, "
+    "e se ci sono titolo e autore. Due volte di seguito lo copia. "
+    "Sotto il nome del file c'è la scheda. "
+    "La lettera B, oppure un clic su quella riga, la dice. "
+    "Due volte di seguito la copia. "
+    "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
+    "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
+    "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
+    "Alt+Tab fa la stessa cosa. "
     "Sull'elenco: frecce su/giù scelgono; Invio, Spazio o un clic "
     "(o Vai al segnalibro) riparte da quel punto, senza crearne di nuovi. "
     "Segnalibri nuovi solo con Pausa o Ferma, oppure dopo frecce sinistra/destra. "
@@ -86,6 +97,349 @@ HINT = (
     "Ripartire dopo la pausa: Invio o clic su Riprendi. "
     "Ogni avviso sta a voce e a schermo."
 )
+
+_TITLE_KEYS = ("title", "titolo")
+_ARTIST_KEYS = ("artist", "album_artist", "author", "artista", "composer", "compositore")
+_ALBUM_KEYS = ("album", "albumtitle")
+_YEAR_KEYS = ("date", "year", "creation_time", "date_released")
+_GENRE_KEYS = ("genre", "genere")
+_YEAR_RE = re.compile(r"(?:19|20)\d{2}")
+MSG_TRACK_READING = "Leggo titolo e autore."
+MSG_TRACK_NONE = "Nessun brano aperto."
+MSG_TRACK_EMPTY = "Questo file non ha titolo né autore."
+MSG_OTHER_PAUSED = "L'altro riproduttore è in pausa."
+MSG_STATUS_COPIED = "Stato copiato negli appunti."
+MSG_TRACK_COPIED = "Brano copiato negli appunti."
+MSG_COPY_FAIL = "Impossibile copiare negli appunti."
+_DOUBLE_SEC = 0.6
+
+
+def _clean_tag(value) -> str:
+    if isinstance(value, (list, tuple)):
+        value = " ".join(str(part) for part in value)
+    text = str(value or "").replace("\x00", " ")
+    text = "".join(ch for ch in text if ch == " " or ch >= " ")
+    return " ".join(text.split())
+
+
+def _norm_tags(tags: dict) -> dict:
+    out = {}
+    for key, value in (tags or {}).items():
+        name = str(key or "").strip().lower().replace(" ", "_")
+        text = _clean_tag(value)
+        if name and text and name not in out:
+            out[name] = text
+    return out
+
+
+def _pick_tag(tags: dict, keys: tuple) -> str:
+    for key in keys:
+        text = tags.get(key) or ""
+        if text:
+            return text
+    return ""
+
+
+def _year_of(raw: str) -> str:
+    found = _YEAR_RE.search(raw or "")
+    return found.group(0) if found else ""
+
+
+def _genre_of(raw: str) -> str:
+    text = re.sub(r"^\(\d+\)", "", _clean_tag(raw)).strip()
+    if not text or text.isdigit() or len(text) > 40:
+        return ""
+    return text
+
+
+def _card_from_tags(tags: dict) -> dict:
+    norm = _norm_tags(tags)
+    return {
+        "title": _pick_tag(norm, _TITLE_KEYS),
+        "artist": _pick_tag(norm, _ARTIST_KEYS),
+        "album": _pick_tag(norm, _ALBUM_KEYS),
+        "year": _year_of(_pick_tag(norm, _YEAR_KEYS)),
+        "genre": _genre_of(_pick_tag(norm, _GENRE_KEYS)),
+    }
+
+
+def _merge_card(base: dict, extra: dict) -> dict:
+    out = dict(base or {})
+    for key in ("title", "artist", "album", "year", "genre"):
+        if not out.get(key) and extra.get(key):
+            out[key] = extra[key]
+    if extra.get("chapters"):
+        out["chapters"] = list(extra["chapters"])
+    out.setdefault("chapters", [])
+    return out
+
+
+def _synchsafe(raw: bytes) -> int:
+    number = 0
+    for byte in raw:
+        number = (number << 7) | (byte & 0x7F)
+    return number
+
+
+def _decode_id3_text(data: bytes) -> str:
+    if not data:
+        return ""
+    enc = data[0]
+    payload = data[1:]
+    try:
+        if enc == 0:
+            text = payload.decode("latin-1", errors="replace")
+        elif enc == 1:
+            text = payload.decode("utf-16", errors="replace")
+        elif enc == 2:
+            text = payload.decode("utf-16-be", errors="replace")
+        else:
+            text = payload.decode("utf-8", errors="replace")
+    except Exception:
+        return ""
+    return _clean_tag(text)
+
+
+def _id3v1_card(blob: bytes) -> dict:
+    if len(blob) < 128 or blob[-128:-125] != b"TAG":
+        return {}
+
+    def v1(start: int, end: int) -> str:
+        return _clean_tag(blob[-128 + start : -128 + end].decode("latin-1", errors="replace"))
+
+    return {
+        "title": v1(3, 33),
+        "artist": v1(33, 63),
+        "album": v1(63, 93),
+        "year": _year_of(v1(93, 97)),
+        "genre": "",
+    }
+
+
+def _id3_from_bytes(blob: bytes) -> dict:
+    """Titolo e autore da ID3v2.2, v2.3, v2.4 e, se manca, da ID3v1."""
+    out = {}
+    if not blob.startswith(b"ID3") or len(blob) < 10:
+        return _merge_card(out, _id3v1_card(blob))
+    version = blob[3]
+    tag_size = _synchsafe(blob[6:10])
+    body = blob[10 : 10 + tag_size]
+    pos = 0
+    if version == 3 and (blob[5] & 0x40) and len(body) >= 4:
+        ext = int.from_bytes(body[0:4], "big")
+        pos = min(len(body), 4 + ext)
+    frames = {
+        "TIT2": "title",
+        "TT2": "title",
+        "TPE1": "artist",
+        "TP1": "artist",
+        "TALB": "album",
+        "TAL": "album",
+        "TDRC": "year",
+        "TYER": "year",
+        "TYE": "year",
+        "TCON": "genre",
+        "TCO": "genre",
+    }
+    limit = len(body)
+    while pos + 6 < limit:
+        if version == 2:
+            fid = body[pos : pos + 3]
+            if len(fid) < 3 or fid == b"\x00\x00\x00":
+                break
+            flen = int.from_bytes(body[pos + 3 : pos + 6], "big")
+            data = body[pos + 6 : pos + 6 + flen]
+            pos += 6 + flen
+        else:
+            fid = body[pos : pos + 4]
+            if len(fid) < 4 or fid[:1] == b"\x00":
+                break
+            if version >= 4:
+                flen = _synchsafe(body[pos + 4 : pos + 8])
+            else:
+                flen = int.from_bytes(body[pos + 4 : pos + 8], "big")
+            data = body[pos + 10 : pos + 10 + flen]
+            pos += 10 + max(0, flen)
+        if flen <= 0 or flen > 2_000_000:
+            break
+        key = frames.get(fid.decode("latin-1", errors="replace"))
+        if not key or out.get(key):
+            continue
+        text = _decode_id3_text(data)
+        if not text:
+            continue
+        if key == "year":
+            text = _year_of(text)
+        elif key == "genre":
+            text = _genre_of(text)
+        if text:
+            out[key] = text
+    return _merge_card(out, _id3v1_card(blob))
+
+
+def _id3_card(path: str) -> dict:
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(10)
+            rest = b""
+            if head.startswith(b"ID3") and len(head) == 10:
+                size = _synchsafe(head[6:10])
+                rest = handle.read(min(size + 32, 1_000_000))
+            handle.seek(0, os.SEEK_END)
+            length = handle.tell()
+            tail = b""
+            if length >= 128:
+                handle.seek(max(0, length - 128))
+                tail = handle.read(128)
+    except OSError:
+        return {}
+    return _id3_from_bytes(head + rest + tail)
+
+
+def _ffprobe_card(path: str) -> dict:
+    exe = shutil.which("ffprobe") or ""
+    if not exe or not path:
+        return {}
+    try:
+        proc = subprocess.run(
+            [
+                exe,
+                "-v",
+                "quiet",
+                "-print_format",
+                "json",
+                "-show_format",
+                "-show_streams",
+                "-show_chapters",
+                "--",
+                path,
+            ],
+            capture_output=True,
+            timeout=25,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        return {}
+    raw = proc.stdout or b""
+    if proc.returncode != 0 or not raw.strip():
+        return {}
+    try:
+        data = json.loads(raw.decode("utf-8", errors="replace"))
+    except Exception:
+        return {}
+    tags = dict((data.get("format") or {}).get("tags") or {})
+    for stream in data.get("streams") or []:
+        if (stream.get("codec_type") or "").lower() != "audio":
+            continue
+        for key, value in (stream.get("tags") or {}).items():
+            tags.setdefault(key, value)
+        break
+    card = _card_from_tags(tags)
+    chapters = []
+    for chapter in data.get("chapters") or []:
+        ch_tags = _card_from_tags(chapter.get("tags") or {})
+        try:
+            start = float(chapter.get("start_time") or 0)
+            end = float(chapter.get("end_time") or 0)
+        except (TypeError, ValueError):
+            continue
+        if end <= start:
+            continue
+        if not ch_tags.get("title") and not ch_tags.get("artist"):
+            continue
+        chapters.append(
+            {
+                "start": start,
+                "end": end,
+                "title": ch_tags.get("title") or "",
+                "artist": ch_tags.get("artist") or "",
+            }
+        )
+    card["chapters"] = chapters
+    return card
+
+
+def read_track_card(path: str) -> dict:
+    """Titolo, autore e capitoli già scritti nel file. Senza rete."""
+    empty = {
+        "title": "",
+        "artist": "",
+        "album": "",
+        "year": "",
+        "genre": "",
+        "chapters": [],
+    }
+    if not path or not os.path.isfile(path):
+        return empty
+    card = _merge_card(empty, _ffprobe_card(path))
+    if card.get("title") or card.get("artist") or card.get("chapters"):
+        if not card.get("title") or not card.get("artist"):
+            card = _merge_card(card, _id3_card(path))
+        return card
+    found = _id3_card(path)
+    if found:
+        found.setdefault("chapters", [])
+        return _merge_card(empty, found)
+    return empty
+
+
+def chapter_at(chapters: list, sec: float) -> dict | None:
+    moment = float(sec or 0)
+    for chapter in chapters or []:
+        start = float(chapter.get("start") or 0)
+        end = float(chapter.get("end") or 0)
+        if start - 0.05 <= moment < end:
+            return chapter
+    return None
+
+
+def track_phrase(info: dict, filename: str = "", sec: float | None = None) -> str:
+    """Stessa frase a schermo e a voce."""
+    info = info or {}
+    title = str(info.get("title") or "").strip()
+    artist = str(info.get("artist") or "").strip()
+    album = str(info.get("album") or "").strip()
+    year = str(info.get("year") or "").strip()
+    genre = str(info.get("genre") or "").strip()
+    current = False
+    if sec is not None:
+        chapter = chapter_at(info.get("chapters") or [], sec)
+        if chapter and (chapter.get("title") or chapter.get("artist")):
+            title = str(chapter.get("title") or title).strip()
+            artist = str(chapter.get("artist") or artist).strip()
+            current = True
+    parts = []
+    if title:
+        parts.append(f"Adesso: {title}." if current else f"Titolo: {title}.")
+    if artist:
+        parts.append(f"Autore: {artist}.")
+    if album:
+        parts.append(f"Album: {album}.")
+    if year:
+        parts.append(f"Anno: {year}.")
+    if genre:
+        parts.append(f"Genere: {genre}.")
+    if parts:
+        return " ".join(parts)
+    name = os.path.basename(filename or "").strip()
+    if name:
+        return f"{MSG_TRACK_EMPTY} Nome del file: {name}."
+    return MSG_TRACK_EMPTY
+
+
+def track_short(info: dict, filename: str = "", sec: float | None = None) -> str:
+    """Titolo e autore, per la lettera S. Vuoto se il file non li ha."""
+    full = track_phrase(info, filename, sec)
+    if full.startswith(MSG_TRACK_EMPTY):
+        return ""
+    bits = []
+    for sentence in full.split(". "):
+        piece = sentence.strip()
+        if not piece.endswith("."):
+            piece += "."
+        if piece.startswith(("Titolo:", "Adesso:", "Autore:")):
+            bits.append(piece)
+    return " ".join(bits)
 
 
 def mark_row_label(item: dict) -> str:
@@ -371,6 +725,8 @@ def _build_player():
             self._marks: list[dict] = []
             # Ogni preparazione asincrona ha un generatore: i risultati vecchi si ignorano.
             self._play_gen = 0
+            self._card: dict = {}
+            self._card_spoken = ""
 
             self._panel = wx.Panel(self)
             root = wx.BoxSizer(wx.VERTICAL)
@@ -381,6 +737,12 @@ def _build_player():
             self.lbl_file = wx.StaticText(self._panel, label="Nessun file.")
             self.lbl_file.Wrap(700)
             root.Add(self.lbl_file, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 10)
+
+            self.lbl_track = wx.StaticText(self._panel, label=MSG_TRACK_NONE)
+            self.lbl_track.SetName("Brano")
+            self.lbl_track.Wrap(700)
+            self.lbl_track.Bind(wx.EVT_LEFT_UP, lambda e: self._on_track_click())
+            root.Add(self.lbl_track, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.EXPAND, 10)
 
             path_row = wx.BoxSizer(wx.HORIZONTAL)
             path_row.Add(
@@ -402,7 +764,7 @@ def _build_player():
 
             self.lbl_status = wx.StaticText(self._panel, label="Fermo.")
             self.lbl_status.SetName("Stato")
-            self.lbl_status.Bind(wx.EVT_LEFT_UP, lambda e: self._say_where())
+            self.lbl_status.Bind(wx.EVT_LEFT_UP, lambda e: self._on_status_click())
             root.Add(self.lbl_status, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.EXPAND, 10)
 
             row = wx.BoxSizer(wx.HORIZONTAL)
@@ -435,7 +797,7 @@ def _build_player():
             _outer.Add(self._panel, 1, wx.EXPAND)
             self.SetSizerAndFit(_outer)
 
-            self.SetMinSize((720, 420))
+            self.SetMinSize((720, 480))
 
             self.btn_paste.Bind(wx.EVT_BUTTON, lambda e: self._paste_from_clipboard())
             self.btn_open.Bind(wx.EVT_BUTTON, lambda e: self._open_from_path())
@@ -504,11 +866,19 @@ def _build_player():
                 "Questa finestra resta a sé. Alt+Tab torna alla finestra principale. "
                 "Tab passa al controllo dopo, Maiusc+Tab a quello prima. "
                 "La lettera S, oppure un clic sullo stato, dice il punto in cui sei. "
+                "Due volte di seguito copia lo Stato. "
+                "La lettera B, oppure un clic sulla scheda, dice titolo e autore. "
+                "Due volte di seguito copia la scheda. "
+                "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
+                "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
+                "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
+                "Alt+Tab fa la stessa cosa. "
                 "Trascina un audio o un video, oppure Control+Alt+V, "
                 "oppure Invio su Incolla o su Sfoglia."
             )
 
         def _say(self, text: str):
+            self._notice_token = getattr(self, "_notice_token", 0) + 1
             self.lbl_status.SetLabel(text)
             try:
                 self.lbl_status.Wrap(700)
@@ -554,6 +924,9 @@ def _build_player():
                     sentence = "In riproduzione. " + sentence
                 else:
                     sentence = "Fermo. " + sentence
+            short = track_short(self._card or {}, self._path or "", pos)
+            if short:
+                sentence = sentence + " " + short
             self._say(sentence)
 
         def _on_char(self, event):
@@ -584,7 +957,16 @@ def _build_player():
                 and not event.ShiftDown()
                 and not in_text
             ):
-                self._say_where()
+                self._on_status_click()
+                return
+            if (
+                key in (ord("B"), ord("b"))
+                and not event.ControlDown()
+                and not event.AltDown()
+                and not event.ShiftDown()
+                and not in_text
+            ):
+                self._on_track_click()
                 return
             if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
                 target = focused or self.FindFocus()
@@ -1016,28 +1398,188 @@ def _build_player():
             self._say(f"Scelto: {os.path.basename(path)}.")
             self._load_path(path, ask_resume=True)
 
+        def _set_track_label(self, text: str, speak: bool) -> None:
+            try:
+                self.lbl_track.SetLabel(text)
+                self.lbl_track.Wrap(700)
+            except Exception:
+                pass
+            try:
+                self.Layout()
+            except Exception:
+                pass
+            if speak:
+                try:
+                    self._speaker(text)
+                except Exception:
+                    pass
+
+        def _say_track(self) -> None:
+            try:
+                text = " ".join((self.lbl_track.GetLabel() or "").split())
+            except Exception:
+                text = ""
+            if not text:
+                text = MSG_TRACK_NONE
+            try:
+                self._speaker(text)
+            except Exception:
+                pass
+
+        def _double(self, name: str) -> bool:
+            now = time.time()
+            last = float(getattr(self, name, 0) or 0)
+            setattr(self, name, now)
+            return (now - last) < _DOUBLE_SEC
+
+        def _notice(self, text: str) -> None:
+            import wx
+
+            try:
+                previous = self.lbl_status.GetLabel()
+            except Exception:
+                previous = ""
+            self._say(text)
+            token = self._notice_token
+
+            def restore(expected=token, prev=previous):
+                if not self._open or self._notice_token != expected:
+                    return
+                try:
+                    self.lbl_status.SetLabel(prev)
+                    self.lbl_status.Wrap(700)
+                except Exception:
+                    pass
+
+            wx.CallLater(2000, restore)
+
+        def _copy_text(self, text: str, notice: str) -> None:
+            import wx
+
+            payload = " ".join((text or "").split())
+            if not payload:
+                self._notice(MSG_COPY_FAIL)
+                return
+            ok = False
+            try:
+                if wx.TheClipboard.Open():
+                    try:
+                        wx.TheClipboard.SetData(wx.TextDataObject(payload))
+                        ok = True
+                    finally:
+                        wx.TheClipboard.Close()
+            except Exception:
+                ok = False
+            self._notice(notice if ok else MSG_COPY_FAIL)
+
+        def _on_status_click(self) -> None:
+            if self._double("_tap_s"):
+                try:
+                    text = self.lbl_status.GetLabel()
+                except Exception:
+                    text = ""
+                self._copy_text(text, MSG_STATUS_COPIED)
+                return
+            self._say_where()
+
+        def _on_track_click(self) -> None:
+            if self._double("_tap_b"):
+                try:
+                    text = self.lbl_track.GetLabel()
+                except Exception:
+                    text = ""
+                self._copy_text(text, MSG_TRACK_COPIED)
+                return
+            self._say_track()
+
+        def _pause_for_other(self) -> None:
+            """Un'altra finestra parte: questa va in pausa, senza un segnalibro nuovo."""
+            pos = float(self._position() or 0)
+            try:
+                self._player.pause()
+            except Exception:
+                pass
+            self._play_pos = pos
+            self._playing = False
+            self._paused = True
+            self._set_pause_label(paused=True)
+            try:
+                self.lbl_status.SetLabel("In pausa.")
+                self.lbl_status.Wrap(700)
+            except Exception:
+                pass
+
+        def _pause_others(self) -> bool:
+            return pause_other_players(self._owner, self)
+
+        def _refresh_track_line(self, speak: bool) -> None:
+            if not self._path or not self._card:
+                return
+            phrase = track_phrase(self._card, self._path, self._position())
+            if not phrase or phrase == self._card_spoken:
+                return
+            self._card_spoken = phrase
+            self._set_track_label(phrase, speak=speak)
+
+        def _apply_card(self, path: str, info: dict) -> None:
+            if not self._open or path != self._path:
+                return
+            self._card = info or {}
+            self._refresh_track_line(speak=True)
+
+        def _read_card_async(self, path: str) -> None:
+            def work():
+                try:
+                    info = read_track_card(path)
+                except Exception:
+                    log.exception("track card")
+                    info = {}
+                wx.CallAfter(self._apply_card, path, info)
+
+            threading.Thread(target=work, daemon=True).start()
+
         def _load_path(self, path: str, ask_resume: bool = False):
             self._halt(clear_preview=True)
             piece, err = clip.load_piece(path)
             if piece is None:
+                self._card = {}
+                self._card_spoken = MSG_TRACK_NONE
+                self._set_track_label(MSG_TRACK_NONE, speak=False)
                 self._say(err or MSG_NEED_FILE)
                 return
             self._path = path
             self._piece = piece
+            self._card = {}
+            self._card_spoken = MSG_TRACK_READING
+            self._set_track_label(MSG_TRACK_READING, speak=True)
+            self._read_card_async(path)
             try:
                 self.txt_path.SetValue(path)
             except Exception:
                 pass
             self.lbl_file.SetLabel(os.path.basename(path))
             self._refresh_marks()
+            self._close_resume_dlg()
             start = 0.0
             if ask_resume:
                 mark = last_mark(self._config_dir, path)
                 if mark and float(mark.get("sec") or 0) > 0.5:
-                    start = self._ask_resume(mark)
+                    self._ask_resume(mark)
+                    return
             self._prepare_and_play(start)
 
-        def _ask_resume(self, mark: dict) -> float:
+        def _close_resume_dlg(self) -> None:
+            dlg = getattr(self, "_resume_dlg", None)
+            self._resume_dlg = None
+            self._resume_done = True
+            if dlg is None:
+                return
+            try:
+                dlg.Destroy()
+            except Exception:
+                pass
+
+        def _ask_resume(self, mark: dict) -> None:
             import wx
 
             sec = float(mark.get("sec") or 0)
@@ -1048,19 +1590,61 @@ def _build_player():
                 msg = MSG_RESUME_ASK_NAMED.format(pos=pos, name=name)
             else:
                 msg = MSG_RESUME_ASK.format(pos=pos)
-            dlg = wx.MessageDialog(
-                self,
-                msg,
-                "Riprendere la riproduzione?",
-                wx.YES_NO | wx.CANCEL | wx.YES_DEFAULT | wx.ICON_QUESTION,
-            )
-            dlg.SetYesNoLabels("Riprendi da lì", "Dall'inizio")
             self._say(msg)
-            choice = dlg.ShowModal()
-            dlg.Destroy()
-            if choice == wx.ID_YES:
-                return sec
-            return 0.0
+            dlg = wx.Dialog(
+                self,
+                title="Riprendere la riproduzione?",
+                style=wx.DEFAULT_DIALOG_STYLE,
+            )
+            panel = wx.Panel(dlg)
+            box = wx.BoxSizer(wx.VERTICAL)
+            label = wx.StaticText(panel, label=msg)
+            label.Wrap(520)
+            box.Add(label, 0, wx.ALL | wx.EXPAND, 12)
+            row = wx.BoxSizer(wx.HORIZONTAL)
+            btn_yes = wx.Button(panel, wx.ID_YES, "Riprendi da lì")
+            btn_no = wx.Button(panel, wx.ID_NO, "Dall'inizio")
+            row.Add(btn_yes, 0, wx.RIGHT, 8)
+            row.Add(btn_no, 0)
+            box.Add(row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+            panel.SetSizer(box)
+            outer = wx.BoxSizer(wx.VERTICAL)
+            outer.Add(panel, 1, wx.EXPAND)
+            dlg.SetSizerAndFit(outer)
+            dlg.SetEscapeId(wx.ID_NO)
+            self._resume_dlg = dlg
+            self._resume_done = False
+
+            def finish(start_sec: float):
+                if getattr(self, "_resume_done", False):
+                    return
+                self._resume_done = True
+                self._resume_dlg = None
+                try:
+                    dlg.Destroy()
+                except Exception:
+                    pass
+                if self._open:
+                    self._prepare_and_play(start_sec)
+
+            def on_close(evt):
+                evt.Skip()
+                if getattr(self, "_resume_done", False):
+                    return
+                self._resume_done = True
+                self._resume_dlg = None
+                if self._open:
+                    wx.CallAfter(self._prepare_and_play, 0.0)
+
+            btn_yes.Bind(wx.EVT_BUTTON, lambda e: finish(sec))
+            btn_no.Bind(wx.EVT_BUTTON, lambda e: finish(0.0))
+            dlg.Bind(wx.EVT_CLOSE, on_close)
+            dlg.Show()
+            try:
+                dlg.Raise()
+                btn_yes.SetFocus()
+            except Exception:
+                pass
 
         def _begin_prepare(self) -> tuple[int, threading.Event]:
             """Nuova preparazione: invalida quelle in corso e restituisce (gen, cancel)."""
@@ -1077,7 +1661,10 @@ def _build_player():
             if self._piece is None:
                 return
             gen, cancel = self._begin_prepare()
-            self._say("Preparazione ascolto…")
+            preparing = "Preparazione ascolto…"
+            if self._pause_others():
+                preparing = f"{MSG_OTHER_PAUSED} {preparing}"
+            self._say(preparing)
             dest = os.path.join(
                 tempfile.gettempdir(),
                 f"rtad_player_{os.getpid()}_{int(time.time() * 1000)}.wav",
@@ -1201,7 +1788,9 @@ def _build_player():
         def _on_watch_end(self, event=None):
             if not self._open:
                 return
-            if self._settle_natural_end():
+            ended = self._settle_natural_end()
+            self._refresh_track_line(speak=not ended)
+            if ended:
                 self._say_where()
 
         def _position(self) -> float:
@@ -1261,6 +1850,7 @@ def _build_player():
             sec = max(0.0, float(sec or 0))
             if not self._full_preview_ready(sec):
                 return False
+            self._just_paused_other = self._pause_others()
             if not self._player.play(
                 self._preview, from_sec=sec, vol=self._listen_vol
             ):
@@ -1327,11 +1917,12 @@ def _build_player():
                         self._playing = True
                         self._paused = False
                         self._set_pause_label(paused=False)
-                        self._say(
-                            MSG_RESUME_AT.format(
-                                pos=clip.speak_position(self._play_pos)
-                            )
+                        resumed = MSG_RESUME_AT.format(
+                            pos=clip.speak_position(self._play_pos)
                         )
+                        if self._pause_others():
+                            resumed = f"{MSG_OTHER_PAUSED} {resumed}"
+                        self._say(resumed)
                         if stay_on_list:
                             self._focus_marks()
                         else:
@@ -1685,9 +2276,12 @@ def _build_player():
 
             # Una sola timeline: wav del FILE INTERO, poi seek al secondo del mark.
             if self._play_full_at(sec):
-                self._say(
+                heard = (
                     f"{announce} {MSG_RESUME_AT.format(pos=clip.speak_position(sec))}"
                 )
+                if getattr(self, "_just_paused_other", False):
+                    heard = f"{MSG_OTHER_PAUSED} {heard}"
+                self._say(heard)
                 self._focus_marks()
                 return
 
@@ -1821,6 +2415,29 @@ def _paths_from_clipboard_fallback() -> list:
         except Exception:
             pass
     return found
+
+
+def pause_other_players(owner, current) -> bool:
+    """Mette in pausa le altre finestre che stanno suonando. Una sola voce."""
+    holder = list(getattr(owner, "_rtad_player_dialogs", None) or [])
+    did = False
+    for dlg in holder:
+        if dlg is current:
+            continue
+        try:
+            if not getattr(dlg, "_open", False):
+                continue
+            playing = bool(getattr(dlg, "_playing", False))
+            player = getattr(dlg, "_player", None)
+            if player is not None and player.is_playing():
+                playing = True
+            if not playing:
+                continue
+            dlg._pause_for_other()
+            did = True
+        except Exception:
+            log.exception("pause other player")
+    return did
 
 
 def open_dialog(

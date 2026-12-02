@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.15)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.16)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,11 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.16
+
+- Nel riproduttore, sotto il nome del file, la scheda dice titolo, autore, album, anno e genere, se il file li ha. La lettera B, fuori dai campi di testo, oppure un clic su quella riga, la dice. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. Se il file ha dei capitoli, mentre suona la scheda diventa il capitolo in cui sei, a schermo e a voce. Se titolo e autore non ci sono: «Questo file non ha titolo né autore. Nome del file: ….» La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. Un secondo riproduttore si apre accanto: quello che suonava va in pausa, e lo dice. Per passare all'altro: un clic sulla sua finestra, o sulla sua icona nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. Alt+Tab fa la stessa cosa. La domanda Riprendere la riproduzione resta aperta: le altre finestre si usano. Vale per la Standalone e per l'Add-on.
+- Sulla scelta delle immagini di una pagina o di un post, la casella Deseleziona tutto. Spazio, o un clic, le spegne tutte. Spazio di nuovo, o un clic, le riaccende. Il resto resta: tutte accese all'apertura, Solo la prima, Scarica e descrivi. Invio sul pulsante Annulla, o un clic, chiude e l'indirizzo resta in elenco. Esc fa lo stesso. Da quell'indirizzo, nel menu del tasto destro o del tasto applicazioni: Audio/video da questo URL. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.15
 
@@ -456,6 +461,11 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.16
+
+- In the player, under the file name, the card says title, artist, album, year and genre, when the file has them. The letter B, outside a text field, or a click on that line, says it. The letter S says where you are and, when they are there, title and artist. If the file has chapters, while it plays the card becomes the chapter you are in, on screen and by voice. If there is no title and no artist: «Questo file non ha titolo né autore. Nome del file: ….» Press S twice, or click the status again, to copy the status. Press B twice, or click the card again, to copy the track. A second player opens beside the first: the one that was playing goes to pause, and it says so. To switch to the other: click its window, or its icon on the Windows taskbar, or minimize and then click the other. Alt+Tab does the same. The question Riprendere la riproduzione stays open: the other windows stay usable. Standalone and Add-on.
+- On the choice of images from a page or a post, the checkbox Deseleziona tutto. Space, or a click, turns them all off. Space again, or a click, turns them back on. The rest stays: all on when the window opens, Solo la prima, Scarica e descrivi. Enter on Annulla, or a click, closes and the address stays in the list. Esc does the same. From that address, in the right-click menu or the applications key menu: Audio/video da questo URL. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.15
 

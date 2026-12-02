@@ -17,9 +17,11 @@ e il modo in cui si apre la finestra.
 Dalla versione 2.0.8 la Standalone, Portable e Installer, è costruita con Python 3.13. Su Windows 7 non parte: manca il punto di ingresso PssQuerySnapshot in KERNEL32, e la finestra dice che python313.dll non si carica. Non è una funzione rotta. Chi resta su Windows 7 tiene la Portable 2.0.7. Dalla 2.0.8 in poi serve Windows 8.1 o successivo.
 
 
-Novità recenti (in parole semplici) — versione 2.0.15
+Novità recenti (in parole semplici) — versione 2.0.16
 -----------------------------------------------------
-• Una ricevuta PDF con le lettere in una lista, come quella di Yoast del 30/11/2026, si legge: Invoice, Yoast, Torino e €101.46. Invio sul pulsante Leggi documento, o un clic, apre il lettore, e Salva testo scrive quelle parole. Prima il testo salvato iniziava con opqrstu. La stessa lista, in un altro PDF scritto allo stesso modo, si legge senza un intervento nuovo. L'euro e le lettere accentate escono da quella lista. Una pagina che è solo una scansione resta una scansione: lì serve l'OCR. Vale per la Standalone e per l'Add-on.
+• Nel riproduttore, sotto il nome del file, la scheda dice titolo, autore, album, anno e genere, se il file li ha. La lettera B, fuori dai campi di testo, oppure un clic su quella riga, la dice. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. Se il file ha dei capitoli, mentre suona la scheda diventa il capitolo in cui sei, a schermo e a voce. Se titolo e autore non ci sono: «Questo file non ha titolo né autore. Nome del file: ….» La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. Un secondo riproduttore si apre accanto: quello che suonava va in pausa, e lo dice. Per passare all'altro: un clic sulla sua finestra, o sulla sua icona nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. Alt+Tab fa la stessa cosa. La domanda Riprendere la riproduzione resta aperta: le altre finestre si usano. Vale per la Standalone e per l'Add-on.
+• Sulla scelta delle immagini di una pagina o di un post, la casella Deseleziona tutto. Spazio, o un clic, le spegne tutte. Spazio di nuovo, o un clic, le riaccende. Il resto resta: tutte accese all'apertura, Solo la prima, Scarica e descrivi. Invio sul pulsante Annulla, o un clic, chiude e l'indirizzo resta in elenco. Esc fa lo stesso. Da quell'indirizzo, nel menu del tasto destro o del tasto applicazioni: Audio/video da questo URL. Vale per la Standalone e per l'Add-on.
+• Resta dalla 2.0.15: Una ricevuta PDF con le lettere in una lista, come quella di Yoast del 30/11/2026, si legge: Invoice, Yoast, Torino e €101.46. Invio sul pulsante Leggi documento, o un clic, apre il lettore, e Salva testo scrive quelle parole. Prima il testo salvato iniziava con opqrstu. La stessa lista, in un altro PDF scritto allo stesso modo, si legge senza un intervento nuovo. L'euro e le lettere accentate escono da quella lista. Una pagina che è solo una scansione resta una scansione: lì serve l'OCR. Vale per la Standalone e per l'Add-on.
 • In Confronta file, già dalla 1.8.9, un'immagine si legge con l'OCR già scelto. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se sull'immagine non ci sono lettere, a schermo e a voce: «Nessun testo letto.» Un audio o un video non si trascrivono in questo confronto. Vale per la Standalone e per l'Add-on.
 • Resta dalla 2.0.14: Nella ricerca, un PDF e un EPUB elencano ogni punto in cui stanno le parole, come già fa un documento. In un PDF la riga dell'elenco dice «Testo PDF, riga N». In un EPUB dice «Testo EPUB, paragrafo N». Invio o un doppio clic apre il file nel lettore. Un clic solo seleziona la riga. Nel lettore, Ctrl+F, oppure Invio sul pulsante Cerca nel testo, o un clic, scorre il testo già aperto, un punto alla volta. Vale per la Standalone e per l'Add-on.
 • Resta dalla 2.0.14: Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice il punto in cui sei adesso. Mentre il file suona, è l'orario vero. Quando l'audio arriva in fondo da solo, a schermo e a voce: «Fermo. La riproduzione è finita. Sei a …, su ….» I due tempi sono la durata del file. La S lo ridice. Pausa mentre il file suona ancora crea il segnalibro. A file finito, Pausa e Ferma non lo creano. Vale per la Standalone e per l'Add-on.
@@ -619,6 +621,20 @@ dal menu File.
   oppure Spazio fuori dall'elenco segnalibri, mette in pausa: il pulsante
   diventa Riprendi. Invio su Riprendi, o un clic, oppure Spazio, riparte.
   Invio su Ferma, o un clic, ferma. Se è già fermo: «Già fermo».
+• La lettera S, fuori dai campi di testo, oppure un clic sullo stato,
+  dice il punto. Due volte di seguito copia lo Stato.
+  La lettera B, oppure un clic sulla scheda, dice titolo e autore.
+  Due volte di seguito copia il brano.
+• Un secondo riproduttore: di nuovo Strumenti, Riproduttore audio/video,
+  Invio sulla voce o un clic. Si apre accanto. Quello che suonava va in
+  pausa, a schermo e a voce: «L'altro riproduttore è in pausa.»
+  Non suonano insieme. Per passare all'altro: un clic sulla sua finestra,
+  o sulla sua icona nella barra di Windows, oppure Riduci a icona e poi
+  un clic sull'altra. Alt+Tab fa la stessa cosa.
+  Esc chiude solo quella finestra.
+  La domanda Riprendere la riproduzione resta aperta: le altre finestre
+  si usano. Invio su Riprendi da lì, o un clic, riparte dal punto.
+  Invio su Dall'inizio, o un clic, oppure Esc, parte dall'inizio.
 • Segnalibri: solo Pausa o Ferma ne creano uno nuovo all'orario corrente.
   Sull'elenco, freccia su e giù. Alt+V, oppure Tab su Vai al segnalibro
   e Invio o un clic, oppure Spazio o Invio sull'elenco, riparte da lì

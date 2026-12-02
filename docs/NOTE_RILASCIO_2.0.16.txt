@@ -1,0 +1,91 @@
+🌟 Novità della Versione 2.0.16
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 02/12/2026. GitHub `v2.0.16` / `app-v2.0.16`. Il commit corto si aggiunge prima del push. Il numero DataStore di questa versione si scrive quando l'issue è chiusa. Sulla 2.0.15: DataStore #13418 via #13417 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.16
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.16
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nel riproduttore, sotto il nome del file, la scheda dice titolo, autore, album, anno e genere, se il file li ha. La lettera B, fuori dai campi di testo, oppure un clic su quella riga, la dice. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. Se il file ha dei capitoli, mentre suona la scheda diventa il capitolo in cui sei, a schermo e a voce. Se titolo e autore non ci sono: «Questo file non ha titolo né autore. Nome del file: ….» La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. Un secondo riproduttore si apre accanto: quello che suonava va in pausa, e lo dice. Per passare all'altro: un clic sulla sua finestra, o sulla sua icona nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. Alt+Tab fa la stessa cosa. La domanda Riprendere la riproduzione resta aperta: le altre finestre si usano. Vale per la Standalone e per l'Add-on.
+- Sulla scelta delle immagini di una pagina o di un post, la casella Deseleziona tutto. Spazio, o un clic, le spegne tutte. Spazio di nuovo, o un clic, le riaccende. Il resto resta: tutte accese all'apertura, Solo la prima, Scarica e descrivi. Invio sul pulsante Annulla, o un clic, chiude e l'indirizzo resta in elenco. Esc fa lo stesso. Da quell'indirizzo, nel menu del tasto destro o del tasto applicazioni: Audio/video da questo URL. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In the player, under the file name, the card says title, artist, album, year and genre, when the file has them. The letter B, outside a text field, or a click on that line, says it. The letter S says where you are and, when they are there, title and artist. If the file has chapters, while it plays the card becomes the chapter you are in, on screen and by voice. If there is no title and no artist: «Questo file non ha titolo né autore. Nome del file: ….» Press S twice, or click the status again, to copy the status. Press B twice, or click the card again, to copy the track. A second player opens beside the first: the one that was playing goes to pause, and it says so. To switch to the other: click its window, or its icon on the Windows taskbar, or minimize and then click the other. Alt+Tab does the same. The question Riprendere la riproduzione stays open: the other windows stay usable. Standalone and Add-on.
+- On the choice of images from a page or a post, the checkbox Deseleziona tutto. Space, or a click, turns them all off. Space again, or a click, turns them back on. The rest stays: all on when the window opens, Solo la prima, Scarica e descrivi. Enter on Annulla, or a click, closes and the address stays in the list. Esc does the same. From that address, in the right-click menu or the applications key menu: Audio/video da questo URL. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.1. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.16.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.16
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.16
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.16.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.16.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nel riproduttore la scheda dice titolo, autore, album e anno, se il file li ha. S due volte copia lo Stato. Un secondo riproduttore mette in pausa quello che suonava. Sulla scelta delle immagini, la casella Deseleziona tutto le spegne tutte.
+
+Summary EN:
+In the player the card says title, artist, album and year, when the file has them. S twice copies the status. A second player pauses the one that was playing. On the image choice, Deseleziona tutto turns them all off.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.16/ricerca_testuale_accesso_digitale-2.0.16.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit (opzionale, non è Draft Release)
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.16
+
+Description:
+Nel riproduttore la scheda dice titolo e autore, se il file li ha. La lettera B, oppure un clic su quella riga, la dice. S due volte copia lo Stato, B due volte copia la scheda. Un secondo riproduttore mette in pausa quello che suonava. Sulla scelta delle immagini, la casella Deseleziona tutto le spegne tutte.

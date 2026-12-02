@@ -5666,6 +5666,16 @@ def image_name_notice(post_text: str = "", page_url: str = "", image_url: str = 
     )
 
 
+def pasted_url_kept_notice() -> str:
+    """Annulla sulla scelta immagini: l'indirizzo resta, a schermo e a voce."""
+    return (
+        "Nessuna immagine scaricata. L'indirizzo resta in elenco. "
+        "Nel menu del tasto destro, o del tasto applicazioni: "
+        "Audio/video da questo URL, Descrivi immagine da questo URL, "
+        "Apri nel lettore di pagina. Invio sulla voce, oppure un clic."
+    )
+
+
 def pasted_image_wait(url: str, count: int = 0, kind: str = "") -> str:
     """Frase mentre si scarica, a schermo e a voce."""
     kind_l = (kind or "").strip().lower()
@@ -5703,9 +5713,12 @@ def post_images_choice_hint(count: int) -> str:
     return (
         f"Il post ha {n} immagini. "
         "Spazio sulla casella, o un clic, accende o spegne ciascuna. "
+        "Prima delle immagini, la casella Deseleziona tutto: "
+        "Spazio, o un clic, le spegne tutte. Spazio di nuovo, o un clic, le riaccende. "
         "Invio sul pulsante Scarica e descrivi, o un clic, prende le selezionate "
         "una dopo l'altra. Invio su Solo la prima, o un clic, prende solo la prima. "
-        "Esc chiude."
+        "Invio sul pulsante Annulla, o un clic, chiude e l'indirizzo resta in elenco. "
+        "Esc fa lo stesso."
     )
 
 
@@ -5716,7 +5729,9 @@ def page_images_choice_hint(count: int, hide_icons: bool = True) -> str:
         return (
             "Nessuna immagine con questo filtro. "
             "Spazio sulla casella Nascondi icone piccole, o un clic, la spegne "
-            "e mostra anche le icone. Esc chiude."
+            "e mostra anche le icone. "
+            "Invio sul pulsante Annulla, o un clic, chiude e l'indirizzo resta in elenco. "
+            "Esc fa lo stesso."
         )
     filtro = (
         "La casella Nascondi icone piccole è accesa: le icone restano fuori. "
@@ -5726,9 +5741,12 @@ def page_images_choice_hint(count: int, hide_icons: bool = True) -> str:
     return (
         f"La pagina ha {n} immagini in elenco. {filtro}"
         "Spazio sulla casella di ciascuna immagine, o un clic, accende o spegne. "
+        "Prima delle immagini, la casella Deseleziona tutto: "
+        "Spazio, o un clic, le spegne tutte. Spazio di nuovo, o un clic, le riaccende. "
         "Invio sul pulsante Scarica e descrivi, o un clic, prende le selezionate "
         "una dopo l'altra. Invio su Solo la prima, o un clic, prende solo la prima. "
-        "Esc chiude."
+        "Invio sul pulsante Annulla, o un clic, chiude e l'indirizzo resta in elenco. "
+        "Esc fa lo stesso."
     )
 
 

@@ -12,16 +12,14 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  prepara:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,5 +31,29 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  # Caricare e pubblicare nello stesso job fa cercare il pacchetto
+  # nello stesso secondo in cui è stato chiuso: a volte l'elenco è ancora vuoto.
+  deploy:
+    needs: prepara
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Attendi il pacchetto delle guide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 12); do
+            n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '[.artifacts[] | select(.name=="github-pages")] | length')
+            echo "Pacchetti github-pages visibili: ${n}"
+            if [ "${n}" = "1" ]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Il pacchetto github-pages non è ancora visibile."
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v5

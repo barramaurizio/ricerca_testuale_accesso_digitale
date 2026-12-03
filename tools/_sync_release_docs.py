@@ -110,6 +110,9 @@ def main() -> int:
         ROOT / "Standalone" / "rtad_player.py", LIB / "rtad_player.py"
     )
     shutil.copy2(
+        ROOT / "Standalone" / "rtad_acoustid.py", LIB / "rtad_acoustid.py"
+    )
+    shutil.copy2(
         ROOT / "Standalone" / "rtad_ripresa.py", LIB / "rtad_ripresa.py"
     )
     shutil.copy2(
@@ -183,6 +186,11 @@ def main() -> int:
             "rtad_player.py",
             ROOT / "Standalone" / "rtad_player.py",
             LIB / "rtad_player.py",
+        ),
+        (
+            "rtad_acoustid.py",
+            ROOT / "Standalone" / "rtad_acoustid.py",
+            LIB / "rtad_acoustid.py",
         ),
         (
             "rtad_ripresa.py",

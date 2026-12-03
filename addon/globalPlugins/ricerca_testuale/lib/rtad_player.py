@@ -86,6 +86,13 @@ HINT = (
     "Sotto il nome del file c'è la scheda. "
     "La lettera B, oppure un clic su quella riga, la dice. "
     "Due volte di seguito la copia. "
+    "Se titolo e autore non ci sono, e ci sono la chiave AcoustID e fpcalc, "
+    "la scheda cerca il brano nel tratto in cui sei. "
+    "Se lo trova, dice: Il servizio dice, poi titolo e autore, "
+    "e poi: Nel file non è scritto un titolo né un autore, con il nome del file. "
+    "Se il servizio non lo conosce: Questo brano non è nel servizio, "
+    "e poi la stessa frase sul file. "
+    "Senza chiavi, o senza fpcalc, resta il nome del file. "
     "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
     "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
     "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
@@ -107,6 +114,13 @@ _YEAR_RE = re.compile(r"(?:19|20)\d{2}")
 MSG_TRACK_READING = "Leggo titolo e autore."
 MSG_TRACK_NONE = "Nessun brano aperto."
 MSG_TRACK_EMPTY = "Questo file non ha titolo né autore."
+MSG_FILE_UNTAGGED = "Nel file non è scritto un titolo né un autore."
+MSG_SERVICE_SAYS = "Il servizio dice:"
+MSG_TRACK_SEARCH = "Cerco il brano."
+MSG_TRACK_UNKNOWN = "Questo brano non è nel servizio."
+MSG_TRACK_OFFLINE = "Non riesco a raggiungere il servizio."
+MSG_TRACK_BADKEY = "La chiave AcoustID non è accettata."
+MSG_TRACK_BUSY = "Il servizio è occupato. Riprova tra poco."
 MSG_OTHER_PAUSED = "L'altro riproduttore è in pausa."
 MSG_STATUS_COPIED = "Stato copiato negli appunti."
 MSG_TRACK_COPIED = "Brano copiato negli appunti."
@@ -375,12 +389,27 @@ def read_track_card(path: str) -> dict:
     if card.get("title") or card.get("artist") or card.get("chapters"):
         if not card.get("title") or not card.get("artist"):
             card = _merge_card(card, _id3_card(path))
-        return card
+        return _with_union_segments(path, card)
     found = _id3_card(path)
     if found:
         found.setdefault("chapters", [])
-        return _merge_card(empty, found)
-    return empty
+        return _with_union_segments(path, _merge_card(empty, found))
+    return _with_union_segments(path, empty)
+
+
+def _with_union_segments(path: str, card: dict) -> dict:
+    """L'elenco scritto da Taglia e unisci dice i pezzi, anche senza capitoli nel file."""
+    try:
+        import rtad_acoustid
+
+        side = rtad_acoustid.read_sidecar(path)
+    except Exception:
+        side = []
+    if not side:
+        return card
+    out = dict(card or {})
+    out["segments"] = side
+    return out
 
 
 def chapter_at(chapters: list, sec: float) -> dict | None:
@@ -393,9 +422,39 @@ def chapter_at(chapters: list, sec: float) -> dict | None:
     return None
 
 
-def track_phrase(info: dict, filename: str = "", sec: float | None = None) -> str:
-    """Stessa frase a schermo e a voce."""
+def _phrase_parts(title: str, artist: str, album: str, year: str, genre: str, current: bool) -> str:
+    parts = []
+    if title:
+        parts.append(f"Adesso: {title}." if current else f"Titolo: {title}.")
+    if artist:
+        parts.append(f"Autore: {artist}.")
+    if album:
+        parts.append(f"Album: {album}.")
+    if year:
+        parts.append(f"Anno: {year}.")
+    if genre:
+        parts.append(f"Genere: {genre}.")
+    return " ".join(parts)
+
+
+def _empty_track(filename: str) -> str:
+    name = os.path.basename(filename or "").strip()
+    if name:
+        return f"{MSG_TRACK_EMPTY} Nome del file: {name}."
+    return MSG_TRACK_EMPTY
+
+
+def _file_phrase(info: dict, filename: str, sec: float | None) -> str:
+    """La scheda del file, come nella 2.0.16. Il servizio non la sostituisce."""
     info = info or {}
+    if sec is not None and info.get("segments"):
+        segment = chapter_at(info.get("segments") or [], sec)
+        if segment is not None:
+            title = str(segment.get("title") or "").strip()
+            artist = str(segment.get("artist") or "").strip()
+            if title or artist:
+                return _phrase_parts(title, artist, "", "", "", True)
+            return _empty_track(filename)
     title = str(info.get("title") or "").strip()
     artist = str(info.get("artist") or "").strip()
     album = str(info.get("album") or "").strip()
@@ -408,36 +467,105 @@ def track_phrase(info: dict, filename: str = "", sec: float | None = None) -> st
             title = str(chapter.get("title") or title).strip()
             artist = str(chapter.get("artist") or artist).strip()
             current = True
+    named = _phrase_parts(title, artist, album, year, genre, current)
+    if named:
+        return named
+    return _empty_track(filename)
+
+
+def _heard_covers(heard: dict, sec: float | None) -> bool:
+    if not isinstance(heard, dict):
+        return False
+    if sec is None:
+        return True
+    try:
+        start = float(heard.get("start") or 0)
+        end = float(heard.get("end") or 0)
+    except (TypeError, ValueError):
+        return True
+    if end <= start:
+        return True
+    moment = float(sec)
+    return start - 0.05 <= moment < end + 0.2
+
+
+def _service_prefix(info: dict, sec: float | None) -> str:
+    """L'avviso, o titolo e autore trovati dal servizio. Vuoto se non c'è."""
+    info = info or {}
+    heard = info.get("heard")
+    if _heard_covers(heard, sec):
+        if heard.get("miss"):
+            return MSG_TRACK_UNKNOWN
+        title = str(heard.get("title") or "").strip()
+        artist = str(heard.get("artist") or "").strip()
+        if title or artist:
+            return _service_found(title, artist)
+    if sec is not None and info.get("segments"):
+        segment = chapter_at(info.get("segments") or [], sec)
+        if segment is not None and segment.get("unknown"):
+            return MSG_TRACK_UNKNOWN
+    if info.get("acoust_miss") and not info.get("segments"):
+        return MSG_TRACK_UNKNOWN
+    return str(info.get("acoust_note") or "").strip()
+
+
+def _service_found(title: str, artist: str) -> str:
+    """Il servizio ha un nome. Non è il titolo scritto nel file."""
     parts = []
     if title:
-        parts.append(f"Adesso: {title}." if current else f"Titolo: {title}.")
+        parts.append(f"{title}.")
     if artist:
         parts.append(f"Autore: {artist}.")
-    if album:
-        parts.append(f"Album: {album}.")
-    if year:
-        parts.append(f"Anno: {year}.")
-    if genre:
-        parts.append(f"Genere: {genre}.")
-    if parts:
-        return " ".join(parts)
-    name = os.path.basename(filename or "").strip()
-    if name:
-        return f"{MSG_TRACK_EMPTY} Nome del file: {name}."
-    return MSG_TRACK_EMPTY
+    if not parts:
+        return ""
+    return f"{MSG_SERVICE_SAYS} {' '.join(parts)}"
+
+
+def _join_phrase(prefix: str, base: str) -> str:
+    prefix = " ".join((prefix or "").split())
+    base = " ".join((base or "").split())
+    if prefix and base.startswith(MSG_TRACK_EMPTY):
+        base = MSG_FILE_UNTAGGED + base[len(MSG_TRACK_EMPTY):]
+        base = " ".join(base.split())
+    if prefix and base:
+        return f"{prefix} {base}"
+    return prefix or base
+
+
+def track_phrase(info: dict, filename: str = "", sec: float | None = None) -> str:
+    """Stessa frase a schermo e a voce. Prima il servizio, poi la scheda del file."""
+    info = info or {}
+    return _join_phrase(
+        _service_prefix(info, sec),
+        _file_phrase(info, filename, sec),
+    )
 
 
 def track_short(info: dict, filename: str = "", sec: float | None = None) -> str:
-    """Titolo e autore, per la lettera S. Vuoto se il file non li ha."""
+    """Per la lettera S: il servizio, e la scheda del file. Vuoto se c'è solo il nome."""
     full = track_phrase(info, filename, sec)
     if full.startswith(MSG_TRACK_EMPTY):
         return ""
+    heads = (
+        "Titolo:",
+        "Adesso:",
+        "Autore:",
+        "Nome del file:",
+        MSG_SERVICE_SAYS,
+        MSG_FILE_UNTAGGED,
+        MSG_TRACK_UNKNOWN,
+        MSG_TRACK_EMPTY,
+        MSG_TRACK_OFFLINE,
+        MSG_TRACK_BADKEY,
+        MSG_TRACK_BUSY,
+    )
     bits = []
     for sentence in full.split(". "):
         piece = sentence.strip()
         if not piece.endswith("."):
             piece += "."
-        if piece.startswith(("Titolo:", "Adesso:", "Autore:")):
+        bare = piece[:-1] if piece.endswith(".") else piece
+        if any(piece.startswith(head) or bare.startswith(head.rstrip(".")) for head in heads):
             bits.append(piece)
     return " ".join(bits)
 
@@ -727,6 +855,9 @@ def _build_player():
             self._play_gen = 0
             self._card: dict = {}
             self._card_spoken = ""
+            self._acoust_token = 0
+            self._acoust_busy = False
+            self._acoust_retry_after = 0.0
 
             self._panel = wx.Panel(self)
             root = wx.BoxSizer(wx.VERTICAL)
@@ -869,6 +1000,13 @@ def _build_player():
                 "Due volte di seguito copia lo Stato. "
                 "La lettera B, oppure un clic sulla scheda, dice titolo e autore. "
                 "Due volte di seguito copia la scheda. "
+                "Se titolo e autore non ci sono, e ci sono la chiave AcoustID "
+                "e fpcalc, la scheda cerca il brano nel tratto in cui sei. "
+                "Se lo trova, dice: Il servizio dice, poi titolo e autore, "
+                "e poi: Nel file non è scritto un titolo né un autore, con il nome del file. "
+                "Se il servizio non lo conosce: Questo brano non è nel servizio, "
+                "e poi la stessa frase sul file. "
+                "Senza chiavi, o senza fpcalc, resta il nome del file. "
                 "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
                 "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
                 "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
@@ -1490,6 +1628,18 @@ def _build_player():
                     text = ""
                 self._copy_text(text, MSG_TRACK_COPIED)
                 return
+            if self._acoust_busy:
+                self._say(MSG_TRACK_SEARCH)
+                return
+            phrase = track_phrase(self._card or {}, self._path or "", self._position())
+            retry = (
+                MSG_TRACK_OFFLINE,
+                MSG_TRACK_BADKEY,
+                MSG_TRACK_BUSY,
+            )
+            if phrase.startswith(MSG_TRACK_EMPTY) or phrase.startswith(retry):
+                if self._maybe_acoustid(True):
+                    return
             self._say_track()
 
         def _pause_for_other(self) -> None:
@@ -1515,11 +1665,135 @@ def _build_player():
         def _refresh_track_line(self, speak: bool) -> None:
             if not self._path or not self._card:
                 return
+            if self._acoust_busy:
+                return
             phrase = track_phrase(self._card, self._path, self._position())
+            retry_note = phrase.startswith((MSG_TRACK_OFFLINE, MSG_TRACK_BUSY)) and (
+                time.time() >= float(self._acoust_retry_after or 0)
+            )
+            if (phrase.startswith(MSG_TRACK_EMPTY) or retry_note) and self._maybe_acoustid(False):
+                return
             if not phrase or phrase == self._card_spoken:
                 return
             self._card_spoken = phrase
             self._set_track_label(phrase, speak=speak)
+
+        def _mark_heard(self, segments, start, end, title, artist, unknown) -> None:
+            mid = (float(start) + float(end)) / 2 if end > start else float(start)
+            for seg in segments:
+                try:
+                    left = float(seg.get("start") or 0)
+                    right = float(seg.get("end") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if left - 0.05 <= mid < right:
+                    seg["title"] = title
+                    seg["artist"] = artist
+                    if unknown:
+                        seg["unknown"] = True
+                    else:
+                        seg.pop("unknown", None)
+                    return
+            segments.append(
+                {
+                    "start": float(start),
+                    "end": float(end),
+                    "title": title,
+                    "artist": artist,
+                    "unknown": bool(unknown),
+                }
+            )
+
+        def _maybe_acoustid(self, force: bool) -> bool:
+            try:
+                import rtad_acoustid
+            except Exception:
+                return False
+            if not rtad_acoustid.can_lookup() or not self._path or self._piece is None:
+                return False
+            phrase = track_phrase(self._card or {}, self._path, self._position())
+            if phrase.startswith(("Adesso:", "Titolo:", MSG_SERVICE_SAYS)):
+                return False
+            if phrase.startswith(MSG_TRACK_UNKNOWN) and not force:
+                return False
+            if phrase.startswith((MSG_TRACK_OFFLINE, MSG_TRACK_BADKEY, MSG_TRACK_BUSY)) and not force:
+                if time.time() < float(self._acoust_retry_after or 0):
+                    return False
+            if self._acoust_busy and not force:
+                return False
+            self._acoust_token += 1
+            token = self._acoust_token
+            self._acoust_busy = True
+            card = dict(self._card or {})
+            card.pop("acoust_note", None)
+            self._card = card
+            self._card_spoken = MSG_TRACK_SEARCH
+            self._set_track_label(MSG_TRACK_SEARCH, speak=True)
+            path = self._path
+            sec = float(self._position() or 0)
+            info = {"segments": list(card.get("segments") or [])}
+            try:
+                dur = float(self._piece.duration or 0)
+            except Exception:
+                dur = 0.0
+
+            def work():
+                try:
+                    result = rtad_acoustid.identify(path, sec, info, dur)
+                except Exception:
+                    log.exception("acoustid")
+                    result = {"offline": True, "start": sec, "end": sec}
+                wx.CallAfter(self._apply_acoust, token, path, result)
+
+            threading.Thread(target=work, daemon=True).start()
+            return True
+
+        def _apply_acoust(self, token: int, path: str, result: dict) -> None:
+            if not self._open or token != self._acoust_token or path != self._path:
+                return
+            self._acoust_busy = False
+            result = result or {}
+            info = dict(self._card or {})
+            start = float(result.get("start") or 0)
+            end = float(result.get("end") or 0)
+            try:
+                file_dur = float(self._piece.duration or 0)
+            except Exception:
+                file_dur = 0.0
+            note = ""
+            if result.get("badkey"):
+                note = MSG_TRACK_BADKEY
+                self._acoust_retry_after = time.time() + 60
+            elif result.get("busy"):
+                note = MSG_TRACK_BUSY
+                self._acoust_retry_after = time.time() + 20
+            elif result.get("offline"):
+                note = MSG_TRACK_OFFLINE
+                self._acoust_retry_after = time.time() + 20
+            if note:
+                info["acoust_note"] = note
+                info.pop("heard", None)
+            elif result.get("miss") or not (result.get("title") or result.get("artist")):
+                info.pop("acoust_note", None)
+                info["heard"] = {
+                    "miss": True,
+                    "start": start,
+                    "end": end or file_dur,
+                    "title": "",
+                    "artist": "",
+                }
+            else:
+                info.pop("acoust_note", None)
+                info["heard"] = {
+                    "miss": False,
+                    "start": start,
+                    "end": end or file_dur,
+                    "title": str(result.get("title") or ""),
+                    "artist": str(result.get("artist") or ""),
+                }
+            self._card = info
+            self._card_spoken = ""
+            self._refresh_track_line(speak=True)
 
         def _apply_card(self, path: str, info: dict) -> None:
             if not self._open or path != self._path:
@@ -1539,6 +1813,8 @@ def _build_player():
             threading.Thread(target=work, daemon=True).start()
 
         def _load_path(self, path: str, ask_resume: bool = False):
+            self._acoust_token += 1
+            self._acoust_busy = False
             self._halt(clear_preview=True)
             piece, err = clip.load_piece(path)
             if piece is None:

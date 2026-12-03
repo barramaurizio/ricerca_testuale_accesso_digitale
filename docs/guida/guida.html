@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guida completa — Ricerca Testuale Accesso Digitale v2.0.16</title>
+<title>Guida completa — Ricerca Testuale Accesso Digitale v2.0.17</title>
 <style>
   body {
     font-family: "Segoe UI", Tahoma, sans-serif;
@@ -66,7 +66,7 @@
 <body>
 
 <h1>Ricerca Testuale Accesso Digitale</h1>
-<p><strong>Guida completa</strong> (versione 2.0.16) — Maurizio Barra (Accesso Digitale)</p>
+<p><strong>Guida completa</strong> (versione 2.0.17) — Maurizio Barra (Accesso Digitale)</p>
 <p>Puoi <strong>cercare in questa pagina</strong> in due modi tipici:</p>
 <ul>
   <li><kbd>Ctrl</kbd>+<kbd>F</kbd> — ricerca del browser (comoda soprattutto
@@ -84,6 +84,7 @@ Usa anche l’indice qui sotto per saltare alle sezioni.</p>
   <h2 style="margin-top:0;font-size:1.15rem;">Indice</h2>
   <ol>
     <li><a href="#novita">Novità di questa versione</a></li>
+    <li><a href="#riconoscimento">Riconoscere un brano</a></li>
     <li><a href="#cos-e">Cos’è e a chi serve</a></li>
     <li><a href="#prima-ricerca">Prima ricerca in quattro passi</a></li>
     <li><a href="#sfoglia">Sfoglia: cartella o singolo file</a>
@@ -112,10 +113,25 @@ Usa anche l’indice qui sotto per saltare alle sezioni.</p>
   </ol>
 </nav>
 
+<div class="box" id="riconoscimento">
+  <h2 style="margin-top:0;">Riconoscere un brano</h2>
+  <p>Se nel file non ci sono titolo né autore, il servizio può darti titolo e autore, quando quel brano è nel suo catalogo. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra dove si incolla la chiave. Anche il pulsante Chiave AcoustID…: Invio, o un clic. La scheda del riproduttore ha due strade. La prima parola dice quale. La lettera B, fuori dai campi di testo, oppure un clic sulla riga, dice la scheda. La lettera S, oppure un clic sullo stato, dice il punto in cui sei. La B due volte, o un secondo clic sulla scheda, copia il brano. La S due volte, o un secondo clic sullo stato, copia lo Stato.</p>
+  <ol>
+    <li>Se la scheda inizia con «Titolo:» o con «Adesso:», quelle parole sono già nel file, o nel pezzo dell'unione. Il servizio non è chiamato.</li>
+    <li>Se titolo e autore non ci sono, servono la chiave dell'utente, fpcalc accanto a ffmpeg, e la rete. La scheda dice «Cerco il brano.», poi la risposta.</li>
+    <li>Su https://acoustid.org/login si scrive il proprio indirizzo e-mail. Il sito manda un link e un codice: si apre il link, oppure si incolla il codice. Nella pagina della chiave API si copia la prima, la chiave dell'utente. Non si crea un'applicazione.</li>
+    <li>In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra. Anche il pulsante Chiave AcoustID…, Invio o un clic. Si incolla la chiave. Invio su Salva, o un clic, la tiene. Esc annulla. Campo vuoto e Invio su Salva, o un clic, la toglie. La stessa chiave vale per la Standalone e per l'Add-on, in %AppData%\Roaming\RTAD.</li>
+    <li>fpcalc non è dentro il programma. Si scarica https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-windows-x86_64.zip , si apre lo zip e si copia fpcalc.exe nella stessa cartella di ffmpeg.exe. Se ffmpeg sta in C:\ffmpeg\bin, fpcalc.exe sta lì.</li>
+  </ol>
+  <p>Se la scheda inizia con «Titolo:», il servizio non ha riconosciuto il brano: il titolo è già nel file. La frase «Questo brano non è nel servizio» esce solo quando il servizio è stato chiamato e il brano non c'è. «Nel file non è scritto un titolo né un autore» vuol dire che i tag non ci sono, e dopo si dice il nome del file. Il genere è la parola scritta nel file. Il servizio può dire un autore diverso dal nome del file, perché riconosce l'incisione. Un brano di nicchia, un live o un inedito spesso non è nel catalogo. Un file lungo senza pause non si divide, e spesso non coincide. Per sentire «Adesso» su ogni pezzo, si riunisce in Taglia e unisci, dagli originali: gli originali restano com'erano. Senza chiave, o senza fpcalc, resta la scheda del file. Dal 1° gennaio 2027 la chiave dell'utente è obbligatoria. Il servizio gratuito è per un uso non commerciale.</p>
+</div>
+
 <div class="box" id="novita">
-  <h2 style="margin-top:0;">1. Novità di questa versione (2.0.16)</h2>
+  <h2 style="margin-top:0;">1. Novità di questa versione (2.0.17)</h2>
   <ul>
-                <li>Nel riproduttore, sotto il nome del file, la scheda dice titolo, autore, album, anno e genere, se il file li ha. La lettera B, fuori dai campi di testo, oppure un clic su quella riga, la dice. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. Se il file ha dei capitoli, mentre suona la scheda diventa il capitolo in cui sei, a schermo e a voce. Se titolo e autore non ci sono: «Questo file non ha titolo né autore. Nome del file: ….» La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. Un secondo riproduttore si apre accanto: quello che suonava va in pausa, e lo dice. Per passare all'altro: un clic sulla sua finestra, o sulla sua icona nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. Alt+Tab fa la stessa cosa. La domanda Riprendere la riproduzione resta aperta: le altre finestre si usano. Vale per la Standalone e per l'Add-on.</li>
+                <li>Se nel file non ci sono titolo né autore, il servizio può darti titolo e autore, quando quel brano è nel suo catalogo. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra dove si incolla la chiave. Anche il pulsante Chiave AcoustID…: Invio, o un clic. Nel riproduttore, un'unione fatta in Taglia e unisci tiene il titolo e l'autore di ogni pezzo. Mentre quel pezzo suona, la scheda dice «Adesso: …. Autore: ….». La lettera B, fuori dai campi di testo, oppure un clic su quella riga, dice la scheda. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. Se nel file c'è già un titolo, la scheda inizia con «Titolo:»: quelle parole sono scritte nel file, e il servizio non è chiamato. Se titolo e autore non ci sono, e ci sono la chiave AcoustID, fpcalc e la rete, la scheda ascolta il tratto in cui sei. Se lo trova, dice «Il servizio dice: …. Autore: …. Nel file non è scritto un titolo né un autore. Nome del file: ….». Se non lo conosce: «Questo brano non è nel servizio.» e poi la stessa frase sul file. Senza chiave, o senza fpcalc, resta «Questo file non ha titolo né autore. Nome del file: ….». Un file unito prima di questa versione ha una scheda sola, finché non lo riunisci qui: gli originali restano com'erano. Vale per la Standalone e per l'Add-on.</li>
+<li>La chiave da incollare è una sola, la chiave dell'utente. La chiave dell'applicazione è già nel programma. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra. Anche il pulsante Chiave AcoustID…: Invio, o un clic. Si incolla la chiave. Invio su Salva, o un clic, la tiene. Esc annulla. Se il campo è vuoto, Invio su Salva, o un clic, la toglie. La chiave sta sul PC, in %AppData%\Roaming\RTAD, la stessa per la Standalone e per l'Add-on. Su https://acoustid.org/login si scrive il proprio indirizzo e-mail. Il sito manda un link e un codice: si apre il link, oppure si incolla il codice. Poi, nella pagina della chiave API, si copia la prima, la chiave dell'utente. Non si crea un'applicazione. fpcalc non è dentro il programma: si scarica https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-windows-x86_64.zip , si apre lo zip e si copia fpcalc.exe nella stessa cartella di ffmpeg.exe. Se ffmpeg sta in C:\ffmpeg\bin, fpcalc.exe sta lì. Il servizio gratuito è per un uso non commerciale. Dal 1° gennaio 2027 la chiave dell'utente è obbligatoria. Vale per la Standalone e per l'Add-on.</li>
+<li>Resta dalla 2.0.16: Nel riproduttore, sotto il nome del file, la scheda dice titolo, autore, album, anno e genere, se il file li ha. La lettera B, fuori dai campi di testo, oppure un clic su quella riga, la dice. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. Se il file ha dei capitoli, mentre suona la scheda diventa il capitolo in cui sei, a schermo e a voce. Se titolo e autore non ci sono: «Questo file non ha titolo né autore. Nome del file: ….» La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. Un secondo riproduttore si apre accanto: quello che suonava va in pausa, e lo dice. Per passare all'altro: un clic sulla sua finestra, o sulla sua icona nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. Alt+Tab fa la stessa cosa. La domanda Riprendere la riproduzione resta aperta: le altre finestre si usano. Vale per la Standalone e per l'Add-on.</li>
 <li>Sulla scelta delle immagini di una pagina o di un post, la casella Deseleziona tutto. Spazio, o un clic, le spegne tutte. Spazio di nuovo, o un clic, le riaccende. Il resto resta: tutte accese all'apertura, Solo la prima, Scarica e descrivi. Invio sul pulsante Annulla, o un clic, chiude e l'indirizzo resta in elenco. Esc fa lo stesso. Da quell'indirizzo, nel menu del tasto destro o del tasto applicazioni: Audio/video da questo URL. Vale per la Standalone e per l'Add-on.</li>
 <li>Resta dalla 2.0.15: Una ricevuta PDF con le lettere in una lista, come quella di Yoast del 30/11/2026, si legge: Invoice, Yoast, Torino e €101.46. Invio sul pulsante Leggi documento, o un clic, apre il lettore, e Salva testo scrive quelle parole. Prima il testo salvato iniziava con opqrstu. La stessa lista, in un altro PDF scritto allo stesso modo, si legge senza un intervento nuovo. L'euro e le lettere accentate escono da quella lista. Una pagina che è solo una scansione resta una scansione: lì serve l'OCR. Vale per la Standalone e per l'Add-on.</li>
 <li>In Confronta file, già dalla 1.8.9, un'immagine si legge con l'OCR già scelto. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se sull'immagine non ci sono lettere, a schermo e a voce: «Nessun testo letto.» Un audio o un video non si trascrivono in questo confronto. Vale per la Standalone e per l'Add-on.</li>
@@ -1168,7 +1184,7 @@ Il risultato tipico: si aprono due finestre o si aggiorna «la copia sbagliata»
 </ul>
 
 <footer>
-  <p><strong>Ricerca Testuale Accesso Digitale</strong> v2.0.16 — Maurizio Barra (Accesso Digitale)</p>
+  <p><strong>Ricerca Testuale Accesso Digitale</strong> v2.0.17 — Maurizio Barra (Accesso Digitale)</p>
   <p>Documento generato dal programma. Per cercare: <kbd>Ctrl</kbd>+<kbd>F</kbd>
   (browser) oppure, con NVDA, <kbd>NVDA</kbd>+<kbd>Ctrl</kbd>+<kbd>F</kbd>.</p>
   <p class="top"><a href="#indice">↑ Torna all’indice</a></p>

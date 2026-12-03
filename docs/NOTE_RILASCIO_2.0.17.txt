@@ -1,0 +1,93 @@
+🌟 Novità della Versione 2.0.17
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 03/12/2026. GitHub `v2.0.17` / `app-v2.0.17`. Il commit corto e il numero DataStore si aggiungono quando esistono. Sulla 2.0.16: DataStore #13456 via #13457 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.17
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.17
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Se nel file non ci sono titolo né autore, il servizio può darti titolo e autore, quando quel brano è nel suo catalogo. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra dove si incolla la chiave. Anche il pulsante Chiave AcoustID…: Invio, o un clic. Nel riproduttore, un'unione fatta in Taglia e unisci tiene il titolo e l'autore di ogni pezzo. Mentre quel pezzo suona, la scheda dice «Adesso: …. Autore: ….». La lettera B, fuori dai campi di testo, oppure un clic su quella riga, dice la scheda. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. Se nel file c'è già un titolo, la scheda inizia con «Titolo:»: quelle parole sono scritte nel file, e il servizio non è chiamato. Se titolo e autore non ci sono, e ci sono la chiave AcoustID, fpcalc e la rete, la scheda ascolta il tratto in cui sei. Se lo trova, dice «Il servizio dice: …. Autore: …. Nel file non è scritto un titolo né un autore. Nome del file: ….». Se non lo conosce: «Questo brano non è nel servizio.» e poi la stessa frase sul file. Senza chiave, o senza fpcalc, resta «Questo file non ha titolo né autore. Nome del file: ….». Un file unito prima di questa versione ha una scheda sola, finché non lo riunisci qui: gli originali restano com'erano. Vale per la Standalone e per l'Add-on.
+- La chiave da incollare è una sola, la chiave dell'utente. La chiave dell'applicazione è già nel programma. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra. Anche il pulsante Chiave AcoustID…: Invio, o un clic. Si incolla la chiave. Invio su Salva, o un clic, la tiene. Esc annulla. Se il campo è vuoto, Invio su Salva, o un clic, la toglie. La chiave sta sul PC, in %AppData%\Roaming\RTAD, la stessa per la Standalone e per l'Add-on. Su https://acoustid.org/login si scrive il proprio indirizzo e-mail. Il sito manda un link e un codice: si apre il link, oppure si incolla il codice. Poi, nella pagina della chiave API, si copia la prima, la chiave dell'utente. Non si crea un'applicazione. fpcalc non è dentro il programma: si scarica https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-windows-x86_64.zip , si apre lo zip e si copia fpcalc.exe nella stessa cartella di ffmpeg.exe. Se ffmpeg sta in C:\ffmpeg\bin, fpcalc.exe sta lì. Il servizio gratuito è per un uso non commerciale. Dal 1° gennaio 2027 la chiave dell'utente è obbligatoria. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- When the file has no title and no artist, the service can give you the title and the artist, when that recording is in its catalog. In Strumenti, Enter on Chiave AcoustID…, or a click, opens the window where you paste the key. The button Chiave AcoustID… does the same: Enter, or a click. In the player, a join made in Taglia e unisci keeps each piece's title and artist. While that piece plays, the card says «Adesso: …. Autore: ….». The letter B, outside a text field, or a click on that line, says the card. The letter S says where you are and, when they are there, title and artist. Press B twice, or click the card again, to copy the track. Press S twice, or click the status again, to copy the status. If the file already has a title, the card starts with «Titolo:»: those words are written in the file, and the service is not called. If there is no title and no artist, and the AcoustID key, fpcalc and the network are there, the card listens to the stretch you are in. If it finds it, it says «Il servizio dice: …. Autore: …. Nel file non è scritto un titolo né un autore. Nome del file: ….». If it does not know it: «Questo brano non è nel servizio.» and then the same sentence about the file. Without the key, or without fpcalc, it stays «Questo file non ha titolo né autore. Nome del file: ….». A file joined before this version has one card, until you join it again here: the originals stay as they were. Standalone and Add-on.
+- The key you paste is one, the user key. The application key is already in the program. In Strumenti, Enter on Chiave AcoustID…, or a click, opens the window. The button Chiave AcoustID… does the same: Enter, or a click. Paste the key. Enter on Salva, or a click, keeps it. Esc cancels. If the field is empty, Enter on Salva, or a click, removes it. The key stays on the PC, in %AppData%\Roaming\RTAD, the same one for the Standalone and the Add-on. At https://acoustid.org/login you write your email address. The site sends a link and a code: open the link, or paste the code. Then, on the API key page, copy the first one, the user key. You do not create an application. fpcalc is not inside the program: download https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-windows-x86_64.zip , open the zip and copy fpcalc.exe into the same folder as ffmpeg.exe. If ffmpeg is in C:\ffmpeg\bin, fpcalc.exe goes there. The free service is for non-commercial use. From 1 January 2027 the user key is required. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.17.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.17
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.17
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.17.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.17.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nel riproduttore, se il file non ha titolo né autore e il brano è nel catalogo, la scheda dice «Il servizio dice», con titolo e autore. Altrimenti: «Questo brano non è nel servizio». Se il titolo c'è già, la scheda inizia con «Titolo:». La chiave si incolla in Strumenti, voce Chiave AcoustID…. fpcalc sta accanto a ffmpeg.
+
+Summary EN:
+In the player, when the file has no title and no artist and the recording is in the catalog, the card says «Il servizio dice», with title and artist. Otherwise: «Questo brano non è nel servizio». When the title is already there, the card starts with «Titolo:». The key is pasted in Strumenti, item Chiave AcoustID…. fpcalc sits next to ffmpeg.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.17/ricerca_testuale_accesso_digitale-2.0.17.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.17
+
+Description:
+Se il brano è nel catalogo, la scheda dice titolo e autore anche quando nel file non ci sono. La chiave si incolla in Strumenti, voce Chiave AcoustID…. Un'unione fatta qui tiene titolo e autore di ogni pezzo.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

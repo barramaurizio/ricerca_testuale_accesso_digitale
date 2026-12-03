@@ -155,6 +155,8 @@ _INTRO = (
     "selezionata. "
     "Con almeno due file, Invio sul pulsante Unisci, o un clic, unisce "
     "l'elenco: il file intero, oppure il tratto già scelto. "
+    "Se il file aveva titolo e autore, il file unito li tiene: "
+    "mentre suona, la scheda dice il brano in cui sei. "
     "Con un video e un audio, Invio sul pulsante Audio sul video, o un clic, "
     "apre le scelte: sostituisci o mix con volumi, e la durata "
     "(il più corto, tutto il video, tutto l'audio). "
@@ -1414,6 +1416,18 @@ def _duration_of(path: str) -> float:
     return float(piece.duration or 0)
 
 
+def _remember_union(dest: str, pieces: list) -> None:
+    """Titolo e autore di ogni pezzo, sul file unito. Senza rete."""
+    if not dest or len(pieces or []) < 2:
+        return
+    try:
+        import rtad_acoustid
+
+        rtad_acoustid.attach_union(dest, pieces)
+    except Exception:
+        log.exception("scheda unione")
+
+
 def build(pieces: list[Piece], cancel=None, made_path=None) -> tuple[bool, str]:
     err = _job_error(pieces)
     if err:
@@ -1435,6 +1449,7 @@ def build(pieces: list[Piece], cancel=None, made_path=None) -> tuple[bool, str]:
                     pass
                 dest = _output_for(pieces, True)
             elif ok:
+                _remember_union(dest, pieces)
                 if made_path is not None:
                     made_path.append(dest)
                 dur = _duration_of(dest)
@@ -1496,6 +1511,7 @@ def build(pieces: list[Piece], cancel=None, made_path=None) -> tuple[bool, str]:
             return False, MSG_STOPPED
         if not ok:
             return False, MSG_FAIL
+        _remember_union(dest, pieces)
         if made_path is not None:
             made_path.append(dest)
         dur = _duration_of(dest)

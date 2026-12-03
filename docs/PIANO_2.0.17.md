@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.17
 
-**Pubblicata** il 03/12/2026. GitHub `v2.0.17` / `app-v2.0.17`, commit `ed2e739`. Vale per Standalone e Add-on. Non si tocca la `2.0.16` pubblicata il 02/12/2026 (GitHub `v2.0.16` / `app-v2.0.16`, commit `dadab5b`, DataStore #13456 via #13457 accettato). Il numero DataStore di questa versione si aggiunge quando l'issue è chiusa.
+**Pubblicata** il 03/12/2026. GitHub `v2.0.17` / `app-v2.0.17`, commit `9a93d47`. Vale per Standalone e Add-on. Non si tocca la `2.0.16` pubblicata il 02/12/2026 (GitHub `v2.0.16` / `app-v2.0.16`, commit `dadab5b`, DataStore #13456 via #13457 accettato). Il numero DataStore di questa versione si aggiunge quando l'issue è chiusa.
 
 Riconoscimento del brano. La 2.0.16 legge la scheda già scritta nel file, e i capitoli se ci sono. Questa versione riconosce il brano anche quando i file sono messi insieme, e anche quando nel file non ci sono titolo né autore.
 

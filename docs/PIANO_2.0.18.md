@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.18
 
-**Pubblicata** il 04/12/2026. GitHub `v2.0.18` / `app-v2.0.18`. Il commit corto e il numero DataStore si aggiungono quando esistono. Vale per Standalone e Add-on. Non si tocca la `2.0.17` pubblicata il 03/12/2026 (GitHub `v2.0.17` / `app-v2.0.17`, commit `9a93d47`, DataStore #13468 via #13469 accettato).
+**Pubblicata** il 04/12/2026. GitHub `v2.0.18` / `app-v2.0.18`, commit `092102b`. Vale per Standalone e Add-on. Il numero DataStore di questa versione si aggiunge quando l'issue è chiusa. Non si tocca la `2.0.17` pubblicata il 03/12/2026 (GitHub `v2.0.17` / `app-v2.0.17`, commit `9a93d47`, DataStore #13468 via #13469 accettato).
 
 Confronto del parlato. In Confronta file, un audio o un video si trascrive e poi si confrontano le frasi, come già per i testi dalla 1.8.9. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se accanto al file c'è già la trascrizione, si usa quella. Se Whisper è già sul PC, si usa quello: non si scarica durante il confronto. Se c'è la chiave Gemini, a schermo e a voce: «Trascrizione con Gemini di nome. Attendere.» Se non c'è né Whisper né la chiave: «Per confrontare il parlato serve Whisper sul PC, oppure la chiave Gemini, da Strumenti.» e su quel file «Nessun parlato letto.» Un video senza audio non passa a Gemini. Un'immagine resta con l'OCR già scelto. Se non ci sono lettere: «Nessun testo letto.»
 

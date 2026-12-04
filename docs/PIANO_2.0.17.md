@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.17
 
-**Pubblicata** il 03/12/2026. GitHub `v2.0.17` / `app-v2.0.17`, commit `9a93d47`. Vale per Standalone e Add-on. Non si tocca la `2.0.16` pubblicata il 02/12/2026 (GitHub `v2.0.16` / `app-v2.0.16`, commit `dadab5b`, DataStore #13456 via #13457 accettato). Il numero DataStore di questa versione si aggiunge quando l'issue è chiusa.
+**Pubblicata** il 03/12/2026. GitHub `v2.0.17` / `app-v2.0.17`, commit `9a93d47`, DataStore #13468 via #13469 accettato. Vale per Standalone e Add-on. Non si tocca la `2.0.16` pubblicata il 02/12/2026 (GitHub `v2.0.16` / `app-v2.0.16`, commit `dadab5b`, DataStore #13456 via #13457 accettato).
 
 Riconoscimento del brano. La 2.0.16 legge la scheda già scritta nel file, e i capitoli se ci sono. Questa versione riconosce il brano anche quando i file sono messi insieme, e anche quando nel file non ci sono titolo né autore.
 
@@ -16,4 +16,4 @@ La chiave dell'applicazione è nel programma. Chi usa RTAD incolla solo la chiav
 
 Nella Standalone, dopo Salva video, Salva audio o Salva testo, la frase «salvato in…» si dice quando il focus è tornato sul pulsante. Prima il nome del pulsante la copriva, se il file era breve o era un testo. A schermo la riga c'è subito. Nell'Add-on era già così. Provato da Maurizio il 02/12/2026 sul sorgente: un video breve e il suo testo salvato. In tutti e due i casi la frase arriva, dopo il nome del pulsante. Non si riprova stasera.
 
-Poi, una versione ciascuna, non iniziate: confronto del parlato (`2.0.18`); dettatura vocale (`2.0.19`); operatore integrato (`2.0.20`).
+Poi, una versione ciascuna, non iniziate: confronto del parlato (`2.0.18`), e in più l'audio o il video scaricati che restano finché il resoconto è aperto, e l'aggiornamento della Standalone che può durare quanto serve; dettatura vocale (`2.0.19`); operatore integrato (`2.0.20`).

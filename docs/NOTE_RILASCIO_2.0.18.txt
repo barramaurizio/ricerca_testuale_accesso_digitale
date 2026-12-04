@@ -1,0 +1,99 @@
+🌟 Novità della Versione 2.0.18
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 04/12/2026. GitHub `v2.0.18` / `app-v2.0.18`. Il commit corto e il numero DataStore si aggiungono quando esistono. Sulla 2.0.17: DataStore #13468 via #13469 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.18
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.18
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- In Confronta file, un audio o un video si trascrive e poi si confrontano le frasi, come già per i testi dalla 1.8.9. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se accanto al file c'è già la trascrizione, si usa quella. Se Whisper è già sul PC, si usa quello. Se c'è la chiave Gemini, a schermo e a voce: «Trascrizione con Gemini di nome. Attendere.» Se non c'è né Whisper né la chiave: «Per confrontare il parlato serve Whisper sul PC, oppure la chiave Gemini, da Strumenti.» e su quel file «Nessun parlato letto.» Un'immagine resta con l'OCR già scelto. Se non ci sono lettere: «Nessun testo letto.» Vale per la Standalone e per l'Add-on.
+- L'audio o il video scaricati restano finché il resoconto è aperto. Sfoglia, il trascinamento, «Apri con» di un altro file, o una ricerca nuova, non li cancellano. Invio sul pulsante Salva audio, o un clic, e Invio sul pulsante Salva Video, o un clic, li trovano. Quando il resoconto si chiude, se il file non è più in elenco, il temporaneo si toglie. Un documento o un'immagine già sul PC non rientrano: aprirne un altro non li toglie. Vale per la Standalone e per l'Add-on.
+- Nella Standalone, l'aggiornamento può durare quanto serve. Invio su Sì nella domanda, o un clic, scarica la Portable o il Setup anche se il file è grosso: non si ferma più a due minuti. Se la rete si interrompe, a schermo e a voce: «Errore download.» e il file a metà viene tolto. L'Add-on apre la pagina di download, come prima.
+- Nella cronologia di Gemini, dopo che la conversazione ha il nome nuovo, se riguarda un'immagine ancora sul PC, una finestra chiede il nome del file. La stessa frase è a schermo e a voce. Invio sul pulsante Il file resta com'è, o un clic, lascia il nome dell'immagine. Invio sul pulsante Il file prende il nome della conversazione, o un clic, rinomina anche il file, nella stessa cartella. Se quel nome c'è già, si aggiunge (1). Esc lascia il nome dell'immagine. Il contenuto della conversazione resta com'è. La stessa finestra si apre anche quando la stessa immagine riprende una conversazione che ha già un nome suo, diverso da quello del file. Invio sul pulsante Salva, o un clic, propone quel nome per il testo della chat. Se il testo della chat ha già quel nome, si aggiunge (1). Vale per la Standalone e per l'Add-on.
+- In Confronta file, Invio sul pulsante Salva testo, o un clic, propone un nome con i file confrontati, nella cartella del primo file. Con due file: Confronto-nome1-e-nome2. Da tre file in su restano i primi due nomi e si aggiunge e-N: N è quanti file sono. Se i nomi sono lunghi, resta il principio di entrambi. Se quel nome c'è già, si aggiunge (1). Vale per audio, video, immagini e testi, nella Standalone e nell'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In Confronta file, an audio or a video is transcribed and then the sentences are compared, as texts have been since 1.8.9. Enter on Confronta, or a click, shows and says only the parts that differ, with the file name in front. If the transcription is already next to the file, that one is used. If Whisper is already on the PC, that one is used. If the Gemini key is there, on screen and by voice: «Trascrizione con Gemini di nome. Attendere.» If neither Whisper nor the key is there: «Per confrontare il parlato serve Whisper sul PC, oppure la chiave Gemini, da Strumenti.» and on that file «Nessun parlato letto.» An image stays with the OCR already chosen. If there are no letters: «Nessun testo letto.» Standalone and Add-on.
+- A downloaded audio or video stays while the report is open. Sfoglia, dragging a file, «Apri con» of another file, or a new search, do not delete it. Enter on Salva audio, or a click, and Enter on Salva Video, or a click, find it. When the report closes, if the file is no longer in the list, the temporary file is removed. A document or an image already on the PC is not part of this: opening another one does not remove it. Standalone and Add-on.
+- In the Standalone, the update can take as long as it needs. Enter on Sì in the question, or a click, downloads the Portable or the Setup even when the file is large: it no longer stops at two minutes. If the network breaks, on screen and by voice: «Errore download.» and the half file is removed. The Add-on opens the download page, as before.
+- In the Gemini history, after the conversation has its new name, if it is about an image still on the PC, a window asks about the file name. The same sentence is on screen and by voice. Enter on Il file resta com'è, or a click, leaves the image name. Enter on Il file prende il nome della conversazione, or a click, renames the file too, in the same folder. If that name is already there, (1) is added. Esc leaves the image name. The conversation content stays as it is. The same window also opens when the same image resumes a conversation that already has its own name, different from the file name. Enter on Salva, or a click, proposes that name for the chat text. If that chat name already exists, (1) is added. Standalone and Add-on.
+- In Confronta file, Enter on Salva testo, or a click, proposes a name with the compared files, in the first file's folder. With two files: Confronto-nome1-e-nome2. From three files up, the first two names stay and e-N is added: N is how many files there are. If the names are long, the start of both remains. If that name already exists, (1) is added. This is for audio, video, images and texts. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.18.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.18
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.18
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.18.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.18.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+In Confronta file un audio o un video si trascrive e poi si confrontano le frasi. L'audio o il video scaricati restano finché il resoconto è aperto. L'aggiornamento della Standalone può durare quanto serve. Se rinomini una conversazione su un'immagine, una finestra chiede se il file prende lo stesso nome.
+
+Summary EN:
+In Confronta file an audio or a video is transcribed and then the sentences are compared. A downloaded audio or video stays while the report is open. The Standalone update can take as long as it needs. If you rename a conversation about an image, a window asks whether the file takes the same name.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.18/ricerca_testuale_accesso_digitale-2.0.18.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.18
+
+Description:
+In Confronta file, un audio o un video si trascrive e poi si confrontano le frasi, come già per i testi dalla 1.8.9. L'audio o il video scaricati restano finché il resoconto è aperto. L'aggiornamento della Standalone può durare quanto serve. Se rinomini una conversazione su un'immagine, una finestra chiede se il file prende lo stesso nome.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

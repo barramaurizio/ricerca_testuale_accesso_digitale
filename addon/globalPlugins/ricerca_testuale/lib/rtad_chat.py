@@ -2377,7 +2377,28 @@ def load_current(
             ),
             data,
         )
-    return None
+    found = _json_bound_to_file(base_dir, file_path)
+    if not found:
+        return None
+    found = _heal_chat_key(base_dir, found, file_path)
+    try:
+        with open(found, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except Exception as exc:
+        logging.warning(f"Chat: lettura cronologia non riuscita: {exc}")
+        return None
+    if not isinstance(data, dict):
+        return None
+    found, data = promote_url_identity(base_dir, found, data)
+    return _remember_disk(
+        _session_from_public(
+            data,
+            struct=struct,
+            displayed=displayed,
+            prior_report=prior_report,
+        ),
+        data,
+    )
 
 
 def archive_current(base_dir: str, session: dict) -> str:
@@ -2731,6 +2752,364 @@ def ask_conversation_name(parent, current: str):
     finally:
         dlg.Destroy()
     return chosen["name"] if chosen["name"] is not None else ""
+
+
+def _image_on_disk(path: str) -> bool:
+    ext = os.path.splitext(path or "")[1].lower()
+    if ext not in _IMAGE_MIME:
+        return False
+    try:
+        return os.path.isfile(path)
+    except Exception:
+        return False
+
+
+def image_path_in_session(session: dict) -> str:
+    """Immagine ancora sul disco in questa conversazione, o vuoto."""
+    if not isinstance(session, dict) or session.get("kind") != "image":
+        return ""
+    for key in ("saved_as", "path", "source_path"):
+        candidate = (session.get(key) or "").strip()
+        if _image_on_disk(candidate):
+            return candidate
+    return ""
+
+
+def point_session_at_image(session: dict, old_path: str, new_path: str) -> None:
+    """La conversazione aperta parla del file col nome nuovo."""
+    if not isinstance(session, dict) or not old_path or not new_path:
+        return
+    for key in ("path", "source_path", "saved_as"):
+        if _same_path(session.get(key) or "", old_path):
+            session[key] = new_path
+    for att in session.get("attachments") or []:
+        if isinstance(att, dict) and _same_path(att.get("path") or "", old_path):
+            att["path"] = new_path
+
+
+def current_json_path(base_dir: str, session: dict) -> str:
+    """Il file della cronologia di questa conversazione."""
+    if not isinstance(session, dict):
+        return ""
+    return _current_path(base_dir, session.get("path") or "", session)
+
+
+def image_file_for_saved(json_path: str) -> str:
+    """Immagine ancora sul disco legata a questa conversazione, o vuoto."""
+    if not json_path or not os.path.isfile(json_path):
+        return ""
+    try:
+        with open(json_path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except Exception:
+        return ""
+    if not isinstance(data, dict) or data.get("kind") != "image":
+        return ""
+    for key in ("saved_as", "path"):
+        candidate = (data.get(key) or "").strip()
+        if _image_on_disk(candidate):
+            return candidate
+    return ""
+
+
+def filename_from_title(title: str, ext: str) -> str:
+    """Nome di file a partire dal titolo. Vuoto se non resta niente."""
+    raw = clean_conversation_name(title)
+    banned = '<>:"/\\|?*'
+    chars = []
+    for char in raw:
+        if char in banned or ord(char) < 32:
+            chars.append(" ")
+        else:
+            chars.append(char)
+    name = " ".join("".join(chars).split()).strip(" .")
+    ext = ext if (ext or "").startswith(".") else ""
+    room = 120 - len(ext)
+    if room < 1:
+        return ""
+    if len(name) > room:
+        name = name[:room].rstrip(" .")
+    if not name:
+        return ""
+    return name + ext
+
+
+def image_rename_target(file_path: str, title: str) -> str:
+    """Percorso nuovo, o vuoto se il nome non cambia o non è un file."""
+    if not _image_on_disk(file_path):
+        return ""
+    ext = os.path.splitext(file_path)[1]
+    filename = filename_from_title(title, ext)
+    if not filename:
+        return ""
+    folder = os.path.dirname(file_path)
+    dest = os.path.join(folder, filename)
+    try:
+        if os.path.normcase(os.path.abspath(dest)) == os.path.normcase(
+            os.path.abspath(file_path)
+        ):
+            return ""
+    except Exception:
+        return ""
+    if os.path.exists(dest):
+        filename = free_save_name(folder, filename)
+        dest = os.path.join(folder, filename)
+    return dest
+
+
+def ask_rename_image_file(parent, file_path: str, new_title: str, speak=None) -> bool:
+    """True se il file deve prendere il nome della conversazione."""
+    import wx
+
+    dest = image_rename_target(file_path, new_title)
+    if not dest:
+        return False
+    folder = os.path.dirname(file_path)
+    folder_name = os.path.basename(folder.rstrip("\\/")) or folder
+    question = (
+        f"La conversazione si chiama {new_title}. "
+        f"Il file dell'immagine si chiama {os.path.basename(file_path)}, "
+        f"nella cartella {folder_name}. "
+        f"Diventerà {os.path.basename(dest)}. "
+        "Invio sul pulsante Il file resta com'è, o un clic, lascia quel nome. "
+        "Invio sul pulsante Il file prende il nome della conversazione, o un clic, "
+        "lo rinomina nella stessa cartella. "
+        "Esc lascia il nome dell'immagine."
+    )
+    if callable(speak):
+        try:
+            speak(question)
+        except Exception:
+            pass
+    dlg = wx.Dialog(
+        parent,
+        title="Nome del file dell'immagine",
+        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+    )
+    panel = wx.Panel(dlg)
+    vbox = wx.BoxSizer(wx.VERTICAL)
+    label = wx.StaticText(panel, label=question)
+    label.Wrap(640)
+    vbox.Add(label, 0, wx.ALL | wx.EXPAND, 8)
+    row = wx.BoxSizer(wx.HORIZONTAL)
+    keep = wx.Button(panel, label="Il file resta com'è")
+    take = wx.Button(panel, label="Il file prende il nome della conversazione")
+    row.Add(keep, 0, wx.ALL, 5)
+    row.Add(take, 0, wx.ALL, 5)
+    vbox.Add(row, 0, wx.ALIGN_CENTER | wx.ALL, 5)
+    panel.SetSizer(vbox)
+    outer = wx.BoxSizer(wx.VERTICAL)
+    outer.Add(panel, 1, wx.EXPAND)
+    dlg.SetSizer(outer)
+    dlg.SetInitialSize((720, 280))
+    chosen = {"yes": False}
+
+    def _keep(_event=None):
+        chosen["yes"] = False
+        dlg.EndModal(wx.ID_CANCEL)
+
+    def _take(_event=None):
+        chosen["yes"] = True
+        dlg.EndModal(wx.ID_OK)
+
+    keep.Bind(wx.EVT_BUTTON, _keep)
+    take.Bind(wx.EVT_BUTTON, _take)
+    keep.SetDefault()
+    dlg.SetEscapeId(wx.ID_CANCEL)
+    try:
+        dlg.ShowModal()
+    finally:
+        dlg.Destroy()
+    return bool(chosen["yes"])
+
+
+def _move_image_sides(old_path: str, new_path: str) -> None:
+    old_stem, _ext = os.path.splitext(old_path)
+    new_stem, _new_ext = os.path.splitext(new_path)
+    pairs = (
+        (old_stem + ".rtad.txt", new_stem + ".rtad.txt"),
+        (old_path + ".rtad.txt", new_path + ".rtad.txt"),
+        (old_path + ".rtad_src.json", new_path + ".rtad_src.json"),
+    )
+    for src, dest in pairs:
+        if not os.path.isfile(src) or os.path.exists(dest):
+            continue
+        try:
+            os.rename(src, dest)
+        except Exception as exc:
+            logging.warning(f"Chat: testo accanto all'immagine non spostato: {exc}")
+
+
+def _turn_count(json_path: str) -> int:
+    try:
+        with open(json_path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except Exception:
+        return 0
+    if not isinstance(data, dict):
+        return 0
+    return len(data.get("turns") or [])
+
+
+def _json_bound_to_file(base_dir: str, file_path: str) -> str:
+    """Cronologia il cui percorso è questo file, anche se il nome del registro è rimasto il vecchio."""
+    if not file_path:
+        return ""
+    folder = chat_dir(base_dir)
+    try:
+        names = os.listdir(folder)
+    except Exception:
+        return ""
+    best = ""
+    best_n = -1
+    for name in names:
+        if not name.endswith(".json") or "__" in name:
+            continue
+        full = os.path.join(folder, name)
+        try:
+            with open(full, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        hit = False
+        for key in ("path", "saved_as", "source_path"):
+            if _same_path(data.get(key) or "", file_path):
+                hit = True
+                break
+        if not hit:
+            continue
+        n = len(data.get("turns") or [])
+        if n > best_n:
+            best = full
+            best_n = n
+    return best
+
+
+def _heal_chat_key(base_dir: str, json_path: str, file_path: str) -> str:
+    """Il registro prende il nome del percorso attuale, così la prossima apertura lo trova."""
+    if not json_path or not file_path or not os.path.isfile(json_path):
+        return json_path
+    folder = chat_dir(base_dir)
+    dest = os.path.join(folder, _file_key(file_path) + ".json")
+    try:
+        same = os.path.normcase(os.path.abspath(json_path)) == os.path.normcase(
+            os.path.abspath(dest)
+        )
+    except Exception:
+        return json_path
+    if same:
+        return json_path
+    if os.path.exists(dest):
+        if _turn_count(dest) == 0 and _turn_count(json_path) > 0:
+            try:
+                os.remove(dest)
+            except Exception as exc:
+                logging.warning(f"Chat: registro vuoto non tolto: {exc}")
+                return json_path
+        else:
+            return json_path
+    try:
+        os.rename(json_path, dest)
+    except Exception as exc:
+        logging.warning(f"Chat: registro non ricollegato: {exc}")
+        return json_path
+    return dest
+
+
+def _shift_chat_key(folder: str, old_path: str, new_path: str) -> None:
+    """Dopo il cambio di nome del file, il registro segue il percorso nuovo."""
+    if not folder or not old_path or not new_path:
+        return
+    old_key = _file_key(old_path)
+    new_key = _file_key(new_path)
+    if not old_key or old_key == new_key:
+        return
+    try:
+        names = list(os.listdir(folder))
+    except Exception:
+        return
+    for name in names:
+        if name == old_key + ".json":
+            tail = ".json"
+        elif name.startswith(old_key + "__") and name.endswith(".json"):
+            tail = name[len(old_key) :]
+        else:
+            continue
+        src = os.path.join(folder, name)
+        dest = os.path.join(folder, new_key + tail)
+        if os.path.exists(dest):
+            if tail == ".json" and _turn_count(dest) == 0 and _turn_count(src) > 0:
+                try:
+                    os.remove(dest)
+                except Exception:
+                    continue
+            else:
+                continue
+        try:
+            os.rename(src, dest)
+        except Exception as exc:
+            logging.warning(f"Chat: registro non spostato col file: {exc}")
+
+
+def _point_saved_chats_at(folder: str, old_path: str, new_path: str) -> None:
+    if not folder or not os.path.isdir(folder):
+        return
+    try:
+        names = os.listdir(folder)
+    except Exception:
+        return
+    for name in names:
+        if not name.lower().endswith(".json"):
+            continue
+        path = os.path.join(folder, name)
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        changed = False
+        for key in ("path", "source_path", "saved_as"):
+            if _same_path(data.get(key) or "", old_path):
+                data[key] = new_path
+                changed = True
+        for att in data.get("attachments") or []:
+            if isinstance(att, dict) and _same_path(att.get("path") or "", old_path):
+                att["path"] = new_path
+                changed = True
+        if not changed:
+            continue
+        try:
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(data, handle, ensure_ascii=False, indent=1)
+        except Exception as exc:
+            logging.warning(f"Chat: percorso immagine non aggiornato: {exc}")
+
+
+def rename_image_file(json_path: str, new_title: str) -> dict:
+    """Rinomina il file dell'immagine e aggiorna le conversazioni che lo citano."""
+    out = {"ok": False, "old": "", "new": "", "name": ""}
+    old = image_file_for_saved(json_path)
+    dest = image_rename_target(old, new_title) if old else ""
+    if not old or not dest:
+        return out
+    try:
+        os.rename(old, dest)
+    except Exception as exc:
+        logging.warning(f"Chat: rinomina immagine non riuscita: {exc}")
+        return out
+    _move_image_sides(old, dest)
+    folder = os.path.dirname(json_path or "")
+    _point_saved_chats_at(folder, old, dest)
+    _shift_chat_key(folder, old, dest)
+    out["ok"] = True
+    out["old"] = old
+    out["new"] = dest
+    out["name"] = os.path.basename(dest)
+    return out
 
 
 def session_matches_saved(base_dir: str, session: dict, json_path: str) -> bool:

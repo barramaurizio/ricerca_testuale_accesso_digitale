@@ -18,6 +18,11 @@ WORKING = "Confronto in corso. Attendere."
 BEFORE_ASK = "Prima fai Confronta."
 MAX_FILES = 12
 MAX_PARTS = 80
+NO_SPEECH = "Nessun parlato letto."
+NEED_SPEECH = (
+    "Per confrontare il parlato serve Whisper sul PC, "
+    "oppure la chiave Gemini, da Strumenti."
+)
 
 INSTRUCTIONS = (
     "Aggiungi almeno due file, fino a 12. "
@@ -30,7 +35,13 @@ INSTRUCTIONS = (
     "Un'immagine si legge con l'OCR già scelto. "
     "Invio sul pulsante Confronta, o un clic, confronta quel testo. "
     "Se non ci sono lettere: «Nessun testo letto.» "
-    "Un audio o un video non si trascrivono qui. "
+    "Un audio o un video si trascrive e poi si confrontano le frasi. "
+    "Se accanto al file c'è già la trascrizione, si usa quella. "
+    "Se Whisper è già sul PC, si usa quello. "
+    "Se c'è la chiave Gemini: «Trascrizione con Gemini di nome. Attendere.» "
+    "Se non c'è né Whisper né la chiave: "
+    "«Per confrontare il parlato serve Whisper sul PC, oppure la chiave Gemini, da Strumenti.» "
+    "Su quel file: «Nessun parlato letto.» "
     "Chiedi a Gemini spiega quelle differenze. "
     "Senza la chiave il confronto resta."
 )
@@ -193,10 +204,11 @@ def compare_named_texts(named: list) -> tuple[str, str]:
         label = ((item[0] if item else "") or "File").strip() or "File"
         text = item[1] if len(item) > 1 else ""
         facts = item[2] if len(item) > 2 and isinstance(item[2], dict) else {}
-        parsed.append((label, _lines_of(text), facts))
+        empty = item[3] if len(item) > 3 and isinstance(item[3], str) else ""
+        parsed.append((label, _lines_of(text), facts, empty.strip()))
 
-    fact_rows = _fact_lines([facts for _label, _lines, facts in parsed])
-    readable = [lines for _label, lines, _facts in parsed if lines]
+    fact_rows = _fact_lines([facts for _label, _lines, facts, _empty in parsed])
+    readable = [lines for _label, lines, _facts, _empty in parsed if lines]
     common = set()
     if len(readable) >= 2:
         counts: dict[str, int] = {}
@@ -208,11 +220,11 @@ def compare_named_texts(named: list) -> tuple[str, str]:
     blocks = []
     files_with_diff = 0
     hidden = 0
-    for index, (label, lines, _facts) in enumerate(parsed):
+    for index, (label, lines, _facts, empty_note) in enumerate(parsed):
         facts = fact_rows[index] if index < len(fact_rows) else []
         if not lines:
             parts = list(facts)
-            parts.append("Nessun testo letto.")
+            parts.append(empty_note or "Nessun testo letto.")
             blocks.append(label + "\n" + "\n".join(parts))
             files_with_diff += 1
             continue
@@ -267,6 +279,164 @@ def _image_text(path: str) -> str:
         return rtad_ocr.ocr_image_file(path) or ""
     except Exception:
         return ""
+
+
+def _saved_speech(path: str) -> str:
+    """La sezione Trascrizione già scritta accanto al file, se c'è."""
+    try:
+        import rtad_media
+    except Exception:
+        return ""
+    try:
+        side = rtad_media.resolve_media_sidecar_path(path)
+    except Exception:
+        return ""
+    if not side:
+        return ""
+    try:
+        with open(side, "r", encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except Exception:
+        return ""
+    if not text.strip():
+        return ""
+    low = text.lower()
+    mark = "=== trascrizione"
+    found = low.find(mark)
+    if found >= 0:
+        rest = text[found:]
+        nl = rest.find("\n")
+        body = rest[nl + 1 :] if nl >= 0 else ""
+        nxt = body.find("\n===")
+        if nxt >= 0:
+            body = body[:nxt]
+        body = body.strip()
+        if body.lower().startswith("(non disponibile"):
+            return ""
+        return body
+    if "===" in text:
+        return ""
+    return text.strip()
+
+
+def speech_of(path: str, on_status=None) -> tuple[str, str]:
+    """Parlato di un audio o di un video. (testo, nota se manca).
+
+    La nota è vuota se il file non è un audio o un video, oppure se il
+    parlato c'è. Altrimenti è il motivo, da dire e da scrivere.
+    """
+    try:
+        import rtad_media
+    except Exception:
+        return "", ""
+    try:
+        if not rtad_media.is_media_path(path):
+            return "", ""
+    except Exception:
+        return "", ""
+    saved = _saved_speech(path)
+    if saved.strip():
+        return saved, ""
+    name = os.path.basename(path) or "file"
+
+    def tell(sentence: str) -> None:
+        if callable(on_status):
+            try:
+                on_status(sentence)
+            except Exception:
+                pass
+
+    tell(f"Trascrizione di {name}. Attendere.")
+    last_err = ""
+    tried = False
+    try:
+        import rtad_whisper
+    except Exception:
+        rtad_whisper = None
+    if rtad_whisper is not None:
+        try:
+            ready = bool(rtad_whisper.whisper_is_ready())
+        except Exception:
+            ready = False
+        if ready:
+            tried = True
+            tell(f"Trascrizione con Whisper di {name}. Attendere.")
+            try:
+                tr = rtad_media._transcribe_with_whisper(
+                    path, include_timestamps=False
+                )
+            except Exception:
+                tr = {}
+            text = (tr.get("text") or "").strip() if isinstance(tr, dict) else ""
+            if tr.get("ok") and text:
+                return text, ""
+            last_err = (tr.get("error") or "").strip() if isinstance(tr, dict) else ""
+            low = last_err.lower()
+            if "non ha audio" in low or "non si può trascrivere" in low:
+                return "", last_err or NO_SPEECH
+    try:
+        has_key = bool(rtad_media.has_gemini_api_key())
+    except Exception:
+        has_key = False
+    if has_key:
+        tried = True
+        tell(f"Trascrizione con Gemini di {name}. Attendere.")
+        try:
+            tr = rtad_media.transcribe_media_gemini(
+                path, include_timestamps=False
+            )
+        except Exception:
+            tr = {}
+        text = (tr.get("text") or "").strip() if isinstance(tr, dict) else ""
+        if tr.get("ok") and text:
+            return text, ""
+        err = (tr.get("error") or "").strip() if isinstance(tr, dict) else ""
+        if err:
+            last_err = err
+    if not tried:
+        return "", NEED_SPEECH
+    return "", last_err or NO_SPEECH
+
+
+def _compare_name_piece(text: str, max_len: int) -> str:
+    """Accorcia un nome di file sul confine di parola, senza caratteri vietati."""
+    banned = '<>:"/\\|?*'
+    chars = []
+    for char in text or "":
+        if char in banned or ord(char) < 32:
+            chars.append(" ")
+        else:
+            chars.append(char)
+    raw = " ".join("".join(chars).split()).strip(" .-_")
+    if max_len < 8:
+        max_len = 8
+    if len(raw) <= max_len:
+        return raw or "file"
+    cut = raw[:max_len].rsplit(" ", 1)[0].strip(" .-_")
+    return cut or raw[:max_len].strip(" .-_") or "file"
+
+
+def compare_save_filename(paths: list[str]) -> str:
+    """Confronto-nome1-e-nome2. Da tre file in su: i primi due e e-N."""
+    stems = []
+    for path in paths or []:
+        stem = os.path.splitext(os.path.basename(path or ""))[0]
+        piece = _compare_name_piece(stem, 180)
+        if piece and piece != "file":
+            stems.append(piece)
+        elif stem.strip():
+            stems.append("file")
+    if len(stems) < 2:
+        return "Confronto.txt"
+    prefix = "Confronto-"
+    joiner = "-e-"
+    max_total = 220
+    more = f"-e-{len(stems)}" if len(stems) > 2 else ""
+    budget = max_total - len(prefix) - len(joiner) - len(more)
+    first_room = max(8, budget // 2)
+    first = _compare_name_piece(stems[0], first_room)
+    second = _compare_name_piece(stems[1], max(8, budget - len(first)))
+    return f"{prefix}{first}{joiner}{second}{more}.txt"
 
 
 def _display_name(path: str, paths: list[str]) -> str:
@@ -568,16 +738,41 @@ class CompareFrame(wx.Frame):
 
         def work():
             named = []
+            missing_engine = False
             for path in paths:
                 text = ""
+                empty = ""
+                is_media = False
                 try:
-                    text = self._extract(path) or ""
+                    import rtad_media
+
+                    is_media = bool(rtad_media.is_media_path(path))
                 except Exception:
-                    text = ""
-                if not str(text).strip():
-                    text = _image_text(path)
-                named.append((_display_name(path, paths), text, file_facts(path)))
+                    is_media = False
+                if is_media:
+                    def tell(sentence, _self=self):
+                        wx.CallAfter(_self._status, sentence)
+
+                    text, empty = speech_of(path, on_status=tell)
+                    if empty == NEED_SPEECH:
+                        missing_engine = True
+                        empty = NO_SPEECH
+                else:
+                    try:
+                        text = self._extract(path) or ""
+                    except Exception:
+                        text = ""
+                    if not str(text).strip():
+                        text = _image_text(path)
+                named.append(
+                    (_display_name(path, paths), text, file_facts(path), empty)
+                )
             summary, report = compare_named_texts(named)
+            if missing_engine and NEED_SPEECH not in summary:
+                old = summary
+                summary = summary + " " + NEED_SPEECH
+                if report.startswith(old):
+                    report = summary + report[len(old) :]
             wx.CallAfter(self._finish, summary, report)
 
         threading.Thread(target=work, daemon=True).start()
@@ -628,7 +823,7 @@ class CompareFrame(wx.Frame):
             self._status("Niente da salvare.")
             return
         folder = self._save_folder()
-        filename = "Confronto.txt"
+        filename = compare_save_filename(self._paths)
         try:
             import rtad_chat
 

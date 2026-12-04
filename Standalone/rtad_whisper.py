@@ -132,6 +132,32 @@ def whisper_home() -> str:
     return path
 
 
+def whisper_is_ready() -> bool:
+    """Programma e modello già sul PC. Non scarica niente."""
+    home = os.path.join(
+        os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
+        "RTAD",
+        "whisper",
+    )
+    bin_dir = os.path.join(home, "bin")
+    cli = ""
+    if os.path.isdir(bin_dir):
+        for dirpath, _dirs, files in os.walk(bin_dir):
+            for name in files:
+                if name.lower() == "whisper-cli.exe":
+                    cli = os.path.join(dirpath, name)
+                    break
+            if cli:
+                break
+    if not cli:
+        return False
+    model = os.path.join(home, MODEL_NAME)
+    try:
+        return os.path.getsize(model) >= MODEL_MIN_BYTES
+    except OSError:
+        return False
+
+
 def _emit(on_progress, percent, message: str) -> None:
     if not callable(on_progress):
         return

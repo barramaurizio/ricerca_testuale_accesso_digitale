@@ -1,0 +1,91 @@
+🌟 Novità della Versione 2.0.19
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 05/12/2026. GitHub `v2.0.19` / `app-v2.0.19`. Sulla 2.0.18, pubblicata il 04/12/2026: GitHub `v2.0.18` / `app-v2.0.18`, commit `092102b`, DataStore #13505 via #13506 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.19
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.19
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- In Strumenti, Invio sulla voce Dettatura vocale, o un clic, apre la finestra. Nell'elenco Da dove: Microfono, oppure Ciò che senti. Ciò che senti usa il Missaggio stereo: registra ciò che sta suonando, senza prendere gli altoparlanti, così il video può continuare e la lezione si può scrivere mentre la si ascolta. Il microfono si sceglie nell'elenco Dispositivo. Con Ciò che senti quell'elenco non si usa. Ascolta, con Invio o un clic, parte subito. La prima volta Windows chiede il microfono: nell'Add-on compare NVDA, nella Standalone installata il programma. Python lo chiede solo a chi avvia dal sorgente. Dopo Consenti si è già in ascolto. Durante l'ascolto Precisione è spenta e torna dopo Ferma. Whisper non è dentro l'Add-on: sta sul PC, insieme alla Standalone. Se c'è già, non chiede. Se manca, chiede prima di scaricarlo. Nell'elenco Lingua: Italiano, English, oppure Rileva da solo. Parole della lezione, separate da virgole: il modello le tiene presenti. Per esempio irisina, ippocampo, ufficio. Al primo ascolto il campo può restare vuoto: il modello indovina da solo e non lo riempie. Serve quando si riascolta, o quando i termini si sanno già. La casella Pause e punteggiatura, con Spazio o un clic, accende o spegne: una pausa nel parlato chiude la frase, una pausa lunga va a capo. Per correggere una parola: parmigiano = Parmisano. Si cambia solo quella coppia, anche nel testo già scritto: sessuale da sola non diventa testuale. Le coppie stanno nello stesso campo, separate da virgola, punto e virgola o a capo. Il campo è una riga sola. Restano su questo PC per le dettature successive, nella Standalone e nell'Add-on, e non dentro il file salvato. Il tempo dell'avanzamento parte da Ascolta, non è il punto del video. Salva si può premere anche mentre scrive: il file tiene il testo di quel momento, e si salva di nuovo al 100 per cento. La casella Segna l'ora, con Spazio o un clic, mette l'orario all'inizio di un tratto. L'orario parte da quando inizi ad ascoltare e non conta la pausa. Nome del file: il titolo va prima della data, giorno, mese, anno e ora, per esempio Lezione spalla-05-12-2026-1156. Il titolo arriva a 234 caratteri. Data e .txt restano, e il nome intero resta entro i 255 di Windows. Se il campo resta vuoto, il file si chiama Dettatura. Alt+O, oppure Invio sul pulsante Ascolta, o un clic, inizia. Alt+U mette in pausa. Alt+D riprende. Alt+E ferma e chiede: Salva e azzera, oppure Tieni il testo. Invio sul pulsante, o un clic. Salva e azzera lo archivia e il prossimo ascolto parte vuoto. Tieni il testo lo conserva anche se chiudi: alla riapertura resta qui. Esc, oppure Annulla, continua. Nel testo si scrive e si corregge. Ctrl+F porta al campo Cerca nel testo: Invio, o Alt+Y, trova la parola dopo. Alt+X salva il testo. Alt+J copia tutto il testo. Alt+W cancella il testo, dopo la domanda. Avanzamento: la frase e la barra dicono la percentuale. 100 per cento vuol dire che il testo è arrivato dove è arrivato l'audio. Alt+P legge lo Stato e l'avanzamento. Due volte di seguito lo copia e lo rilegge. Un clic sullo Stato, o sull'avanzamento, fa la stessa cosa. Con Ciò che senti, per quel momento la cattura si ferma, così quella voce non entra nel testo. Invio sul pulsante Chiudi, o un clic, chiude. Esc fa lo stesso. Se il testo non è salvato, lo chiede. Nell'elenco Precisione: Veloce, oppure Grande. Veloce pesa circa 487 MB. Grande pesa circa 3 GB e si scarica solo se si dice sì. Se il modello scelto è già sul PC, si usa quello e non si scarica di nuovo. Se manca, si chiede prima. La voce di questo programma, e quella di NVDA, se escono dagli altoparlanti, possono finire nel testo, anche dal microfono. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In Strumenti, Enter on Dettatura vocale, or a click, opens the window. In the list Da dove: Microfono, or Ciò che senti. Ciò che senti uses Stereo Mix: it records what is playing, without taking the speakers, so the video can go on and the lesson can be written while it is heard. The microphone is chosen in the list Dispositivo. With Ciò che senti that list is not used. Ascolta, with Enter or a click, starts at once. The first time, Windows asks for the microphone: the Add-on shows NVDA, the installed Standalone shows the program. Python asks only when it is started from the source. After Allow, listening has already started. During listening, Precisione is off and it comes back after Ferma. Whisper is not inside the Add-on: it is on the PC, together with the Standalone. If it is already there, it does not ask. If it is missing, it asks before downloading. In the list Lingua: Italiano, English, or Rileva da solo. Lesson words, separated by commas: the model keeps them in mind. For example irisina, ippocampo, ufficio. On the first listen the field can stay empty: the model guesses on its own and does not fill it. It is for a later listen, or when the terms are already known. The Pause e punteggiatura checkbox, with Space or a click, turns on or off: a pause in the speech closes the sentence, a long pause starts a new line. To correct a word: parmigiano = Parmisano. Only that pair changes, also in the text already written: sessuale on its own does not become testuale. The pairs stay in the same field, separated by a comma, a semicolon or a new line. The field is one line. They stay on this PC for later dictations, in the Standalone and in the Add-on, and not inside the saved file. The progress time starts from Ascolta, it is not the point in the video. Salva can be pressed while it is still writing: the file keeps the text of that moment, and it is saved again at 100 percent. The Segna l'ora checkbox, with Space or a click, puts the time at the start of a stretch. The time starts when you begin listening and does not count the pause. File name: the title goes before the date, day, month, year and time, for example Lezione spalla-05-12-2026-1156. The title goes up to 234 characters. The date and .txt stay, and the whole name stays within Windows' 255. If the field stays empty, the file is called Dettatura. Alt+O, or Enter on Ascolta, or a click, starts. Alt+U pauses. Alt+D resumes. Alt+E stops and asks: Salva e azzera, or Tieni il testo. Enter on the button, or a click. Salva e azzera archives it and the next listen starts empty. Tieni il testo keeps it even if you close: when you open again it is still here. Esc, or Annulla, goes on. The text can be written and corrected. Ctrl+F goes to Cerca nel testo: Enter, or Alt+Y, finds the next word. Alt+X saves the text. Alt+J copies all the text. Alt+W clears the text, after the question. Avanzamento: the sentence and the bar say the percent. 100 percent means the text has caught up with the audio. Alt+P reads Stato and the progress. Twice in a row copies it and reads it again. A click on Stato, or on the progress, does the same. With Ciò che senti, capture stops for that moment, so that voice does not enter the text. Enter on Chiudi, or a click, closes. Esc does the same. If the text is not saved, it asks. In the list Precisione: Veloce, or Grande. Veloce weighs about 487 MB. Grande weighs about 3 GB and is downloaded only if you say yes. If the chosen model is already on the PC, that one is used and it is not downloaded again. If it is missing, it asks first. The voice of this program, and NVDA's voice, if they come out of the speakers, can end up in the text, also from the microphone. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.19.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.19
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.19
+
+Descrizione:
+stessa della release Add-on (i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.19.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.19.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Dettatura vocale: microfono, oppure ciò che senti dal Missaggio stereo, senza fermare il video. Precisione Grande, pausa, Ferma con la domanda, cerca e salva il testo.
+
+Summary EN:
+Voice dictation: the microphone, or what you hear through Stereo Mix, without stopping the video. Large precision, pause, stop with the question, search and save the text.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.19/ricerca_testuale_accesso_digitale-2.0.19.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.19
+
+Description:
+In Strumenti, Dettatura vocale: microfono, oppure ciò che senti dal Missaggio stereo, senza fermare il video. Precisione Grande, pausa, Ferma con la domanda, nome prima della data.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

@@ -116,6 +116,12 @@ def main() -> int:
         ROOT / "Standalone" / "rtad_ripresa.py", LIB / "rtad_ripresa.py"
     )
     shutil.copy2(
+        ROOT / "Standalone" / "rtad_dictate.py", LIB / "rtad_dictate.py"
+    )
+    shutil.copy2(
+        ROOT / "Standalone" / "rtad_whisper.py", LIB / "rtad_whisper.py"
+    )
+    shutil.copy2(
         ROOT / "Standalone" / "rtad_image.py", LIB / "rtad_image.py"
     )
     shutil.copy2(
@@ -196,6 +202,16 @@ def main() -> int:
             "rtad_ripresa.py",
             ROOT / "Standalone" / "rtad_ripresa.py",
             LIB / "rtad_ripresa.py",
+        ),
+        (
+            "rtad_dictate.py",
+            ROOT / "Standalone" / "rtad_dictate.py",
+            LIB / "rtad_dictate.py",
+        ),
+        (
+            "rtad_whisper.py",
+            ROOT / "Standalone" / "rtad_whisper.py",
+            LIB / "rtad_whisper.py",
         ),
         (
             "rtad_image.py",

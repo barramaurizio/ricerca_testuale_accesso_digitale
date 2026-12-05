@@ -30,6 +30,12 @@ MODEL_URL = (
 )
 # Il file pubblicato pesa 487 MB. Sotto questa soglia è uno scaricamento rotto.
 MODEL_MIN_BYTES = 400_000_000
+LARGE_NAME = "ggml-large-v3.bin"
+LARGE_URL = (
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + LARGE_NAME
+)
+# Il file pubblicato pesa circa 3 GB.
+LARGE_MIN_BYTES = 2_700_000_000
 MAX_FILE_SEC = 20 * 60
 MAX_FOLDER_FILES = 5
 RUN_TIMEOUT_SEC = 40 * 60
@@ -230,8 +236,77 @@ def _safe_extract(zip_path: str, dest_dir: str) -> str:
     return ""
 
 
-def ensure_runtime(*, on_progress=None, should_abort=None) -> dict:
-    """Programma e modello small. Scarica solo ciò che manca."""
+def large_model_path() -> str:
+    return os.path.join(whisper_home(), LARGE_NAME)
+
+
+def large_is_ready() -> bool:
+    """Il modello grande è già sul PC. Non scarica niente."""
+    try:
+        return os.path.getsize(large_model_path()) >= LARGE_MIN_BYTES
+    except OSError:
+        return False
+
+
+def ensure_large_model(*, on_progress=None, should_abort=None) -> dict:
+    """Modello grande, nella stessa cartella del veloce. Scarica solo se manca."""
+    model = large_model_path()
+    try:
+        have = os.path.getsize(model) if os.path.isfile(model) else 0
+    except OSError:
+        have = 0
+    if have >= LARGE_MIN_BYTES:
+        return {"ok": True, "error": "", "model": model}
+    part = model + ".part"
+    if os.path.isfile(part):
+        while True:
+            if should_abort and should_abort():
+                return {"ok": False, "error": MSG_INTERRUPTED, "model": ""}
+            try:
+                have = os.path.getsize(model) if os.path.isfile(model) else 0
+            except OSError:
+                have = 0
+            if have >= LARGE_MIN_BYTES:
+                return {"ok": True, "error": "", "model": model}
+            if not os.path.isfile(part):
+                break
+            try:
+                age = time.time() - os.path.getmtime(part)
+            except OSError:
+                age = 999
+            if age > 45:
+                try:
+                    os.remove(part)
+                except OSError:
+                    pass
+                break
+            _emit(on_progress, 10, "Scaricamento del modello grande in corso.")
+            time.sleep(2)
+    try:
+        if os.path.isfile(model):
+            os.remove(model)
+    except OSError:
+        pass
+    _emit(on_progress, 1, "Scaricamento del modello grande in corso.")
+    try:
+        _download(
+            LARGE_URL,
+            model,
+            on_progress=on_progress,
+            should_abort=should_abort,
+            label="Scaricamento del modello grande in corso.",
+            min_bytes=LARGE_MIN_BYTES,
+        )
+    except InterruptedError:
+        return {"ok": False, "error": MSG_INTERRUPTED, "model": ""}
+    except Exception:
+        return {"ok": False, "error": MSG_NO_MODEL, "model": ""}
+    _emit(on_progress, 100, "Modello grande pronto.")
+    return {"ok": True, "error": "", "model": model}
+
+
+def ensure_runtime(*, on_progress=None, should_abort=None, with_model: bool = True) -> dict:
+    """Programma e, se serve, modello small. Scarica solo ciò che manca."""
     home = whisper_home()
     bin_dir = os.path.join(home, "bin")
     cli = ""
@@ -270,6 +345,8 @@ def ensure_runtime(*, on_progress=None, should_abort=None) -> dict:
             return {"ok": False, "error": MSG_NO_BIN, "cli": "", "model": ""}
         _emit(on_progress, 8, MSG_BIN_READY)
     model = os.path.join(home, MODEL_NAME)
+    if not with_model:
+        return {"ok": True, "error": "", "cli": cli, "model": ""}
     try:
         have = os.path.getsize(model) if os.path.isfile(model) else 0
     except OSError:

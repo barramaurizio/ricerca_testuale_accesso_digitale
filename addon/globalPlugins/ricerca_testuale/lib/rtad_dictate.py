@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Dettatura vocale (2.0.19). Microfono, oppure l'audio dei programmi.
+"""Dettatura vocale (2.0.20). Microfono, oppure l'audio dei programmi.
 
 Il testo si scrive sul PC con Whisper, se è già installato. Non si scarica
 il modello senza chiederlo. Standalone e Add-on usano questo stesso modulo.
@@ -15,7 +15,6 @@ import queue
 import re
 import socket
 import struct
-import sys
 import subprocess
 import tempfile
 import threading
@@ -27,6 +26,7 @@ from ctypes import (
     POINTER,
     Structure,
     byref,
+    c_int,
     c_ubyte,
     c_uint16,
     c_uint32,
@@ -129,9 +129,15 @@ MSG_CAPTURE_STALL = (
 
 INSTRUCTION = (
     "Tab scorre i campi, dall'alto in basso. Shift+Tab torna indietro. Esc chiude.\n"
+    "La finestra resta aperta, come il riproduttore e i documenti. "
+    "La finestra principale resta utilizzabile: mentre il testo finisce di scriversi "
+    "puoi cercare, leggere e scaricare. "
+    "Invio sulla voce Dettatura vocale un'altra volta, o un clic, riporta qui.\n"
     "Da dove: Microfono, oppure Ciò che senti. "
-    "Ciò che senti usa il Missaggio stereo: registra ciò che sta suonando, "
-    "senza prendere gli altoparlanti, così il video può continuare. "
+    "Ciò che senti prende il Missaggio stereo degli altoparlanti, non le cuffie. "
+    "La lezione resta sugli altoparlanti, così il video può continuare. "
+    "In NVDA imposti l'uscita audio sulle cuffie: i comandi li senti tu, e non entrano nel testo. "
+    "Non c'è un secondo mixer. "
     "Ascolta, con Invio o un clic, parte subito. "
     "La prima volta Windows chiede il microfono: nell'Add-on compare NVDA, "
     "nella Standalone installata il programma. "
@@ -159,16 +165,23 @@ INSTRUCTION = (
     "Alt+O, oppure Invio sul pulsante Ascolta, o un clic, inizia. "
     "Alt+U mette in pausa e il testo resta. Alt+D riprende da lì.\n"
     "Alt+E ferma e finisce di scrivere, dall'inizio alla fine. "
+    "Dopo Ferma la registrazione è già chiusa: anche con NVDA sugli altoparlanti, "
+    "quello che dici da lì in poi non entra. "
+    "I minuti di attesa sono solo la scrittura del testo, e con la finestra libera li usi per il resto. "
     "Poi chiede: Salva e azzera, oppure Tieni il testo. "
     "Tieni lo conserva anche se chiudi: alla riapertura resta qui. "
     "Esc annulla e si continua.\n"
-    "Alt+X salva il testo, nella cartella dell'ultimo salvataggio. "
-    "Si può scegliere un'altra cartella, come per gli altri salvataggi. "
+    "Alt+X salva il testo, nella cartella dell'ultima dettatura. "
+    "Si può scegliere un'altra cartella. "
+    "Questa cartella non cambia quella dei video, degli audio o delle immagini. "
     "Si può salvare anche mentre scrive: il file tiene il testo di quel momento. "
     "Salva di nuovo quando l'avanzamento è al 100 per cento.\n"
     "Testo della dettatura: qui si scrive e si corregge. "
     "Le frecce si muovono fra le parole. Tab va al campo dopo.\n"
-    "Ctrl+F porta a Cerca nel testo: Invio, o Alt+Y, trova la parola dopo.\n"
+    "Ctrl+F porta a Cerca nel testo: Invio, o Alt+Y, oppure Invio sul pulsante Trova ancora, "
+    "o un clic, trova la parola dopo. "
+    "Alt+Maiusc+Y, oppure Invio sul pulsante Trova precedente, o un clic, trova la parola prima. "
+    "Alt+Y resta Trova ancora. Alt+Maiusc+Y non è Alt+Y.\n"
     "Alt+J copia tutto il testo. Alt+W cancella il testo, dopo la domanda.\n"
     "Avanzamento: la frase e la barra dicono la percentuale. "
     "100 per cento vuol dire che il testo è arrivato dove è arrivato l'audio. "
@@ -179,8 +192,10 @@ INSTRUCTION = (
     "Con Ciò che senti, per quel momento la cattura si ferma, così quella voce non entra nel testo.\n"
     "Invio sul pulsante Chiudi, o un clic, chiude. "
     "Se il testo non è in un file, chiede: Tieni il testo, Salva e chiudi, oppure Annulla.\n"
-    "La voce di NVDA, se esce dagli altoparlanti, può finire nel testo anche col microfono. "
-    "Con Ciò che senti entra comunque.\n"
+    "La voce di questo programma, e quella di NVDA, se escono dagli altoparlanti, "
+    "possono finire nel testo, anche dal microfono. "
+    "Nell'Add-on il microfono si apre senza gli effetti di Windows: "
+    "la voce di NVDA non prende il posto del parlato.\n"
     "Whisper non è dentro l'Add-on. Sta sul PC, nella cartella comune con la Standalone. "
     "Se c'è già, non chiede. Se manca, chiede prima di scaricarlo."
 )
@@ -349,8 +364,19 @@ def _sentences(text: str) -> list:
     ]
 
 
+def label_echo(text: str) -> bool:
+    """Il nome del campo, ripetuto. Anche «dettaturra»: non è il parlato."""
+    plain = re.sub(r"dettatur+a", "dettatura", _plain(text))
+    words = [word for word in plain.split() if word]
+    if not words:
+        return False
+    return set(words) <= {"testo", "della", "dettatura"} and "testo" in words and "dettatura" in words
+
+
 def keep_phrase(text: str) -> str:
     """Toglie le frasi che Whisper inventa sul silenzio, e le copie."""
+    if label_echo(text):
+        return ""
     raw = collapse_repeats(text or "")
     kept = []
     for bit in _sentences(raw):
@@ -556,6 +582,24 @@ def find_next(text: str, query: str, start: int) -> int:
     found = low.find(needle, begin)
     if found < 0 and begin > 0:
         found = low.find(needle, 0)
+    return found
+
+
+def find_previous(text: str, query: str, start: int) -> int:
+    """La parola prima del punto. Se non c'è, l'ultima del testo."""
+    if not query or not text:
+        return -1
+    low = text.lower()
+    needle = query.lower()
+    try:
+        begin = max(0, int(start))
+    except (TypeError, ValueError):
+        begin = 0
+    if begin > len(low):
+        begin = len(low)
+    found = low.rfind(needle, 0, begin)
+    if found < 0:
+        found = low.rfind(needle)
     return found
 
 
@@ -900,6 +944,18 @@ class _WAVEFORMATEXTENSIBLE(Structure):
     ]
 
 
+class _AUDIO_PROPS(Structure):
+    """Prima di aprire il microfono: niente effetti. Dentro NVDA gli effetti
+    sostituiscono il parlato con ciò che NVDA sta dicendo."""
+
+    _fields_ = [
+        ("cbSize", c_uint32),
+        ("bIsOffload", c_int),
+        ("eCategory", c_int),
+        ("Options", c_uint32),
+    ]
+
+
 class _PROPERTYKEY(Structure):
     _fields_ = [("fmtid", _GUID), ("pid", c_ulong)]
 
@@ -918,6 +974,7 @@ class _PROPVARIANT(Structure):
 _CLSID_ENUM = _guid("{BCDE0395-E52F-467C-8E3D-C4579291692E}")
 _IID_ENUM = _guid("{A95664D2-9614-4F35-A746-DE8DB63617E6}")
 _IID_CLIENT = _guid("{1CB9AD4C-DBFA-4c32-B178-C2F568A703B2}")
+_IID_CLIENT2 = _guid("{726778CD-F60A-4eda-82DE-E47610CD78AA}")
 _IID_CAPTURE = _guid("{C8ADBD64-E71E-48a0-A4DE-185C395CD317}")
 _IID_STORE = _guid("{886d8eeb-8cf2-4446-8d02-cdba1dbdcf99}")
 _PKEY_NAME = _PROPERTYKEY(_guid("{a45c254e-df1c-4efd-8020-67d146a850e0}"), 14)
@@ -944,6 +1001,39 @@ def _hr(value) -> int:
 def _com_fail(value) -> bool:
     """Vero solo sugli errori. I codici di successo, anche «buffer vuoto», restano buoni."""
     return bool(_hr(value) & 0x80000000)
+
+
+def _mic_effects(client, raw: bool) -> bool:
+    """Microfono nudo se raw. Dentro NVDA, gli effetti mettono la voce di NVDA al posto del parlato."""
+    client2 = c_void_p()
+    hr = _vcall(
+        client,
+        0,
+        ctypes.HRESULT,
+        [POINTER(_GUID), POINTER(c_void_p)],
+        byref(_IID_CLIENT2),
+        byref(client2),
+    )
+    if _com_fail(hr) or not client2:
+        return False
+    try:
+        props = _AUDIO_PROPS()
+        props.cbSize = ctypes.sizeof(props)
+        props.bIsOffload = 0
+        props.eCategory = 0
+        props.Options = 1 if raw else 0
+        hr = _vcall(
+            client2,
+            16,
+            ctypes.HRESULT,
+            [POINTER(_AUDIO_PROPS)],
+            byref(props),
+        )
+        return not _com_fail(hr)
+    except Exception:
+        return False
+    finally:
+        _release(client2)
 
 
 class CaptureError(Exception):
@@ -1419,19 +1509,28 @@ class WasapiCapture:
                 raise CaptureError(MSG_NO_OUT if self.render else MSG_NO_MIC)
             self.fmt_ptr = fmt_ptr
             flags = _LOOPBACK if self.via == "uscita" else 0
-            hr = _vcall(
-                client,
-                3,
-                ctypes.HRESULT,
-                [c_ulong, c_ulong, ctypes.c_longlong, ctypes.c_longlong, c_void_p, c_void_p],
-                0,
-                flags,
-                10000000,
-                0,
-                fmt_ptr,
-                None,
-            )
+            bare = self.via == "microfono" and _mic_effects(client, True)
+
+            def _open_stream():
+                return _vcall(
+                    client,
+                    3,
+                    ctypes.HRESULT,
+                    [c_ulong, c_ulong, ctypes.c_longlong, ctypes.c_longlong, c_void_p, c_void_p],
+                    0,
+                    flags,
+                    10000000,
+                    0,
+                    fmt_ptr,
+                    None,
+                )
+
+            hr = _open_stream()
             code = _hr(hr)
+            if bare and _com_fail(hr) and code != _AUDCLNT_E_DEVICE_IN_USE:
+                _mic_effects(client, False)
+                hr = _open_stream()
+                code = _hr(hr)
         if self.via != "programmi" and code == _AUDCLNT_E_DEVICE_IN_USE:
             self.close()
             raise CaptureError(MSG_OUT_BUSY if self.render else MSG_MIC_BUSY)
@@ -1863,7 +1962,10 @@ class DictateSession:
             thread.join(timeout=8)
 
     def set_prompt(self, text: str) -> None:
-        self._prompt = prompt_tail(text)
+        tail = prompt_tail(text)
+        if label_echo(tail):
+            tail = ""
+        self._prompt = tail
 
     def _emit(self, kind: str, **data) -> None:
         if not self.on_event:
@@ -2367,28 +2469,12 @@ def default_folder() -> str:
     return folder
 
 
-def _keep_dir_module():
-    for name in ("app_gui", "globalPlugins.ricerca_testuale"):
-        mod = sys.modules.get(name)
-        if mod is not None and callable(getattr(mod, "load_last_keep_dir", None)):
-            return mod
-    return None
-
-
 def last_save_folder() -> str:
-    """La cartella dell'ultimo salvataggio di RTAD, poi quella di questa finestra."""
+    """La cartella dell'ultima dettatura. Non è quella dei video."""
     data = load_prefs()
     own = str(data.get("folder") or "")
     if own and os.path.isdir(own):
         return own
-    mod = _keep_dir_module()
-    if mod is not None:
-        try:
-            shared = mod.load_last_keep_dir() or ""
-        except Exception:
-            shared = ""
-        if shared and os.path.isdir(shared):
-            return shared
     return default_folder()
 
 
@@ -2399,13 +2485,6 @@ def remember_save_folder(path: str) -> None:
     data = load_prefs()
     data["folder"] = folder
     save_prefs(data)
-    mod = _keep_dir_module()
-    if mod is None:
-        return
-    try:
-        mod.save_last_keep_dir(path)
-    except Exception:
-        pass
 
 
 def said_yes(answer) -> bool:
@@ -2552,6 +2631,7 @@ def _drop_dialog(dialog) -> None:
     try:
         dialog._closing = True
         dialog._destroying = True
+        dialog.shutdown()
     except Exception:
         pass
     try:
@@ -2576,36 +2656,71 @@ def force_close_dialogs() -> None:
     release_engines()
 
 
-def open_dialog(parent, speaker) -> None:
+def _living_dialog():
+    for dialog in list(_OPEN_DIALOGS):
+        try:
+            if dialog and not getattr(dialog, "_closing", False):
+                return dialog
+        except Exception:
+            continue
+    return None
+
+
+def open_dialog(parent, speaker):
+    """Finestra a sé, come il riproduttore. La principale resta utilizzabile."""
     speaker = speaker or (lambda _text: None)
     try:
         import wx
     except Exception as exc:
         speaker(f"Dettatura non disponibile: {exc}")
-        return
+        return None
+    current = _living_dialog()
+    if current is not None:
+        try:
+            if current.IsIconized():
+                current.Iconize(False)
+            current.Show()
+            current.Raise()
+        except Exception:
+            pass
+        try:
+            current._say("La dettatura è già aperta.")
+        except Exception:
+            speaker("La dettatura è già aperta.")
+        return current
     dialog = _DictateDialog(parent, speaker)
     _OPEN_DIALOGS.append(dialog)
+    dialog.Show()
     try:
-        dialog.ShowModal()
-    finally:
-        try:
-            dialog.shutdown()
-        finally:
-            _drop_dialog(dialog)
+        dialog.Raise()
+    except Exception:
+        pass
+    return dialog
 
 
 class _DictateDialog:
     def __new__(cls, parent, speaker):
         import wx
 
-        class Dialog(wx.Dialog):
+        class Dialog(wx.Frame):
             def __init__(self):
                 super().__init__(
-                    parent,
+                    None,
                     title="Dettatura vocale",
                     size=(860, 760),
-                    style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+                    style=wx.DEFAULT_FRAME_STYLE,
                 )
+                self._owner = parent
+                try:
+                    icon = parent.GetIcon() if parent is not None else wx.NullIcon
+                    if icon.IsOk():
+                        self.SetIcon(icon)
+                except Exception:
+                    pass
+                try:
+                    self.CentreOnScreen()
+                except Exception:
+                    pass
                 self.speaker = speaker
                 self.prefs = load_prefs()
                 self.session = None
@@ -2717,6 +2832,11 @@ class _DictateDialog:
                 self._hint(self.search, SEARCH_LABEL)
                 self.search.Bind(wx.EVT_TEXT_ENTER, self._find)
                 find_row.Add(self.search, 1, wx.EXPAND)
+                self.btn_find_prev = wx.Button(panel, label="Trova precedente")
+                self.btn_find_prev.Bind(
+                    wx.EVT_BUTTON, lambda event: self._find(event, previous=True)
+                )
+                find_row.Add(self.btn_find_prev, 0, wx.LEFT, 8)
                 self.btn_find = wx.Button(panel, label="Trova ancora")
                 self.btn_find.Bind(wx.EVT_BUTTON, self._find)
                 find_row.Add(self.btn_find, 0, wx.LEFT, 8)
@@ -2943,6 +3063,9 @@ class _DictateDialog:
 
             def _restore_draft(self) -> None:
                 body = load_draft()
+                if label_echo(body):
+                    save_draft("")
+                    body = ""
                 if not body.strip():
                     self._say(MSG_WAIT)
                     return
@@ -3367,17 +3490,21 @@ class _DictateDialog:
                     self.session.set_prompt("")
                 self._say(MSG_CLEARED)
 
-            def _find(self, _event=None) -> None:
+            def _find(self, _event=None, previous: bool = False) -> None:
                 query = self.search.GetValue().strip()
                 if not query:
                     self._say(MSG_NOT_FOUND)
                     return
                 body = self.text.GetValue()
-                start = self.text.GetInsertionPoint()
-                selection = self.text.GetStringSelection()
-                if selection and selection.lower() == query.lower():
-                    start = self.text.GetInsertionPoint() + len(selection)
-                found = find_next(body, query, start)
+                if previous:
+                    start = self.text.GetSelection()[0]
+                    found = find_previous(body, query, start)
+                else:
+                    start = self.text.GetInsertionPoint()
+                    selection = self.text.GetStringSelection()
+                    if selection and selection.lower() == query.lower():
+                        start = self.text.GetInsertionPoint() + len(selection)
+                    found = find_next(body, query, start)
                 if found < 0:
                     self._say(MSG_NOT_FOUND)
                     return
@@ -3491,7 +3618,10 @@ class _DictateDialog:
                     self.search.SetFocus()
                     self.search.SelectAll()
                     return
-                if not alt:
+                if alt and event.ShiftDown() and code in (ord("Y"), ord("y")):
+                    self._find(previous=True)
+                    return
+                if not alt or event.ShiftDown():
                     event.Skip()
                     return
                 if code in (ord("P"), ord("p")):
@@ -3567,19 +3697,22 @@ class _DictateDialog:
                 self._halt()
                 release_engines()
                 self._remember()
+                self.shutdown()
+                try:
+                    _OPEN_DIALOGS.remove(self)
+                except ValueError:
+                    pass
                 try:
                     self.Unbind(wx.EVT_CLOSE)
                 except Exception:
                     pass
                 if close_event:
-                    event.Veto()
+                    event.Skip()
+                    return
                 try:
-                    self.EndModal(wx.ID_CANCEL)
+                    self.Destroy()
                 except Exception:
-                    try:
-                        self.Destroy()
-                    except Exception:
-                        pass
+                    pass
 
             def shutdown(self) -> None:
                 session = self.session

@@ -1,0 +1,13 @@
+# Piano RTAD 2.0.20
+
+Pubblicata il 06/12/2026. GitHub `v2.0.20` / `app-v2.0.20`. Vale per Standalone e Add-on. Non si tocca la `2.0.19` pubblicata il 05/12/2026 (GitHub `v2.0.19` / `app-v2.0.19`, commit `1e5f8fe`, DataStore #13532 via #13533 accettato). Il commit corto si scrive prima del push. Il numero DataStore, quando l'issue è chiusa.
+
+La dettatura resta aperta, come il riproduttore e i documenti. Invio sulla voce Dettatura vocale, o un clic, apre la finestra e la finestra principale resta utilizzabile: mentre il testo finisce di scriversi puoi cercare, leggere e scaricare. Invio sulla voce un'altra volta, o un clic, riporta sulla dettatura già aperta. A schermo e a voce: «La dettatura è già aperta.»
+
+Ctrl+F porta al campo Cerca nel testo. Invio, o Alt+Y, oppure Invio sul pulsante Trova ancora, o un clic, trova la parola dopo. Alt+Maiusc+Y, oppure Invio sul pulsante Trova precedente, o un clic, trova la parola prima. Alt+Y resta Trova ancora. Alt+Maiusc+Y non è Alt+Y. Alt+Z la prende NVIDIA, e qui non si usa.
+
+Ciò che senti prende il Missaggio stereo degli altoparlanti, non le cuffie. La lezione resta sugli altoparlanti. In NVDA imposti l'uscita audio sulle cuffie: i comandi li senti tu, e non entrano nel testo. Non c'è un secondo mixer. Dopo Ferma la registrazione è già chiusa: anche con NVDA sugli altoparlanti, quello che dici da lì in poi non entra. I minuti di attesa sono solo la scrittura del testo, e con la finestra libera li usi per il resto.
+
+Salva video ricorda la cartella dei video. Salva audio ricorda la cartella degli audio. Salva immagine ricorda la cartella delle immagini. La dettatura ricorda la sua, in `%AppData%\Roaming\RTAD\dictate.json`, e non scrive più la cartella di Salva video. Nella 2.0.19 quel salvataggio cambiava `last_keep_dir`: nell'Add-on la cartella è `rtad_settings.json`, nella Standalone è `settings.json`, per questo i video della Standalone erano rimasti su `J:\Juve` e quello dell'Add-on era finito in Download. Se la cartella ricordata per i video è proprio quella della dettatura, la prossima volta Salva video riparte dal Desktop: si sceglie di nuovo `J:\Juve`, e da lì resta. Un documento già sul PC propone la cartella del file. Un allegato PDF ricorda la sua. Una conversazione ricorda la sua. Nell'Add-on il microfono si apre senza gli effetti di Windows: la voce di NVDA non prende il posto del parlato. Prova del 06/12/2026, con gli altoparlanti e le cuffie accesi: il testo è il parlato.
+
+Poi, non iniziata: le figure nei PDF, e RTAD predefinito per i PDF quando le figure sono a posto. L'operatore integrato resta dopo. Poi, non iniziata: scrivere e modificare un testo qui, come in Blocco note. RTAD predefinito per i PDF, e un abbonamento, restano più avanti, se Maurizio vorrà.

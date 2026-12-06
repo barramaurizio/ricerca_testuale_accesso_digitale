@@ -46,6 +46,13 @@ class TextTests(unittest.TestCase):
         self.assertEqual(d.keep_phrase("thanks for watching"), "")
         self.assertEqual(d.keep_phrase("La spalla resta bassa."), "La spalla resta bassa.")
 
+    def test_label_echo_dropped(self):
+        echo = "Testo della dettatura testo della dettaturra testo della dettaturra"
+        self.assertTrue(d.label_echo(echo))
+        self.assertEqual(d.keep_phrase(echo), "")
+        self.assertFalse(d.label_echo("Nel testo della dettatura ho detto ciao."))
+        self.assertIn("ciao", d.keep_phrase("Nel testo della dettatura ho detto ciao."))
+
     def test_append_and_stamp(self):
         body = d.append_phrase("", "Prima frase", 0, 3, True)
         self.assertEqual(body, "[00:03] Prima frase")
@@ -67,6 +74,16 @@ class TextTests(unittest.TestCase):
         wrapped = d.find_next(text, "spalla", second + len("spalla"))
         self.assertEqual(wrapped, 0)
         self.assertEqual(d.find_next(text, "tallone", 0), -1)
+
+    def test_find_previous(self):
+        text = "spalla e ginocchio, poi ancora la spalla"
+        last = d.find_previous(text, "spalla", len(text))
+        self.assertGreater(last, 0)
+        earlier = d.find_previous(text, "spalla", last)
+        self.assertEqual(earlier, 0)
+        wrapped = d.find_previous(text, "spalla", 0)
+        self.assertEqual(wrapped, last)
+        self.assertEqual(d.find_previous(text, "tallone", 4), -1)
 
     def test_name(self):
         when = datetime.datetime(2026, 12, 5, 11, 4)

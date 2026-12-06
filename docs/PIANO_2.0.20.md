@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.20
 
-Pubblicata il 06/12/2026. GitHub `v2.0.20` / `app-v2.0.20`. Vale per Standalone e Add-on. Non si tocca la `2.0.19` pubblicata il 05/12/2026 (GitHub `v2.0.19` / `app-v2.0.19`, commit `1e5f8fe`, DataStore #13532 via #13533 accettato). Il commit corto si scrive prima del push. Il numero DataStore, quando l'issue è chiusa.
+Pubblicata il 06/12/2026. GitHub `v2.0.20` / `app-v2.0.20`, commit `3582d83`. Vale per Standalone e Add-on. Non si tocca la `2.0.19` pubblicata il 05/12/2026 (GitHub `v2.0.19` / `app-v2.0.19`, commit `1e5f8fe`, DataStore #13532 via #13533 accettato). Il numero DataStore, quando l'issue è chiusa.
 
 La dettatura resta aperta, come il riproduttore e i documenti. Invio sulla voce Dettatura vocale, o un clic, apre la finestra e la finestra principale resta utilizzabile: mentre il testo finisce di scriversi puoi cercare, leggere e scaricare. Invio sulla voce un'altra volta, o un clic, riporta sulla dettatura già aperta. A schermo e a voce: «La dettatura è già aperta.»
 

@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.21
 
-Pubblicata il 07/12/2026. GitHub `v2.0.21` / `app-v2.0.21`. Vale per Standalone e Add-on. Non si tocca la `2.0.20` pubblicata il 06/12/2026 (GitHub `v2.0.20` / `app-v2.0.20`, commit `3582d83`, DataStore #13545 via #13546 accettato). Il commit corto e il numero DataStore della 2.0.21, quando esistono.
+Pubblicata il 07/12/2026. GitHub `v2.0.21` / `app-v2.0.21`, commit `d0b905a`. Vale per Standalone e Add-on. Non si tocca la `2.0.20` pubblicata il 06/12/2026 (GitHub `v2.0.20` / `app-v2.0.20`, commit `3582d83`, DataStore #13545 via #13546 accettato). Il numero DataStore, quando l'issue è chiusa.
 
 Nel lettore PDF, sotto Figura di questa pagina, l'elenco **Figure del PDF** elenca le figure incastonate nel file, nell'ordine delle pagine. Dopo l'inventario, a schermo e a voce: per esempio «Figure: 98». Invio o doppio clic sulla riga apre **Tutto sull'immagine**. Un clic solo seleziona. **Salva immagine** è il primo pulsante utile dopo il report quando si arriva dall'elenco; **Salva testo** propone lo stesso nome con `.rtad.txt`. I file stanno accanto al PDF, con nome `PDF-pagina-N-figura-M`. La riga **Esito salvataggio** e la frase detta coincidono; nella Standalone l'annuncio parte dopo **400 ms** (`_say_keep`), nell'Add-on subito. **Alt+Tab** dal lettore torna sull'elenco figure, sul campo Pagina o su **Figura di questa pagina**, non sul riquadro del testo principale.
 

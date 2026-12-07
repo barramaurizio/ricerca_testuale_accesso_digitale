@@ -3329,20 +3329,25 @@ def image_address_lines(image_url="", page_url="", from_screen=False) -> list:
 
 
 def image_report_name(path: str, source_path: str = "") -> str:
-    """Nome nel report e in Salva testo. Una figura EPUB tiene il nome nel libro."""
-    src = (source_path or "").strip()
-    if src and os.path.isfile(src):
-        return os.path.basename(src) or "immagine"
+    """Nome nel report e in Salva testo. Una figura tiene il nome del documento."""
     base = os.path.basename(path or "")
     if base.lower().startswith("rtad_fig_"):
         try:
             with open((path or "") + ".rtad_src.json", "r", encoding="utf-8") as handle:
                 data = json.load(handle)
-            original = str((data or {}).get("name") or "").strip()
+            original = str(
+                (data or {}).get("title")
+                or (data or {}).get("save_stem")
+                or (data or {}).get("name")
+                or ""
+            ).strip()
             if original:
                 return os.path.basename(original.replace("\\", "/"))
         except Exception:
             pass
+    src = (source_path or "").strip()
+    if src and os.path.isfile(src):
+        return os.path.basename(src) or "immagine"
     return base or "immagine"
 
 

@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F24C28D-4D3A-421A-93B4-855584C1C400}}
 AppName=Ricerca Testuale Accesso Digitale
-AppVersion=2.0.20
+AppVersion=2.0.21
 AppPublisher=Maurizio Barra (Accesso Digitale)
 AppPublisherURL=https://paypal.me/AccessoDigitale
 AppSupportURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
@@ -9,7 +9,7 @@ AppUpdatesURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
 DefaultDirName={autopf}\Ricerca Testuale Accesso Digitale
 DefaultGroupName=Ricerca Testuale Accesso Digitale
 DisableProgramGroupPage=yes
-OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.20
+OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.21
 OutputDir=InstallerOutput
 Compression=lzma
 SolidCompression=yes
@@ -729,6 +729,17 @@ Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: st
 Root: HKCU; Subkey: "Software\Classes\.mov\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mov"; ValueData: "RTAD.AudioVideo"
 
+; --- PDF: ProgID per Apri con / Sempre (solo Installer). Non diventa il predefinito da solo. ---
+Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf"; ValueType: string; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf\DefaultIcon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf\shell\open"; ValueType: string; ValueData: "Apri con RTAD"
+Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf\shell\open\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --open-doc ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Pdf"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTADPdf\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\RTADPdf\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Lettore PDF di Ricerca Testuale Accesso Digitale"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD PDF"; ValueData: "Software\RTADPdf\Capabilities"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTADPdf\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "RTAD.Pdf"
+
 [Code]
 const
   RTADOpenWithExe = 'Ricerca Testuale Accesso Digitale.exe';
@@ -782,9 +793,13 @@ begin
     HKCU, 'Software\Classes\Applications\' + RTADOpenWithExe
   );
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\RTAD.AudioVideo');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\RTAD.Pdf');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTAD');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTADPdf');
   if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD Riproduttore') then
     RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD Riproduttore');
+  if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD PDF') then
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD PDF');
   Exts := RTADOpenWithExtensions;
   try
     for I := 0 to Exts.Count - 1 do

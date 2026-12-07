@@ -1,0 +1,91 @@
+🌟 Novità della Versione 2.0.21
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicazione prevista il 07/12/2026. GitHub `v2.0.21` / `app-v2.0.21`. Il commit corto si scrive prima del push. Il numero DataStore, quando l'issue è chiusa. Sulla 2.0.20, pubblicata il 06/12/2026: GitHub `v2.0.20` / `app-v2.0.20`, commit `3582d83`, DataStore #13545 via #13546 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.21
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.21
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nel lettore PDF, sotto il pulsante Figura di questa pagina, l'elenco Figure del PDF elenca le figure disegnate nel file, nell'ordine delle pagine. Dopo qualche secondo senti quante ce ne sono, per esempio Figure: 98. Invio o doppio clic sulla riga apre Tutto sull'immagine. Un clic solo seleziona. Salva immagine è il primo pulsante dopo il report, quando arrivi dall'elenco: Invio, con Salva immagine attivo, e un clic salvano la copia accanto al PDF, con nome PDF-pagina-N-figura-M. Salva testo propone lo stesso nome con .rtad.txt. La riga Esito salvataggio e la voce, nella Standalone dopo quattro decimi di secondo, dicono «salvato in» con tutto il percorso. Nell'Add-on la frase è detta subito. Alt+Tab dal lettore torna sull'elenco figure, sul campo Pagina o su Figura di questa pagina, non sul riquadro del testo. Figura di questa pagina resta com'era dalla 2.0.10: pagina intera, Salva testo e Salva immagine accanto al PDF, con Salva testo prima di Salva immagine in quella finestra. Anche la copertina a tavolozza entra nell'elenco, in grigio o a colori. I segni più piccoli di 48 pixel restano fuori: per quelli, e per la pagina intera, resta Figura di questa pagina. Nella finestra Salva della Standalone, l'etichetta Tipo di file sta prima della casella, e Maiusc+Tab dal tipo di file torna sul nome del file. In Strumenti, Imposta RTAD predefinito per i PDF… apre le app predefinite di Windows: con il Setup installato RTAD compare tra le app PDF; Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano il programma. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In the PDF reader, below Figura di questa pagina, the Figure del PDF list lists embedded figures in page order. After a few seconds you hear how many there are, for example Figure: 98. Enter or double-click a row opens Tutto sull'immagine. A single click selects. Salva immagine is the first button after the report when you came from the list: Enter, with Salva immagine focused, and a click save a copy next to the PDF, named PDF-page-N-figure-M. Salva testo proposes the same name with .rtad.txt. The Esito salvataggio line and voice, in the Standalone after four tenths of a second, say «saved in» with the full path. In the Add-on the sentence is spoken at once. Alt+Tab from the reader returns to the figure list, the Page field or Figura di questa pagina, not the text box. Figura di questa pagina stays as since 2.0.10: whole page, Salva testo and Salva immagine next to the PDF, with Salva testo before Salva immagine in that window. A colour-table cover enters the list too, in grey or in colour. Marks smaller than 48 pixels stay out: for those, and for the whole page, Figura di questa pagina remains. In the Standalone Save window, the Tipo di file label is before the box, and Shift+Tab from the file type returns to the file name. In Strumenti, Imposta RTAD predefinito per i PDF… opens Windows default apps: with the Setup installed, RTAD appears among PDF apps; Sempre is your choice. Portable and Add-on open settings and do not register the program. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.21.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.21
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.21
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.21.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.21.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Figure nel PDF, anche la copertina a tavolozza, con Salva immagine accanto al manuale. Maiusc+Tab in Salva, RTAD predefinito PDF col Setup.
+
+Summary EN:
+PDF figures, including a colour-table cover, and Salva immagine beside the manual. Shift+Tab in Save, default PDF app with Setup.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.21/ricerca_testuale_accesso_digitale-2.0.21.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.21
+
+Description:
+Nel lettore PDF l'elenco Figure del PDF apre Tutto sull'immagine con Salva immagine e nomi accanto al PDF; focus sull'elenco al ritorno; annuncio salvataggio dopo 400 ms in Standalone; Maiusc+Tab in Salva; Strumenti Imposta RTAD predefinito per i PDF con il Setup. Figura di questa pagina invariata. Anche la copertina a tavolozza entra nell'elenco; i segni sotto i 48 pixel restano fuori.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

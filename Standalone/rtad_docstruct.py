@@ -2316,6 +2316,386 @@ def render_pdf_page(pdf_path: str, page: int, dest_png: str) -> tuple:
     return True, ""
 
 
+_PDF_FIGURE_MIN_SIDE = 48
+MSG_NO_PDF_FIGURE = "Nessuna figura in questo PDF."
+MSG_PDF_FIGURES_WAIT = "Elenco figure in corso... attendere prego."
+MSG_PDF_FIGURE_OPEN = "Apro Tutto sull'immagine."
+MSG_PDF_FIGURE_MISS = "Questa figura non si è letta. Il file di partenza resta com'è."
+MSG_PDF_FIGURES_FAIL = "Le figure di questo PDF non si sono lette. Il file di partenza resta com'è."
+_PDF_FIGURE_CAP = 300
+
+
+def pdf_figure_label(page: int, index: int, alt: str = "") -> str:
+    """Riga dell'elenco: pagina, numero, didascalia se c'è."""
+    caption = re.sub(r"\s+", " ", str(alt or "")).strip()
+    head = f"Pagina {int(page)}, figura {int(index)}."
+    if caption:
+        return f"{head} {caption}"
+    return f"{head} Figura senza didascalia."
+
+
+def _pdf_name(value) -> str:
+    try:
+        return str(value or "")
+    except Exception:
+        return ""
+
+
+def _pdf_color_name(obj) -> str:
+    """DeviceGray o DeviceRGB, anche se il PDF indica il colore con un profilo ICC."""
+    space = obj.get("/ColorSpace")
+    try:
+        space = space.get_object()
+    except Exception:
+        pass
+    if isinstance(space, (list, tuple)) and space:
+        kind = _pdf_name(space[0])
+        if kind == "/ICCBased" and len(space) > 1:
+            try:
+                icc = space[1].get_object()
+            except Exception:
+                icc = None
+            alt = _pdf_name(icc.get("/Alternate")) if icc is not None else ""
+            if "Gray" in alt:
+                return "/DeviceGray"
+            if "RGB" in alt or alt in ("/DeviceRGB", "/RGB"):
+                return "/DeviceRGB"
+            try:
+                channels = int(icc.get("/N") or 0) if icc is not None else 0
+            except Exception:
+                channels = 0
+            if channels == 1:
+                return "/DeviceGray"
+            if channels == 3:
+                return "/DeviceRGB"
+        return ""
+    return _pdf_name(space)
+
+
+def _pdf_lookup_bytes(lookup) -> bytes:
+    try:
+        lookup = lookup.get_object()
+    except Exception:
+        pass
+    if isinstance(lookup, (bytes, bytearray)):
+        return bytes(lookup)
+    try:
+        data = lookup.get_data()
+    except Exception:
+        data = b""
+    if isinstance(data, str):
+        data = data.encode("latin1", errors="ignore")
+    return bytes(data or b"")
+
+
+def _pdf_base_components(base) -> int:
+    """1 grigio, 3 RGB, 4 quadricromia. 0 se il colore non si traduce qui."""
+    try:
+        base = base.get_object()
+    except Exception:
+        pass
+    if isinstance(base, (list, tuple)) and base:
+        kind = _pdf_name(base[0])
+        if kind == "/ICCBased" and len(base) > 1:
+            try:
+                return int(base[1].get_object().get("/N") or 0)
+            except Exception:
+                return 0
+        return 0
+    name = _pdf_name(base)
+    if "Gray" in name:
+        return 1
+    if "RGB" in name:
+        return 3
+    if "CMYK" in name:
+        return 4
+    return 0
+
+
+def _pdf_components_to_rgb(comp: bytes) -> bytes:
+    ncomp = len(comp)
+    if ncomp == 1:
+        gray = comp[0]
+        return bytes((gray, gray, gray))
+    if ncomp == 3:
+        return bytes(comp[:3])
+    if ncomp == 4:
+        cyan, magenta, yellow, black = comp[:4]
+        red = (255 - cyan) * (255 - black) // 255
+        green = (255 - magenta) * (255 - black) // 255
+        blue = (255 - yellow) * (255 - black) // 255
+        return bytes((red, green, blue))
+    return b""
+
+
+def _pdf_index_samples(raw: bytes, width: int, height: int, bpc: int) -> bytes:
+    if bpc == 8:
+        need = width * height
+        if len(raw) < need:
+            return b""
+        return raw[:need]
+    if bpc not in (1, 2, 4):
+        return b""
+    stride = (width * bpc + 7) // 8
+    if len(raw) < stride * height:
+        return b""
+    mask = (1 << bpc) - 1
+    out = bytearray(width * height)
+    n = 0
+    for y in range(height):
+        row = y * stride
+        for x in range(width):
+            bit = x * bpc
+            shift = 8 - bpc - (bit % 8)
+            out[n] = (raw[row + bit // 8] >> shift) & mask
+            n += 1
+    return bytes(out)
+
+
+def _pdf_indexed_rgb(obj, raw: bytes, width: int, height: int, bpc: int) -> bytes:
+    """Tavolozza: ogni punto è un numero, il colore sta nella tabella."""
+    space = obj.get("/ColorSpace")
+    try:
+        space = space.get_object()
+    except Exception:
+        pass
+    if not isinstance(space, (list, tuple)) or len(space) < 4:
+        return b""
+    if _pdf_name(space[0]) != "/Indexed":
+        return b""
+    ncomp = _pdf_base_components(space[1])
+    if ncomp not in (1, 3, 4):
+        return b""
+    try:
+        hival = int(space[2])
+    except Exception:
+        return b""
+    if hival < 0 or hival > 255:
+        return b""
+    lookup = _pdf_lookup_bytes(space[3])
+    if len(lookup) < (hival + 1) * ncomp:
+        return b""
+    samples = _pdf_index_samples(raw, width, height, bpc)
+    if len(samples) < width * height:
+        return b""
+    table = []
+    for i in range(hival + 1):
+        start = i * ncomp
+        table.append(_pdf_components_to_rgb(lookup[start:start + ncomp]))
+    if any(len(item) != 3 for item in table):
+        return b""
+    pieces = [table[idx if idx <= hival else hival] for idx in samples[: width * height]]
+    return b"".join(pieces)
+
+
+def _pdf_figure_bytes(obj) -> tuple[str, bytes]:
+    """JPEG o BMP, senza Pillow. Vuoto se il formato non si legge qui."""
+    width = int(obj.get("/Width") or 0)
+    height = int(obj.get("/Height") or 0)
+    if width < _PDF_FIGURE_MIN_SIDE or height < _PDF_FIGURE_MIN_SIDE:
+        return "", b""
+    if obj.get("/ImageMask"):
+        return "", b""
+    filt = _pdf_name(obj.get("/Filter"))
+    try:
+        raw = obj.get_data() or b""
+    except Exception:
+        return "", b""
+    if isinstance(raw, str):
+        raw = raw.encode("latin1", errors="ignore")
+    if "DCT" in filt or raw[:2] == b"\xff\xd8":
+        if raw[:2] != b"\xff\xd8":
+            return "", b""
+        return ".jpg", bytes(raw)
+    if "Flate" not in filt and filt not in ("", "/"):
+        return "", b""
+    bpc = int(obj.get("/BitsPerComponent") or 8)
+    indexed = _pdf_indexed_rgb(obj, raw, width, height, bpc)
+    if indexed:
+        return ".bmp", _rgb_to_bmp(width, height, indexed)
+    if bpc != 8:
+        return "", b""
+    space = _pdf_color_name(obj)
+    if "Gray" in space or space in ("/DeviceGray", "/G"):
+        need = width * height
+        if len(raw) < need:
+            return "", b""
+        rgb = bytearray()
+        for byte in raw[:need]:
+            rgb += bytes((byte, byte, byte))
+        return ".bmp", _rgb_to_bmp(width, height, bytes(rgb))
+    if "RGB" in space or space in ("/DeviceRGB", "/RGB", ""):
+        need = width * height * 3
+        if len(raw) < need:
+            return "", b""
+        return ".bmp", _rgb_to_bmp(width, height, raw[:need])
+    return "", b""
+
+
+def _rgb_to_bmp(width: int, height: int, rgb: bytes) -> bytes:
+    import struct
+
+    stride = (width * 3 + 3) & ~3
+    pixels = bytearray()
+    pad = b"\x00" * (stride - width * 3)
+    for y in range(height - 1, -1, -1):
+        start = y * width * 3
+        row = bytearray()
+        for x in range(width):
+            i = start + x * 3
+            row += bytes((rgb[i + 2], rgb[i + 1], rgb[i]))
+        row += pad
+        pixels += row
+    header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
+    info = struct.pack("<IIIHHIIIIII", 40, width, height, 1, 24, 0, len(pixels), 0, 0, 0, 0)
+    return header + info + bytes(pixels)
+
+
+def _pdf_xobjects(container):
+    try:
+        resources = container.get("/Resources")
+        if resources is not None:
+            resources = resources.get_object()
+        xobj = resources.get("/XObject") if resources is not None else None
+        if xobj is not None:
+            xobj = xobj.get_object()
+    except Exception:
+        return None
+    return xobj
+
+
+def _iter_pdf_figure_images(reader):
+    for page_i, page in enumerate(reader.pages, 1):
+        xobj = _pdf_xobjects(page)
+        if xobj is None:
+            continue
+        kept = 0
+        try:
+            names = list(xobj.keys())
+        except Exception:
+            continue
+        masks = set()
+        for name in names:
+            try:
+                obj = xobj[name].get_object()
+                smask = obj.get("/SMask")
+                if smask is not None:
+                    masks.add(id(smask.get_object()))
+            except Exception:
+                continue
+        for name in names:
+            try:
+                obj = xobj[name].get_object()
+            except Exception:
+                continue
+            if _pdf_name(obj.get("/Subtype")) != "/Image":
+                continue
+            if id(obj) in masks:
+                continue
+            ext, data = _pdf_figure_bytes(obj)
+            if not ext or len(data) < 32:
+                continue
+            kept += 1
+            alt = ""
+            try:
+                alt = str(obj.get("/Alt") or "").strip()
+            except Exception:
+                alt = ""
+            yield page_i, kept, alt, ext, data
+
+
+def list_pdf_figures(pdf_path: str) -> tuple[list, str]:
+    """Figure disegnate, nell'ordine delle pagine. Senza i byte: si rileggono all'Invio."""
+    if not pdf_path or not os.path.isfile(pdf_path):
+        return [], MSG_PDF_FIGURES_FAIL
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(pdf_path)
+        if getattr(reader, "is_encrypted", False):
+            try:
+                reader.decrypt("")
+            except Exception:
+                return [], "Questo PDF è protetto. Il file di partenza resta com'è."
+    except Exception as exc:
+        logging.debug(f"list_pdf_figures: {exc}")
+        return [], MSG_PDF_FIGURES_FAIL
+
+    rows = []
+    capped = False
+    try:
+        for page_i, index, alt, _ext, _data in _iter_pdf_figure_images(reader):
+            if len(rows) >= _PDF_FIGURE_CAP:
+                capped = True
+                break
+            rows.append(
+                {
+                    "page": page_i,
+                    "index": index,
+                    "label": pdf_figure_label(page_i, index, alt),
+                }
+            )
+    except Exception as exc:
+        logging.debug(f"list_pdf_figures walk: {exc}")
+        if not rows:
+            return [], MSG_PDF_FIGURES_FAIL
+    if not rows:
+        return [], MSG_NO_PDF_FIGURE
+    count = len(rows)
+    if count == 1:
+        sentence = "Una figura in questo PDF."
+    else:
+        sentence = f"Figure: {count}."
+    if capped:
+        sentence = f"{sentence} Mostro le prime {_PDF_FIGURE_CAP} figure."
+    return rows, sentence
+
+
+def materialize_pdf_figure(pdf_path: str, page: int, index: int) -> str:
+    """Scrive la figura in un file temporaneo. Vuoto se non si legge."""
+    if not pdf_path or not os.path.isfile(pdf_path):
+        return ""
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(pdf_path)
+        if getattr(reader, "is_encrypted", False):
+            try:
+                reader.decrypt("")
+            except Exception:
+                return ""
+        for page_i, kept, _alt, ext, data in _iter_pdf_figure_images(reader):
+            if page_i != int(page) or kept != int(index):
+                continue
+            fd, dest = tempfile.mkstemp(suffix=ext, prefix="rtad_figura_")
+            os.close(fd)
+            with open(dest, "wb") as handle:
+                handle.write(data)
+            stem = page_figure_stem(pdf_path, page_i) + f"-figura-{kept}"
+            try:
+                import json
+
+                with open(dest + ".rtad_src.json", "w", encoding="utf-8") as handle:
+                    json.dump(
+                        {
+                            "pdf": os.path.abspath(pdf_path),
+                            "page": int(page_i),
+                            "index": int(kept),
+                            "name": stem,
+                            "title": stem,
+                            "save_stem": stem,
+                        },
+                        handle,
+                        ensure_ascii=False,
+                    )
+            except Exception:
+                pass
+            return dest
+    except Exception as exc:
+        logging.debug(f"materialize_pdf_figure: {exc}")
+    return ""
+
+
 def page_figure_stem(pdf_path: str, page: int) -> str:
     """Nome file: il PDF e la pagina, per esempio Manuale-pagina-1."""
     stem = os.path.splitext(os.path.basename(pdf_path or ""))[0]

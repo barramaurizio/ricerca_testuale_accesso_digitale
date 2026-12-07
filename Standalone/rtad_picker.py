@@ -781,6 +781,17 @@ class _PickerBase(wx.Dialog):
             self._announce_status()
             return
         focus = wx.Window.FindFocus()
+        if (
+            key == wx.WXK_TAB
+            and shift
+            and not alt
+            and not ctrl
+            and self.choice is not None
+            and self.txt_name is not None
+            and (focus is self.choice or (focus is not None and focus.GetParent() is self.choice))
+        ):
+            self._refocus(self.txt_name)
+            return
         if getattr(self, "_type_list_open", False):
             event.Skip()
             return
@@ -1554,20 +1565,36 @@ class RTADFileDialog(_PickerBase):
         name_row.Add(wx.StaticText(panel, label="Nome file:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         self.txt_name = wx.TextCtrl(panel, value=self._default_file)
         self.txt_name.SetName("Nome file")
-        name_row.Add(self.txt_name, 1, wx.EXPAND | wx.RIGHT, 6)
+        name_row.Add(self.txt_name, 1, wx.EXPAND)
+        # L'etichetta va creata prima della casella: Windows le dà il nome
+        # dell'etichetta precedente. Se il tipo nasce prima di «Tipo di file:»,
+        # NVDA lo chiama «Nome file» e Maiusc+Tab non torna sul nome.
+        type_label = wx.StaticText(panel, label="Tipo di file:")
         self.choice = wx.Choice(panel, choices=[desc for desc, _pats in self._filters])
         self.choice.SetName("Tipo di file")
         self.choice.SetSelection(0)
         self.choice.Bind(wx.EVT_CHOICE, self._on_filter)
         self.choice.Bind(wx.EVT_SET_FOCUS, self._on_type_focus)
+        self.choice.Bind(wx.EVT_KEY_DOWN, self._on_type_key)
+        self.choice.MoveAfterInTabOrder(self.txt_name)
         type_row = wx.BoxSizer(wx.HORIZONTAL)
-        type_row.Add(
-            wx.StaticText(panel, label="Tipo di file:"),
-            0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6,
-        )
+        type_row.Add(type_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         type_row.Add(self.choice, 1, wx.EXPAND)
         vbox.Add(name_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
         vbox.Add(type_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
+
+    def _on_type_key(self, event):
+        """Maiusc+Tab dal tipo di file torna al nome, anche se la casella si tiene il tasto."""
+        try:
+            key = event.GetKeyCode()
+            back = bool(event.ShiftDown()) and not event.AltDown() and not event.ControlDown()
+        except Exception:
+            event.Skip()
+            return
+        if key == wx.WXK_TAB and back:
+            self._refocus(self.txt_name)
+            return
+        event.Skip()
 
     def _on_type_focus(self, event):
         if _own_voice_nav() and self.choice is not None:

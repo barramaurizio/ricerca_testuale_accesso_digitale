@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.22
 
-Pubblicata il 08/12/2026. GitHub `v2.0.22` / `app-v2.0.22`. Il commit corto si scrive prima del push. Il numero DataStore della 2.0.22, quando l'issue è chiusa. Prima: `2.0.21` il 07/12/2026, GitHub `v2.0.21` / `app-v2.0.21`, commit `d0b905a`, DataStore #13575 via #13576 accettato. Non si sostituisce `d0b905a` con `474283c`.
+Pubblicata il 08/12/2026. GitHub `v2.0.22` / `app-v2.0.22`. commit `7b22475`. L'aggiornamento è `c538da6`. Il numero DataStore della 2.0.22, quando l'issue è chiusa. Prima: `2.0.21` il 07/12/2026, GitHub `v2.0.21` / `app-v2.0.21`, commit `d0b905a`, DataStore #13575 via #13576 accettato. Non si sostituisce `d0b905a` con `474283c`.
 
 Vale per Standalone e Add-on. Stessa frase a voce e a schermo.
 

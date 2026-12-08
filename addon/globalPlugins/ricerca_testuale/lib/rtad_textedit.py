@@ -605,6 +605,17 @@ class TextEditorFrame(wx.Frame):
 
     def _on_char(self, event):
         key = event.GetKeyCode()
+        if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+            try:
+                focus = wx.Window.FindFocus()
+                top = focus.GetTopLevelParent() if focus is not None else None
+            except Exception:
+                top = None
+            if top is not None and top is not self:
+                event.Skip()
+                return
+            self.Close()
+            return
         if key == ord("S") and event.ControlDown() and not event.AltDown():
             self.on_save()
             return

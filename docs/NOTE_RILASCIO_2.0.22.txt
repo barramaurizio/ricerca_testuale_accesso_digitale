@@ -1,0 +1,95 @@
+🌟 Novità della Versione 2.0.22
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 08/12/2026. GitHub `v2.0.22` / `app-v2.0.22`. Il commit corto si scrive prima del push. Il numero DataStore della 2.0.22, quando l'issue è chiusa. Sulla 2.0.21, pubblicata il 07/12/2026: GitHub `v2.0.21` / `app-v2.0.21`, commit `d0b905a`, DataStore #13575 via #13576 accettato.
+2.0.22\ / \pp-v2.0.22\. Il commit corto si scrive prima del push. Il numero DataStore della 2.0.22, quando l'issue è chiusa. Sulla 2.0.21, pubblicata il 07/12/2026: GitHub \
+2.0.21\ / \pp-v2.0.21\, commit \d0b905a\, DataStore #13575 via #13576 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.22
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.22
+
+Descrizione:
+
+\\markdown
+## 🇮🇹 Italiano
+
+- In Strumenti, Invio sulla voce Editor di testo, o un clic, apre l'editor, come il Blocco note. La finestra principale resta utilizzabile. Puoi tenere aperti due testi. Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome del file resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella, con la codifica e l'estensione scelte. Codifica: UTF-8, UTF-8 con BOM, ANSI (Windows), UTF-16. Se ANSI non tiene un carattere, lo Stato lo dice e il file si salva in UTF-8. Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py. Il .html resta il lettore di pagina. I resoconti .rtad.txt e .chat.txt restano nel lettore. Invio sul file, in elenco, lo apre qui e non lo lancia. Invio su Esegui, o un clic, lancia un comando .cmd, .bat, .ps1, oppure uno script .py. Prima chiede. Il pulsante già pronto è Annulla. Tab su Esegui, poi Invio, oppure un clic, lo lancia. Resta aperta la finestra, così leggi l'esito. Invio su Salva con nome, o un clic, porta sul nome: si può cambiare, poi Salva. Il file di prima resta com'è. I punti di lettura sono quelli del lettore, nella cartella comune. Si possono segnare anche prima di salvare: Ctrl+B, oppure Invio su Segna punto di lettura, o un clic. Si scrivono sul file con Salva. Alla riapertura riprendi dall'ultimo. Ctrl+Maiusc+B torna all'ultimo. Nell'elenco, frecce e Invio, oppure un doppio clic, vanno a quel punto. Un clic solo seleziona. Se il nome del file cambia in Windows, i punti restano sul nome di prima. Salva con nome li porta sul nome nuovo. Invio su Copia testo, o un clic, copia il testo. Se c'è una selezione, copia quella. Invio su Incolla, o un clic, incolla gli appunti. Invio su Cerca, o un clic, oppure Ctrl+F, cerca nel testo. F3, oppure Invio su Trova successivo, o un clic, trova la parola dopo. Maiusc+F3, oppure Invio su Trova precedente, o un clic, trova la parola prima. Invio su Stampa, o un clic, oppure Ctrl+P, manda il testo alla stampante predefinita. Puoi scegliere «Microsoft Print to PDF» se serve un PDF. Ctrl+P sulla finestra principale resta la stampa dei risultati. Alt+P legge lo Stato. Due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Chiudi, se il testo è cambiato, chiede: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. In Strumenti, Imposta RTAD predefinito per i testi e i documenti… apre le app predefinite di Windows: con il Setup installato RTAD compare per i .txt e per i documenti Word e RTF. Il .txt si modifica qui. Word, RTF e simili si aprono in sola lettura: Invio sul pulsante Apri in sola lettura, o un clic, apre una copia con l'app predefinita. Il file di partenza resta com'è. Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano. Modificarli come Word viene dopo. Vale per la Standalone e per l'Add-on.
+- Un corso si scarica con Firefox aperto, dalla lezione che stai guardando. Ctrl+Alt+V, oppure incolla, oppure trascina l'indirizzo: «L'indirizzo è in elenco» e lo scarico non parte. Invio sulla voce Audio/video da questo URL, o un clic, apre Tutto sull'audio/video. Lo scarico parte con Invio su Avvia analisi, o un clic. Se il corso ha più lezioni: «Il corso ha più lezioni. In Firefox apri la lezione da scaricare, poi Avvia di nuovo.» Se Firefox non consegna il video: «Il corso non ha consegnato il video. In Firefox la pagina del corso deve essere aperta, poi Autorizza di nuovo.» Chrome, Edge, Brave, Opera e Vivaldi non usano questo metodo. «Contenuto protetto (DRM). Resta non scaricabile.» Annulla resta sulla finestra anche mentre Gemini sale. Nella dettatura, dopo Alt+Tab il focus torna sul controllo dov'eri. Con Pause e punteggiatura, una pausa chiude la frase e una pausa lunga va a capo. Se un tratto non è stato letto, lo Stato lo dice: «Un tratto non è stato letto.» Alt+P lo ridice. A testo finito: «Il testo è arrivato in fondo. L'audio resta finché non salvi.» Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In Strumenti, Enter on Editor di testo, or a click, opens the editor, like Notepad. The main window stays usable. You can keep two texts open. Write in the box. Enter starts a new line. Ctrl+Z undoes the last edit in the box. The folder remembers the last one used. Enter on Sfoglia, or a click, picks another. The file name stays within 255 characters: if it is longer, Stato says «Il nome resta entro 255 caratteri.» Enter on Salva, or a click, or Ctrl+S, writes in that folder, with the chosen encoding and extension. Encoding: UTF-8, UTF-8 with BOM, ANSI (Windows), UTF-16. If ANSI cannot hold a character, Stato says so and the file is saved as UTF-8. Extension: txt, log, csv, md, ini, cmd, bat, ps1, json, xml, py. .html stays the page reader. .rtad.txt and .chat.txt reports stay in the reader. Enter on the file, in the list, opens it here and does not launch it. Enter on Esegui, or a click, runs a .cmd, .bat or .ps1 command, or a .py script. It asks first. The button already ready is Annulla. Tab to Esegui, then Enter, or a click, runs it. The window stays open, so you can read the result. Enter on Salva con nome, or a click, goes to the name: you can change it, then Salva. The previous file stays as it is. Reading marks are the reader's marks, in the shared folder. You can set them even before saving: Ctrl+B, or Enter on Segna punto di lettura, or a click. They are written on the file with Salva. On reopen you resume from the last one. Ctrl+Maiusc+B returns to the last. In the list, arrows and Enter, or a double-click, go to that mark. A single click selects. If the file name changes in Windows, the marks stay on the previous name. Salva con nome carries them to the new name. Enter on Copia testo, or a click, copies the text. If there is a selection, it copies that. Enter on Incolla, or a click, pastes the clipboard. Enter on Cerca, or a click, or Ctrl+F, searches the text. F3, or Enter on Trova successivo, or a click, finds the next word. Maiusc+F3, or Enter on Trova precedente, or a click, finds the previous word. Enter on Stampa, or a click, or Ctrl+P, sends the text to the default printer. You can choose «Microsoft Print to PDF» if you need a PDF. Ctrl+P on the main window still prints the search results. Alt+P reads Stato. Twice in a row copies it. A click on the Stato label does the same. Chiudi, if the text has changed, asks: Salva e chiudi, Non salvare, or Annulla. Enter on the button, or a click. In Strumenti, Imposta RTAD predefinito per i testi e i documenti… opens Windows default apps: with the Setup installed, RTAD appears for .txt and for Word and RTF documents. .txt is edited here. Word, RTF and the like open read-only: Enter on Apri in sola lettura, or a click, opens a copy with the default app. The original file stays as it is. Sempre is your choice. Portable and Add-on open the settings and do not register. Editing them like Word comes later. Standalone and Add-on.
+- A course is downloaded with Firefox open, from the lesson you are watching. Ctrl+Alt+V, or paste, or drag the address: «L'indirizzo è in elenco» and the download does not start. Enter on Audio/video da questo URL, or a click, opens Tutto sull'audio/video. The download starts with Enter on Avvia analisi, or a click. If the course has several lessons: «Il corso ha più lezioni. In Firefox apri la lezione da scaricare, poi Avvia di nuovo.» If Firefox does not deliver the video: «Il corso non ha consegnato il video. In Firefox la pagina del corso deve essere aperta, poi Autorizza di nuovo.» Chrome, Edge, Brave, Opera and Vivaldi do not use this method. «Contenuto protetto (DRM). Resta non scaricabile.» Annulla stays on the window even while Gemini uploads. In dictation, after Alt+Tab the focus returns to the control you were on. With Pause and punctuation, a pause closes the sentence and a long pause starts a new line. If a stretch was not read, Stato says: «Un tratto non è stato letto.» Alt+P repeats it. When the text is finished: «Il testo è arrivato in fondo. L'audio resta finché non salvi.» Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+\
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.22.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.22
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.22
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.22.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.22.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Editor di testo come il Blocco note, punti di lettura anche prima di salvare, e RTAD tra le app per i testi e i documenti col Setup.
+
+Summary EN:
+A Notepad-like text editor, reading marks even before saving, and RTAD among the apps for texts and documents with the Setup.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.22/ricerca_testuale_accesso_digitale-2.0.22.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.22
+
+Description:
+Editor di testo come il Blocco note: cartella ricordata, nome entro 255 caratteri, codifiche UTF-8, UTF-8 con BOM, ANSI e UTF-16, Copia, Incolla, Cerca, Trova successivo e precedente, Stampa, Esegui senza lanciare il file all'apertura, punti di lettura anche prima di salvare. RTAD tra le app per i .txt e per i documenti Word e RTF, in sola lettura, col Setup. Sempre lo sceglie Maurizio. Portable e Add-on non registrano.
+Corsi con Firefox aperto, una lezione alla volta: l'indirizzo entra in elenco e lo scarico parte con Avvia analisi. Nella dettatura, dopo Alt+Tab il focus torna sul controllo; un tratto non letto resta nello Stato e l'audio resta finché non salvi.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

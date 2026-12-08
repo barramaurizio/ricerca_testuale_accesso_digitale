@@ -127,6 +127,11 @@ except ImportError:
     rtad_pdfedit = None
 
 try:
+    import rtad_textedit
+except ImportError:
+    rtad_textedit = None
+
+try:
     import rtad_convert
 except ImportError:
     rtad_convert = None
@@ -154,7 +159,7 @@ except ImportError:
 addonHandler.initTranslation()
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.21"
+APP_VERSION = "2.0.22"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -7730,6 +7735,162 @@ class MediaSectionsDialog(wx.Dialog):
         }
 
 
+class MediaDownloadFrame(wx.Frame):
+    """Scarico e analisi. Finestra a sé, non modale, con il suo pulsante in barra.
+
+    Resta la stessa, con Annulla, dallo scarico fino al risultato dell'analisi
+    oppure fino ad Annulla. Iconizzarla e riaprirla dalla barra non la chiude.
+    Iconizzare la principale non la nasconde.
+    """
+
+    _NORMAL_SIZE = (560, 260)
+
+    def __init__(self, on_cancel):
+        super().__init__(
+            None,
+            title="Tutto sull'audio/video",
+            style=wx.DEFAULT_FRAME_STYLE,
+        )
+        self._on_cancel = on_cancel
+        self._closing = False
+        self._pending_status = ""
+        self._normal_size = wx.Size(*self._NORMAL_SIZE)
+        panel = wx.Panel(self)
+        vbox = wx.BoxSizer(wx.VERTICAL)
+        intro = (
+            "In corso. "
+            "Invio sul pulsante Annulla, o un clic, ferma lo scarico o l'analisi. "
+            "La finestra principale resta utilizzabile."
+        )
+        lbl = wx.StaticText(panel, label=intro)
+        lbl.Wrap(520)
+        vbox.Add(lbl, 0, wx.ALL | wx.EXPAND, 10)
+        self.lbl_status = wx.TextCtrl(
+            panel,
+            value="In corso.",
+            style=wx.TE_MULTILINE | wx.TE_READONLY,
+        )
+        self.lbl_status.SetName("Stato")
+        self.lbl_status.SetMinSize((520, 72))
+        vbox.Add(self.lbl_status, 1, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
+        self.btn_cancel = wx.Button(panel, label="Annulla")
+        self.btn_cancel.Bind(wx.EVT_BUTTON, self._on_button)
+        vbox.Add(self.btn_cancel, 0, wx.ALL | wx.ALIGN_CENTER, 8)
+        panel.SetSizer(vbox)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(panel, 1, wx.EXPAND)
+        self.SetSizer(outer)
+        self.SetMinSize(self._NORMAL_SIZE)
+        self.SetSize(self._NORMAL_SIZE)
+        self.CentreOnScreen()
+        self.Bind(wx.EVT_CLOSE, self._on_close)
+        self.Bind(wx.EVT_ICONIZE, self._on_iconize)
+        self.Bind(wx.EVT_SIZE, self._on_size)
+
+    def _on_size(self, event):
+        event.Skip()
+        try:
+            if self.IsIconized() or getattr(self, "_closing", False):
+                return
+            size = self.GetSize()
+            if int(size.GetWidth() or 0) >= 480 and int(size.GetHeight() or 0) >= 220:
+                self._normal_size = size
+        except Exception:
+            pass
+
+    def _on_iconize(self, event):
+        """Riduci a icona resta in barra. Al ritorno Annulla ha il focus."""
+        try:
+            iconic = bool(event.IsIconized())
+        except Exception:
+            iconic = False
+        event.Skip()
+        if iconic:
+            return
+        wx.CallAfter(self._after_restore)
+
+    def _after_restore(self):
+        if getattr(self, "_closing", False):
+            return
+        try:
+            if self.IsIconized():
+                return
+            size = getattr(self, "_normal_size", None)
+            if size is not None:
+                w = int(size.GetWidth() or 0)
+                h = int(size.GetHeight() or 0)
+                if w >= 480 and h >= 220:
+                    self.SetSize((w, h))
+            self.Layout()
+            pending = getattr(self, "_pending_status", "") or ""
+            self._pending_status = ""
+            if pending:
+                self._apply_status(pending)
+            self.btn_cancel.SetFocus()
+        except Exception:
+            pass
+
+    def allow_close(self):
+        """Lo scarico è finito: la finestra si può chiudere, anche se è in icona."""
+        self._closing = True
+
+    def _on_button(self, event=None):
+        cb = self._on_cancel
+        if cb:
+            cb()
+            return
+        self._closing = True
+        self.Destroy()
+
+    def _on_close(self, event):
+        if not getattr(self, "_closing", False):
+            try:
+                if self.IsIconized():
+                    event.Veto()
+                    return
+            except Exception:
+                pass
+            self._closing = True
+            cb = self._on_cancel
+            self._on_cancel = None
+            if cb:
+                cb()
+        event.Skip()
+
+    def set_status(self, text):
+        msg = (text or "").strip() or "In corso."
+        try:
+            if self.IsIconized():
+                self._pending_status = msg
+                return
+        except Exception:
+            pass
+        self._apply_status(msg)
+
+    def _apply_status(self, msg):
+        try:
+            self.lbl_status.SetValue(msg)
+        except Exception:
+            pass
+
+    def finish_cancel(self):
+        """Il primo Annulla ha fermato l'operazione. Un altro chiude la finestra."""
+        self._on_cancel = None
+
+    def arm_cancel(self, on_cancel):
+        """Ricollega Annulla sulla stessa finestra, senza ricostruirla."""
+        self._on_cancel = on_cancel
+        self._closing = False
+
+    def present(self):
+        self.Show()
+        self.Raise()
+        try:
+            self.btn_cancel.SetFocus()
+        except Exception:
+            pass
+
+
 def _gemini_chat_use_web():
     data = _load_settings_dict()
     if "gemini_chat_use_web" not in data:
@@ -10729,13 +10890,29 @@ class DocumentStructureFrame(wx.Frame):
             btn_chat = wx.Button(panel, label="Chiedi a &Gemini…")
             btn_chat.Bind(wx.EVT_BUTTON, self.on_ask_gemini)
             hbox.Add(btn_chat, 0, wx.ALL, 5)
+        self.lbl_ext_status = None
+        office_ro = (
+            self.file_path
+            and os.path.isfile(self.file_path)
+            and rtad_textedit is not None
+            and rtad_textedit.is_office_readonly(self.file_path)
+        )
+        if office_ro:
+            self.lbl_ext_status = wx.StaticText(panel, label=rtad_textedit.OFFICE_HINT)
+            self.lbl_ext_status.SetName("Sola lettura")
+            self.lbl_ext_status.Wrap(720)
         if self.file_path and os.path.isfile(self.file_path):
-            btn_ext = wx.Button(panel, label="Apri file &esterno")
+            ext_label = (
+                "Apri in sola lettura (&E)" if office_ro else "Apri file &esterno"
+            )
+            btn_ext = wx.Button(panel, label=ext_label)
             btn_ext.Bind(wx.EVT_BUTTON, self.on_open_external)
             hbox.Add(btn_ext, 0, wx.ALL, 5)
         btn_close = wx.Button(panel, label="Chiudi (ESC)")
         btn_close.Bind(wx.EVT_BUTTON, lambda e: self.Close())
         hbox.Add(btn_close, 0, wx.ALL, 5)
+        if self.lbl_ext_status is not None:
+            vbox.Add(self.lbl_ext_status, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
         vbox.Add(hbox, 0, wx.ALIGN_CENTER | wx.ALL, 5)
 
         panel.SetSizer(vbox)
@@ -11646,9 +11823,22 @@ class DocumentStructureFrame(wx.Frame):
         )
 
     def on_open_external(self, event=None):
-        """Apre il file con l'app predefinita Windows (azione secondaria)."""
+        """Apre il file con l'app predefinita Windows (azione secondaria).
+
+        Word, RTF e simili: una copia in sola lettura. Il file di partenza resta.
+        """
         if not self.file_path or not os.path.isfile(self.file_path):
             rtad_speak("File non disponibile.")
+            return
+        if rtad_textedit is not None and rtad_textedit.is_office_readonly(self.file_path):
+            _ok, msg = rtad_textedit.open_readonly_default(self.file_path)
+            try:
+                if self.lbl_ext_status is not None:
+                    self.lbl_ext_status.SetLabel(msg)
+                    self.lbl_ext_status.Wrap(720)
+            except Exception:
+                pass
+            rtad_speak(msg)
             return
         try:
             os.startfile(self.file_path)
@@ -12027,7 +12217,9 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION} dell'Add-on per NVDA!\n\n"
             "Ecco le principali novità di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Nel lettore PDF, sotto il pulsante Figura di questa pagina, l'elenco Figure del PDF elenca le figure disegnate nel file, nell'ordine delle pagine. Dopo qualche secondo senti quante ce ne sono, per esempio Figure: 98. Invio o doppio clic sulla riga apre Tutto sull'immagine. Un clic solo seleziona. Salva immagine è il primo pulsante dopo il report, quando arrivi dall'elenco: Invio, con Salva immagine attivo, e un clic salvano la copia accanto al PDF, con nome PDF-pagina-N-figura-M. Salva testo propone lo stesso nome con .rtad.txt. La riga Esito salvataggio e la voce, nella Standalone dopo quattro decimi di secondo, dicono «salvato in» con tutto il percorso. Nell'Add-on la frase è detta subito. Alt+Tab dal lettore torna sull'elenco figure, sul campo Pagina o su Figura di questa pagina, non sul riquadro del testo. Figura di questa pagina resta com'era dalla 2.0.10: pagina intera, Salva testo e Salva immagine accanto al PDF, con Salva testo prima di Salva immagine in quella finestra. Anche la copertina a tavolozza entra nell'elenco, in grigio o a colori. I segni più piccoli di 48 pixel restano fuori: per quelli, e per la pagina intera, resta Figura di questa pagina. Nella finestra Salva della Standalone, l'etichetta Tipo di file sta prima della casella, e Maiusc+Tab dal tipo di file torna sul nome del file. In Strumenti, Imposta RTAD predefinito per i PDF… apre le app predefinite di Windows: con il Setup installato RTAD compare tra le app PDF; Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano il programma. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• In Strumenti, Invio sulla voce Editor di testo, o un clic, apre l'editor, come il Blocco note. La finestra principale resta utilizzabile. Puoi tenere aperti due testi. Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome del file resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella, con la codifica e l'estensione scelte. Codifica: UTF-8, UTF-8 con BOM, ANSI (Windows), UTF-16. Se ANSI non tiene un carattere, lo Stato lo dice e il file si salva in UTF-8. Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py. Il .html resta il lettore di pagina. I resoconti .rtad.txt e .chat.txt restano nel lettore. Invio sul file, in elenco, lo apre qui e non lo lancia. Invio su Esegui, o un clic, lancia un comando .cmd, .bat, .ps1, oppure uno script .py. Prima chiede. Il pulsante già pronto è Annulla. Tab su Esegui, poi Invio, oppure un clic, lo lancia. Resta aperta la finestra, così leggi l'esito. Invio su Salva con nome, o un clic, porta sul nome: si può cambiare, poi Salva. Il file di prima resta com'è. I punti di lettura sono quelli del lettore, nella cartella comune. Si possono segnare anche prima di salvare: Ctrl+B, oppure Invio su Segna punto di lettura, o un clic. Si scrivono sul file con Salva. Alla riapertura riprendi dall'ultimo. Ctrl+Maiusc+B torna all'ultimo. Nell'elenco, frecce e Invio, oppure un doppio clic, vanno a quel punto. Un clic solo seleziona. Se il nome del file cambia in Windows, i punti restano sul nome di prima. Salva con nome li porta sul nome nuovo. Invio su Copia testo, o un clic, copia il testo. Se c'è una selezione, copia quella. Invio su Incolla, o un clic, incolla gli appunti. Invio su Cerca, o un clic, oppure Ctrl+F, cerca nel testo. F3, oppure Invio su Trova successivo, o un clic, trova la parola dopo. Maiusc+F3, oppure Invio su Trova precedente, o un clic, trova la parola prima. Invio su Stampa, o un clic, oppure Ctrl+P, manda il testo alla stampante predefinita. Puoi scegliere «Microsoft Print to PDF» se serve un PDF. Ctrl+P sulla finestra principale resta la stampa dei risultati. Alt+P legge lo Stato. Due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Chiudi, se il testo è cambiato, chiede: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. In Strumenti, Imposta RTAD predefinito per i testi e i documenti… apre le app predefinite di Windows: con il Setup installato RTAD compare per i .txt e per i documenti Word e RTF. Il .txt si modifica qui. Word, RTF e simili si aprono in sola lettura: Invio sul pulsante Apri in sola lettura, o un clic, apre una copia con l'app predefinita. Il file di partenza resta com'è. Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano. Modificarli come Word viene dopo. Vale per la Standalone e per l'Add-on.\n"
+            "• Un corso si scarica con Firefox aperto, dalla lezione che stai guardando. Ctrl+Alt+V, oppure incolla, oppure trascina l'indirizzo: «L'indirizzo è in elenco» e lo scarico non parte. Invio sulla voce Audio/video da questo URL, o un clic, apre Tutto sull'audio/video. Lo scarico parte con Invio su Avvia analisi, o un clic. Se il corso ha più lezioni: «Il corso ha più lezioni. In Firefox apri la lezione da scaricare, poi Avvia di nuovo.» Se Firefox non consegna il video: «Il corso non ha consegnato il video. In Firefox la pagina del corso deve essere aperta, poi Autorizza di nuovo.» Chrome, Edge, Brave, Opera e Vivaldi non usano questo metodo. «Contenuto protetto (DRM). Resta non scaricabile.» Annulla resta sulla finestra anche mentre Gemini sale. Nella dettatura, dopo Alt+Tab il focus torna sul controllo dov'eri. Con Pause e punteggiatura, una pausa chiude la frase e una pausa lunga va a capo. Se un tratto non è stato letto, lo Stato lo dice: «Un tratto non è stato letto.» Alt+P lo ridice. A testo finito: «Il testo è arrivato in fondo. L'audio resta finché non salvi.» Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Resta dalla 2.0.21: Nel lettore PDF, sotto il pulsante Figura di questa pagina, l'elenco Figure del PDF elenca le figure disegnate nel file, nell'ordine delle pagine. Dopo qualche secondo senti quante ce ne sono, per esempio Figure: 98. Invio o doppio clic sulla riga apre Tutto sull'immagine. Un clic solo seleziona. Salva immagine è il primo pulsante dopo il report, quando arrivi dall'elenco: Invio, con Salva immagine attivo, e un clic salvano la copia accanto al PDF, con nome PDF-pagina-N-figura-M. Salva testo propone lo stesso nome con .rtad.txt. La riga Esito salvataggio e la voce, nella Standalone dopo quattro decimi di secondo, dicono «salvato in» con tutto il percorso. Nell'Add-on la frase è detta subito. Alt+Tab dal lettore torna sull'elenco figure, sul campo Pagina o su Figura di questa pagina, non sul riquadro del testo. Figura di questa pagina resta com'era dalla 2.0.10: pagina intera, Salva testo e Salva immagine accanto al PDF, con Salva testo prima di Salva immagine in quella finestra. Anche la copertina a tavolozza entra nell'elenco, in grigio o a colori. I segni più piccoli di 48 pixel restano fuori: per quelli, e per la pagina intera, resta Figura di questa pagina. Nella finestra Salva della Standalone, l'etichetta Tipo di file sta prima della casella, e Maiusc+Tab dal tipo di file torna sul nome del file. In Strumenti, Imposta RTAD predefinito per i PDF… apre le app predefinite di Windows: con il Setup installato RTAD compare tra le app PDF; Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano il programma. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.20: In Strumenti, Invio sulla voce Dettatura vocale, o un clic, apre la finestra e la lascia aperta, come il riproduttore e i documenti. La finestra principale resta utilizzabile: mentre il testo finisce di scriversi puoi cercare, leggere e scaricare. Invio sulla voce un'altra volta, o un clic, riporta sulla dettatura già aperta. Ctrl+F porta al campo Cerca nel testo. Invio, o Alt+Y, oppure Invio sul pulsante Trova ancora, o un clic, trova la parola dopo. Alt+Maiusc+Y, oppure Invio sul pulsante Trova precedente, o un clic, trova la parola prima. Alt+Y resta Trova ancora. Alt+Maiusc+Y non è Alt+Y. Ciò che senti prende il Missaggio stereo degli altoparlanti, non le cuffie. La lezione resta sugli altoparlanti. In NVDA imposti l'uscita audio sulle cuffie: i comandi li senti tu, e non entrano nel testo. Non c'è un secondo mixer. Dopo Ferma la registrazione è già chiusa: anche con NVDA sugli altoparlanti, quello che dici da lì in poi non entra. I minuti di attesa sono solo la scrittura del testo, e con la finestra libera li usi per il resto. Salva video ricorda la cartella dei video. Salva audio ricorda la cartella degli audio. Salva immagine ricorda la cartella delle immagini. La dettatura ricorda la sua, e non cambia le altre. Un documento già sul PC propone la cartella del file. Un allegato PDF ricorda la sua. Una conversazione ricorda la sua. Nell'Add-on il microfono si apre senza gli effetti di Windows: la voce di NVDA non prende il posto del parlato. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.19: In Strumenti, Invio sulla voce Dettatura vocale, o un clic, apre la finestra. Nell'elenco Da dove: Microfono, oppure Ciò che senti. Ciò che senti usa il Missaggio stereo: registra ciò che sta suonando, senza prendere gli altoparlanti, così il video può continuare e la lezione si può scrivere mentre la si ascolta. Il microfono si sceglie nell'elenco Dispositivo. Con Ciò che senti quell'elenco non si usa. Ascolta, con Invio o un clic, parte subito. La prima volta Windows chiede il microfono: nell'Add-on compare NVDA, nella Standalone installata il programma. Python lo chiede solo a chi avvia dal sorgente. Dopo Consenti si è già in ascolto. Durante l'ascolto Precisione è spenta e torna dopo Ferma. Whisper non è dentro l'Add-on: sta sul PC, insieme alla Standalone. Se c'è già, non chiede. Se manca, chiede prima di scaricarlo. Nell'elenco Lingua: Italiano, English, oppure Rileva da solo. Parole della lezione, separate da virgole: il modello le tiene presenti. Per esempio irisina, ippocampo, ufficio. Al primo ascolto il campo può restare vuoto: il modello indovina da solo e non lo riempie. Serve quando si riascolta, o quando i termini si sanno già. La casella Pause e punteggiatura, con Spazio o un clic, accende o spegne: una pausa nel parlato chiude la frase, una pausa lunga va a capo. Per correggere una parola: parmigiano = Parmisano. Si cambia solo quella coppia, anche nel testo già scritto: sessuale da sola non diventa testuale. Le coppie stanno nello stesso campo, separate da virgola, punto e virgola o a capo. Il campo è una riga sola. Restano su questo PC per le dettature successive, nella Standalone e nell'Add-on, e non dentro il file salvato. Il tempo dell'avanzamento parte da Ascolta, non è il punto del video. Salva si può premere anche mentre scrive: il file tiene il testo di quel momento, e si salva di nuovo al 100 per cento. La casella Segna l'ora, con Spazio o un clic, mette l'orario all'inizio di un tratto. L'orario parte da quando inizi ad ascoltare e non conta la pausa. Nome del file: il titolo va prima della data, giorno, mese, anno e ora, per esempio Lezione spalla-05-12-2026-1156. Il titolo arriva a 234 caratteri. Data e .txt restano, e il nome intero resta entro i 255 di Windows. Se il campo resta vuoto, il file si chiama Dettatura. Alt+O, oppure Invio sul pulsante Ascolta, o un clic, inizia. Alt+U mette in pausa. Alt+D riprende. Alt+E ferma e chiede: Salva e azzera, oppure Tieni il testo. Invio sul pulsante, o un clic. Salva e azzera lo archivia e il prossimo ascolto parte vuoto. Tieni il testo lo conserva anche se chiudi: alla riapertura resta qui. Esc, oppure Annulla, continua. Nel testo si scrive e si corregge. Ctrl+F porta al campo Cerca nel testo: Invio, o Alt+Y, trova la parola dopo. Alt+X salva il testo. Alt+J copia tutto il testo. Alt+W cancella il testo, dopo la domanda. Avanzamento: la frase e la barra dicono la percentuale. 100 per cento vuol dire che il testo è arrivato dove è arrivato l'audio. Alt+P legge lo Stato e l'avanzamento. Due volte di seguito lo copia e lo rilegge. Un clic sullo Stato, o sull'avanzamento, fa la stessa cosa. Con Ciò che senti, per quel momento la cattura si ferma, così quella voce non entra nel testo. Invio sul pulsante Chiudi, o un clic, chiude. Esc fa lo stesso. Se il testo non è salvato, lo chiede. Nell'elenco Precisione: Veloce, oppure Grande. Veloce pesa circa 487 MB. Grande pesa circa 3 GB e si scarica solo se si dice sì. Se il modello scelto è già sul PC, si usa quello e non si scarica di nuovo. Se manca, si chiede prima. La voce di questo programma, e quella di NVDA, se escono dagli altoparlanti, possono finire nel testo, anche dal microfono. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.18: In Confronta file, un audio o un video si trascrive e poi si confrontano le frasi, come già per i testi dalla 1.8.9. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se accanto al file c'è già la trascrizione, si usa quella. Se Whisper è già sul PC, si usa quello. Se c'è la chiave Gemini, a schermo e a voce: «Trascrizione con Gemini di nome. Attendere.» Se non c'è né Whisper né la chiave: «Per confrontare il parlato serve Whisper sul PC, oppure la chiave Gemini, da Strumenti.» e su quel file «Nessun parlato letto.» Un'immagine resta con l'OCR già scelto. Se non ci sono lettere: «Nessun testo letto.» Vale per la Standalone e per l'Add-on.\n"
@@ -13144,6 +13336,12 @@ class SearchFrame(wx.Frame):
             wx.ID_ANY, "Imposta RTAD predefinito per i PDF…"
         )
         self.Bind(wx.EVT_MENU, self.on_pdf_windows_default, item_pdf_default)
+        item_text_edit = tools_menu.Append(wx.ID_ANY, "Editor di testo…")
+        self.Bind(wx.EVT_MENU, self.on_text_editor, item_text_edit)
+        item_doc_default = tools_menu.Append(
+            wx.ID_ANY, "Imposta RTAD predefinito per i testi e i documenti…"
+        )
+        self.Bind(wx.EVT_MENU, self.on_text_windows_default, item_doc_default)
         item_clip = tools_menu.Append(
             wx.ID_ANY, "Taglia e unisci audio/&video…"
         )
@@ -15063,12 +15261,20 @@ class SearchFrame(wx.Frame):
         rtad_speak(msg)
         return True
 
-    def show_internet_url_in_list(self, url, announce=True, fetch=True):
+    def show_internet_url_in_list(
+        self, url, announce=True, fetch=True, *, course_passthrough=False
+    ):
         """Qualunque URL http(s) resta una riga dell'elenco, come un file scelto."""
         url = (url or "").strip().strip('"').strip("'")
         low = url.lower()
         if not (low.startswith("http://") or low.startswith("https://")):
             return False
+        if (
+            fetch
+            and not course_passthrough
+            and self._open_course_page_url(url)
+        ):
+            return True
         try:
             parsed = urllib.parse.urlparse(url)
             name = urllib.parse.unquote(os.path.basename(parsed.path or "") or "")
@@ -15150,6 +15356,16 @@ class SearchFrame(wx.Frame):
         if gen != getattr(self, "_url_fetch_gen", 0):
             return
         if not path or not os.path.isfile(path):
+            course = False
+            try:
+                course = (
+                    rtad_media is not None and rtad_media.course_page_url(url)
+                )
+            except Exception:
+                course = False
+            if course:
+                self.show_internet_url_in_list(url, announce=True, fetch=False)
+                return
             self.show_internet_url_in_list(url, announce=False, fetch=False)
             msg = err or "Impossibile scaricare la pagina. Puoi aprirla nel browser."
             try:
@@ -15245,6 +15461,13 @@ class SearchFrame(wx.Frame):
                 "eml",
                 "Apri ora questo messaggio nel lettore di pagina? "
                 "Se non ha un corpo HTML resta il lettore della posta. "
+                "Invio sul pulsante Sì, oppure un clic.",
+            )
+        elif rtad_textedit is not None and rtad_textedit.is_plain_editable(selected_path):
+            ask = (
+                "edit",
+                "Apri ora questo testo nell'editor? "
+                "Si può scrivere, come nel Blocco note. "
                 "Invio sul pulsante Sì, oppure un clic.",
             )
         elif ext in DOC_EXTS:
@@ -15799,6 +16022,33 @@ class SearchFrame(wx.Frame):
 
         _next()
 
+    def _open_course_page_url(self, url):
+        """Pagina di un corso: resta in elenco come le altre URL.
+
+        Ctrl+Alt+V, incolla e trascinamento non aprono «Tutto sull'audio/video»
+        e non scaricano il video. True se l'indirizzo è una pagina di corso.
+        La pagina entra in elenco come le altre URL: se si salva, il menu
+        del tasto destro è quello del file. Se non si salva, la frase resta
+        «L'indirizzo è in elenco», senza «Risposta vuota» e senza Firefox.
+        Lo scarico Firefox parte solo da Avvia analisi.
+        """
+        raw = (url or "").strip()
+        if rtad_media is None or not hasattr(rtad_media, "course_page_url"):
+            return False
+        try:
+            if not rtad_media.course_page_url(raw):
+                return False
+        except Exception:
+            return False
+        try:
+            if rtad_media.url_is_drm_service(raw):
+                self._say_status(rtad_media.DRM_CLOSED_MESSAGE)
+                return True
+        except Exception:
+            pass
+        self.show_internet_url_in_list(raw, course_passthrough=True)
+        return True
+
     def _is_av_web_url(self, url):
         """True se l'indirizzo è audio/video (YouTube, file diretto, stream), non una pagina foto."""
         raw = (url or "").strip()
@@ -16008,6 +16258,8 @@ class SearchFrame(wx.Frame):
         if len(paths) == 1:
             one = paths[0]
             if isinstance(one, str) and one.lower().startswith(("http://", "https://")):
+                if self._open_course_page_url(one):
+                    return
                 if self._open_av_from_pasted_url(one):
                     return
                 if self._open_image_from_pasted_url(one):
@@ -18224,6 +18476,9 @@ class SearchFrame(wx.Frame):
                 except Exception as e:
                     logging.debug(f"Glossario in apertura: {e}")
 
+            if rtad_textedit is not None and rtad_textedit.is_plain_editable(file_to_open):
+                self.read_document_file(file_to_open, line_number=line_num)
+                return
             if line_num:
                 rtad_speak(
                     f"Apertura alla riga {line_num}: "
@@ -18477,6 +18732,7 @@ class SearchFrame(wx.Frame):
             item_pdfedit = menu.Append(wx.ID_ANY, "Scrivi nel PDF…")
         item_read_doc = None
         item_copy_doc = None
+        item_office_ro = None
         is_shell_doc = ext_sel in (
             ".pdf",
             ".docx",
@@ -18489,16 +18745,37 @@ class SearchFrame(wx.Frame):
             ".html",
             ".htm",
             ".epub",
+            ".doc",
         ) or is_pdf_result
+        plain_edit = (
+            rtad_textedit is not None
+            and rtad_textedit.is_plain_editable(file_path)
+        )
         if is_shell_doc and not is_img_result:
             if not is_pdf_result:
                 menu.AppendSeparator()
-            item_read_doc = menu.Append(
-                wx.ID_ANY, "Leggi documento (struttura e testo)"
-            )
+            if plain_edit:
+                item_read_doc = menu.Append(wx.ID_ANY, "Modifica questo testo")
+            else:
+                item_read_doc = menu.Append(
+                    wx.ID_ANY, "Leggi documento (struttura e testo)"
+                )
             item_copy_doc = menu.Append(
                 wx.ID_ANY, "Copia testo del documento"
             )
+            if (
+                rtad_textedit is not None
+                and rtad_textedit.is_office_readonly(file_path)
+            ):
+                item_office_ro = menu.Append(
+                    wx.ID_ANY, "Apri in sola lettura con l'app predefinita"
+                )
+        if (
+            item_read_doc is None
+            and rtad_textedit is not None
+            and rtad_textedit.is_plain_editable(file_path)
+        ):
+            item_read_doc = menu.Append(wx.ID_ANY, "Modifica questo testo")
         item_copy_image = menu.Append(wx.ID_ANY, "Copia Immagine")
         item_save_image = menu.Append(wx.ID_ANY, "Salva Immagine...")
         if has_att:
@@ -18699,6 +18976,12 @@ class SearchFrame(wx.Frame):
                 lambda e, p=file_path: self.copy_document_text_file(p),
                 item_copy_doc,
             )
+        if item_office_ro is not None:
+            self.Bind(
+                wx.EVT_MENU,
+                lambda e, p=file_path: self.on_office_readonly(p),
+                item_office_ro,
+            )
         self.Bind(wx.EVT_MENU, lambda e: self.copy_image_to_clipboard(item_data), item_copy_image)
         self.Bind(wx.EVT_MENU, lambda e: self.save_image_to_file(item_data), item_save_image)
         if has_att:
@@ -18897,10 +19180,18 @@ class SearchFrame(wx.Frame):
                 "Usa Strumenti → Descrivi immagine da PDF."
             )
 
-    def read_document_file(self, file_path):
+    def read_document_file(self, file_path, line_number=None):
         """Apre lettore strutturato (DOCX/EPUB/PDF) o testo piano (altro)."""
         if not file_path or not os.path.isfile(file_path):
             rtad_speak("File non trovato.")
+            return
+        if rtad_textedit is not None and rtad_textedit.is_plain_editable(file_path):
+            rtad_textedit.open_editor(
+                self,
+                lambda m: speak_accessible(m, force=True),
+                file_path,
+                line_number=line_number,
+            )
             return
         name = os.path.basename(file_path)
         rtad_speak(f"Lettura di «{name}» in corso…")
@@ -19256,6 +19547,122 @@ class SearchFrame(wx.Frame):
             notice=notice,
         )
 
+    def _download_should_abort(self, token):
+        if int(getattr(self, "_media_download_gen", 0) or 0) != int(token):
+            return True
+        return bool(getattr(self, "_media_download_cancel", False))
+
+    def _close_download_frame(self):
+        frame = getattr(self, "_media_download_frame", None)
+        self._media_download_frame = None
+        if frame is None:
+            return
+        try:
+            frame.finish_cancel()
+        except Exception:
+            pass
+        try:
+            frame.allow_close()
+        except Exception:
+            pass
+        try:
+            frame.Destroy()
+        except Exception:
+            pass
+
+    def _open_download_frame(self):
+        self._close_download_frame()
+        frame = MediaDownloadFrame(self._on_download_cancel)
+        self._media_download_frame = frame
+        frame.present()
+
+    def _ensure_media_progress_frame(self):
+        """La stessa finestra, con Annulla, per lo scarico e per l'analisi."""
+        frame = getattr(self, "_media_download_frame", None)
+        alive = False
+        if frame is not None:
+            try:
+                alive = not frame.IsBeingDeleted()
+            except Exception:
+                alive = False
+        if not alive:
+            self._media_download_frame = None
+            frame = MediaDownloadFrame(self._on_download_cancel)
+            self._media_download_frame = frame
+            frame.present()
+            return frame
+        try:
+            frame.arm_cancel(self._on_download_cancel)
+        except Exception:
+            pass
+        return frame
+
+    def _release_download_flag(self):
+        self._media_download_busy = False
+        if not getattr(self, "_media_analysis_path", ""):
+            self._media_analysis_busy = False
+            self._media_abort = False
+
+    def _say_exact_status(self, message):
+        msg = (message or "").strip()
+        if not msg:
+            return
+        try:
+            self._set_media_progress(0, msg)
+        except Exception:
+            pass
+        try:
+            if self.txt_status_progress:
+                self.txt_status_progress.SetValue(msg)
+        except Exception:
+            pass
+        frame = getattr(self, "_media_download_frame", None)
+        if frame is not None:
+            try:
+                frame.set_status(msg)
+            except Exception:
+                pass
+        rtad_speak(msg)
+
+    def _on_download_cancel(self):
+        """Annulla lo scarico o l'analisi in corso. RTAD resta aperto."""
+        if getattr(self, "_media_download_busy", False):
+            self._media_download_cancel = True
+            self._release_download_flag()
+            self._media_analysis_busy = False
+            self._media_abort = False
+            self._media_cancel_spoken = True
+            msg = (
+                rtad_media.DOWNLOAD_CANCELLED_MESSAGE
+                if rtad_media is not None
+                else "Scaricamento annullato."
+            )
+            self._say_exact_status(msg)
+            frame = getattr(self, "_media_download_frame", None)
+            if frame is not None:
+                try:
+                    frame.finish_cancel()
+                except Exception:
+                    pass
+            return
+        if getattr(self, "_media_analysis_busy", False):
+            self._media_abort = True
+            self._media_analysis_gen = int(
+                getattr(self, "_media_analysis_gen", 0) or 0
+            ) + 1
+            self._media_analysis_busy = False
+            self._media_analysis_path = ""
+            self._media_cancel_spoken = True
+            self._say_exact_status("Analisi annullata.")
+            frame = getattr(self, "_media_download_frame", None)
+            if frame is not None:
+                try:
+                    frame.finish_cancel()
+                except Exception:
+                    pass
+            return
+        self._close_download_frame()
+
     def _begin_url_media_download(self, url, sections, browser=""):
         """Scarica l'indirizzo. Il login si chiede solo col consenso."""
         if rtad_media is None:
@@ -19263,8 +19670,22 @@ class SearchFrame(wx.Frame):
             return
         sections = sections if isinstance(sections, dict) else {}
 
-        def _back_to_hub(message, keep_login=False):
+        def _exact_status(message):
+            text = (message or "").strip()
+            try:
+                if text == rtad_media.COURSE_SESSION_MISSING or text.startswith(
+                    rtad_media.COURSE_MANY_LESSONS
+                ):
+                    self.txt_status_progress.SetValue(text)
+            except Exception:
+                pass
+
+        def _back_to_hub(message, keep_login=False, end_download=True):
+            if end_download:
+                self._release_download_flag()
+                self._close_download_frame()
             self._set_media_progress(0, message)
+            _exact_status(message)
             logging.warning("RTAD download da pagina: %s", message)
             preset = dict(self._last_media_sections or {})
             if keep_login and browser:
@@ -19273,25 +19694,70 @@ class SearchFrame(wx.Frame):
                 initial_url=url, preset_sections=preset, notice=message
             )
 
-        if rtad_media.url_is_drm_service(url):
-            _back_to_hub(rtad_media.DRM_CLOSED_MESSAGE)
-            return
-        if getattr(self, "_media_analysis_busy", False):
-            _back_to_hub(
+        if getattr(self, "_media_analysis_busy", False) or getattr(
+            self, "_media_download_busy", False
+        ):
+            rtad_speak(
                 "Analisi già in corso. Attendi il risultato, "
                 "poi potrai avviarne un'altra."
             )
             return
+        if rtad_media.url_is_drm_service(url):
+            _back_to_hub(rtad_media.DRM_CLOSED_MESSAGE)
+            return
+        self._media_download_gen = int(getattr(self, "_media_download_gen", 0) or 0) + 1
+        token = self._media_download_gen
+        self._media_download_cancel = False
+        self._media_cancel_spoken = False
+        self._media_download_busy = True
         rtad_speak("Download audio/video in corso…")
+        self._open_download_frame()
         self._set_media_progress(3, "Download audio/video…")
 
-        def _work(browser=browser):
+        def _work(browser=browser, token=token):
+            def _still():
+                return int(getattr(self, "_media_download_gen", 0) or 0) == int(token)
+
             res = rtad_media.materialize_media_from_url(
-                url, on_progress=self._media_progress_cb, browser=browser
+                url,
+                on_progress=self._media_progress_cb,
+                browser=browser,
+                should_abort=lambda token=token: self._download_should_abort(token),
             )
+            cancelled = bool(res.get("cancelled")) or (
+                (res.get("error") or "").strip()
+                == rtad_media.DOWNLOAD_CANCELLED_MESSAGE
+            )
+            if cancelled or not _still():
+                path = res.get("path") or ""
+
+                def _stopped(path=path, token=token):
+                    if path and rtad_media is not None:
+                        try:
+                            rtad_media.cleanup_temp_media(path)
+                        except Exception:
+                            pass
+                    if int(getattr(self, "_media_download_gen", 0) or 0) != int(token):
+                        return
+                    self._release_download_flag()
+                    self._media_analysis_busy = False
+                    self._media_abort = False
+                    if not getattr(self, "_media_cancel_spoken", False):
+                        self._say_exact_status(rtad_media.DOWNLOAD_CANCELLED_MESSAGE)
+                        frame = getattr(self, "_media_download_frame", None)
+                        if frame is not None:
+                            try:
+                                frame.finish_cancel()
+                            except Exception:
+                                pass
+
+                wx.CallAfter(_stopped)
+                return
             if not res.get("ok") or not res.get("path"):
                 if res.get("needs_browser_login") and not browser:
                     def _ask():
+                        self._release_download_flag()
+                        self._close_download_frame()
                         chosen, blocked = rtad_media.prepare_browser_cookies(
                             self, rtad_speak
                         )
@@ -19309,15 +19775,43 @@ class SearchFrame(wx.Frame):
 
                     wx.CallAfter(_ask)
                     return
-                err = res.get("error") or "Download media non riuscito."
+                err = (res.get("error") or "").strip()
+                try:
+                    if rtad_media.course_page_url(url) and (
+                        not err
+                        or "risposta vuota" in err.lower()
+                    ) and not err.startswith(rtad_media.COURSE_MANY_LESSONS):
+                        err = rtad_media.COURSE_SESSION_MISSING
+                except Exception:
+                    pass
+                if not err:
+                    err = "Download media non riuscito."
 
-                def _fail(err=err, keep=bool(browser)):
+                def _fail(err=err, keep=bool(browser), token=token):
+                    if int(getattr(self, "_media_download_gen", 0) or 0) != int(token):
+                        return
                     _back_to_hub(err, keep_login=keep)
 
                 wx.CallAfter(_fail)
                 return
 
-            def _open_downloaded(path=res["path"], sections=sections):
+            def _open_downloaded(path=res["path"], sections=sections, token=token):
+                if int(getattr(self, "_media_download_gen", 0) or 0) != int(token):
+                    if path and rtad_media is not None:
+                        try:
+                            rtad_media.cleanup_temp_media(path)
+                        except Exception:
+                            pass
+                    return
+                if getattr(self, "_media_download_cancel", False):
+                    if path and rtad_media is not None:
+                        try:
+                            rtad_media.cleanup_temp_media(path)
+                        except Exception:
+                            pass
+                    self._release_download_flag()
+                    return
+                self._release_download_flag()
                 self.show_media_analysis(
                     path, mode="all", sections=sections, delete_after=True
                 )
@@ -19613,6 +20107,47 @@ class SearchFrame(wx.Frame):
                     force=True,
                 )
 
+    def _show_status(self, phrase):
+        phrase = (phrase or "").strip()
+        try:
+            self.txt_status_progress.SetValue(phrase)
+        except Exception:
+            pass
+        speak_accessible(phrase, force=True)
+
+    def on_text_editor(self, event=None, path=""):
+        """Strumenti → editor di testi semplici, come il Blocco note."""
+        if rtad_textedit is None:
+            self._show_status("Editor di testo non disponibile.")
+            return
+        target = path or ""
+        if target and not rtad_textedit.is_plain_editable(target):
+            target = ""
+        if target and os.path.isfile(target):
+            try:
+                self.show_shell_target_in_list(target, announce=False)
+            except Exception:
+                pass
+        rtad_textedit.open_editor(self, lambda m: speak_accessible(m, force=True), target)
+
+    def on_text_windows_default(self, event=None):
+        """Strumenti → app predefinite, per i .txt e per i documenti."""
+        if rtad_textedit is None:
+            self._show_status(
+                "Non riesco ad aprire le impostazioni di Windows."
+            )
+            return
+        _ok, msg = rtad_textedit.open_default_apps()
+        self._show_status(msg)
+
+    def on_office_readonly(self, path):
+        """Apre Word, RTF e simili in sola lettura, con l'app predefinita."""
+        if rtad_textedit is None:
+            self._show_status("Apertura in sola lettura non disponibile.")
+            return
+        _ok, msg = rtad_textedit.open_readonly_default(path)
+        self._show_status(msg)
+
     def on_clip_dialog(self, event=None, path=""):
         """Strumenti → taglia e unisci audio o video."""
         if rtad_clip is None:
@@ -19781,6 +20316,12 @@ class SearchFrame(wx.Frame):
 
     def _set_media_progress(self, percent, message):
         """Aggiorna gauge + stato (come la ricerca); annuncia solo le fasi chiave."""
+        if (
+            getattr(self, "_media_cancel_spoken", False)
+            and not getattr(self, "_media_download_busy", False)
+            and not getattr(self, "_media_analysis_busy", False)
+        ):
+            return
         try:
             pct = int(max(0, min(100, int(percent or 0))))
         except Exception:
@@ -19794,6 +20335,23 @@ class SearchFrame(wx.Frame):
                 self.txt_status_progress.SetValue(text)
         except Exception:
             pass
+        frame = getattr(self, "_media_download_frame", None)
+        if frame is not None:
+            try:
+                frame.set_status(f"{msg} ({pct}%)")
+            except Exception:
+                pass
+        quiet = False
+        try:
+            if rtad_media is not None and (
+                msg == rtad_media.DOWNLOAD_CANCELLED_MESSAGE
+                or msg.startswith(rtad_media.COURSE_MANY_LESSONS)
+            ):
+                quiet = True
+        except Exception:
+            quiet = False
+        if quiet:
+            return
         key = msg.split("…")[0].split("(")[0].strip().lower()
         last = getattr(self, "_media_progress_announced", "")
         milestones = (
@@ -20242,6 +20800,8 @@ class SearchFrame(wx.Frame):
             )
         else:
             rtad_speak("Analisi audio/video in corso…")
+        self._media_cancel_spoken = False
+        self._ensure_media_progress_frame()
         self._set_media_progress(8, "Analisi audio/video…")
         from_url = bool(delete_after) or os.path.basename(file_path).lower().startswith(
             "rtad_media_"
@@ -20260,7 +20820,16 @@ class SearchFrame(wx.Frame):
                 )
 
         def _abort():
-            return bool(getattr(self, "_media_abort", False))
+            if bool(getattr(self, "_media_abort", False)):
+                return True
+            return int(getattr(self, "_media_analysis_gen", 0) or 0) != int(gen)
+
+        def _progress(percent, message, _gen=gen):
+            if int(getattr(self, "_media_analysis_gen", 0) or 0) != int(_gen):
+                return
+            if getattr(self, "_media_abort", False):
+                return
+            self._media_progress_cb(percent, message)
 
         def _work():
             title = "Audio/video"
@@ -20281,15 +20850,15 @@ class SearchFrame(wx.Frame):
                             sec.get("describe_timestamps", False)
                         ),
                         should_abort=_abort,
-                        on_progress=self._media_progress_cb,
+                        on_progress=_progress,
                     )
                 elif mode == "tech":
                     title = "Scheda tecnica audio/video"
-                    self._media_progress_cb(20, "Scheda tecnica…")
+                    _progress(20, "Scheda tecnica…")
                     body = rtad_media.format_media_tech_sheet(
                         rtad_media.get_media_tech_info(file_path)
                     )
-                    self._media_progress_cb(100, "Analisi audio/video completata.")
+                    _progress(100, "Analisi audio/video completata.")
                 elif mode == "transcript":
                     title = "Trascrizione audio/video"
                     sec = sections or {}
@@ -20298,26 +20867,27 @@ class SearchFrame(wx.Frame):
                             file_path,
                             include_timestamps=bool(sec.get("include_timestamps", False)),
                             should_abort=_abort,
-                            on_progress=self._media_progress_cb,
+                            on_progress=_progress,
                         )
                     else:
                         tr = rtad_media.transcribe_media_gemini(
                             file_path,
                             include_timestamps=bool(sec.get("include_timestamps", False)),
                             should_abort=_abort,
-                            on_progress=self._media_progress_cb,
+                            on_progress=_progress,
                         )
                     if tr.get("ok") and (tr.get("text") or "").strip():
                         body = (tr.get("text") or "").strip()
                     else:
                         body = tr.get("error") or "Trascrizione non disponibile."
-                    self._media_progress_cb(100, "Analisi audio/video completata.")
+                    _progress(100, "Analisi audio/video completata.")
                 else:
                     title = "Riassunto audio/video"
                     sec = sections or {}
                     desc = rtad_media.describe_media_gemini(
                         file_path,
-                        on_progress=self._media_progress_cb,
+                        should_abort=_abort,
+                        on_progress=_progress,
                         detail=bool(sec.get("describe_detail", False)),
                         include_timestamps=bool(sec.get("describe_timestamps", False)),
                     )
@@ -20330,7 +20900,7 @@ class SearchFrame(wx.Frame):
                             title = "Descrizione dettagliata audio/video"
                     else:
                         body = desc.get("error") or "Riassunto non disponibile."
-                    self._media_progress_cb(100, "Analisi audio/video completata.")
+                    _progress(100, "Analisi audio/video completata.")
             except Exception as e:
                 title = "Errore analisi audio/video"
                 body = str(e)
@@ -20344,7 +20914,7 @@ class SearchFrame(wx.Frame):
                 body = _translate_report_body(
                     body,
                     sections.get("translate_lang") or "it",
-                    on_progress=self._media_progress_cb,
+                    on_progress=_progress,
                 )
 
             saved_msg = ""
@@ -20365,9 +20935,14 @@ class SearchFrame(wx.Frame):
                     saved_msg = ""
 
             def _show():
-                self._media_analysis_busy = False
                 if gen != getattr(self, "_media_analysis_gen", 0):
                     return
+                if getattr(self, "_media_abort", False):
+                    self._media_analysis_busy = False
+                    self._media_abort = False
+                    self._media_analysis_path = ""
+                    return
+                self._media_analysis_busy = False
                 if not hasattr(self, "_image_info_frames") or self._image_info_frames is None:
                     self._image_info_frames = []
                 # Solo pulsante esplicito: niente hub automatico (rubava focus dopo Avvia)
@@ -20418,6 +20993,7 @@ class SearchFrame(wx.Frame):
                         pass
                 frm.Show()
                 frm.Raise()
+                self._close_download_frame()
                 rtad_speak("Report pronto. Per un altro URL: Nuova analisi.")
                 if saved_msg:
                     rtad_speak(saved_msg)

@@ -88,6 +88,21 @@ def main() -> None:
         assert m.get_mark(folder, r"I:\Libri\Vecchio.epub") is None
         assert not os.path.exists(os.path.join(folder, "settings.json"))
 
+    draft = {"resume_id": "", "items": []}
+    held = m.add_to_group(draft, text, text.index("La fisica"))
+    assert held["status"] == "added"
+    held = m.add_to_group(held["group"], text, text.index("Fine"))
+    assert held["total"] == 2
+    assert m.get_mark(folder, r"I:\Bozza\nuovo.txt") is None
+    with tempfile.TemporaryDirectory() as folder:
+        total = m.write_group_marks(
+            folder, r"J:\Juve\bozza.txt", held["group"], text
+        )
+        assert total == 2
+        got = m.get_mark(folder, r"J:\Juve\bozza.txt")
+        assert got is not None
+        assert "Fine" in (got.get("anchor") or "")
+
     assert "quanti ne vuoi" in m.HINT
     assert "Ctrl+D" in m.HINT
     print("OK 1")

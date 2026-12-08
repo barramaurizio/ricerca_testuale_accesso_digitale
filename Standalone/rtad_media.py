@@ -3250,6 +3250,16 @@ DRM_CLOSED_MESSAGE = (
     "Netflix, Sky, DAZN, Prime e gli altri con Widevine, PlayReady o FairPlay "
     "restano chiusi. A schermo e a voce."
 )
+# Stessa frase a schermo e a voce, se la sessione di Firefox non c'è.
+COURSE_SESSION_MISSING = (
+    "Il corso non ha consegnato il video. "
+    "In Firefox la pagina del corso deve essere aperta, poi Autorizza di nuovo."
+)
+# Più lezioni e nessuna è la scheda aperta: non si scarica la prima in silenzio.
+COURSE_MANY_LESSONS = (
+    "Il corso ha più lezioni. In Firefox apri la lezione da scaricare, poi Avvia di nuovo."
+)
+DOWNLOAD_CANCELLED_MESSAGE = "Scaricamento annullato."
 CONSENT_REFUSED_MESSAGE = (
     "Consenso non dato. I cookie non si leggono. Il download non parte."
 )
@@ -4603,12 +4613,36 @@ def read_media_source_meta(media_path: str) -> dict:
         return {}
 
 
+def _redact_download_text(text: str) -> str:
+    """Toglie indirizzi con query e intestazioni Cookie dai messaggi."""
+    raw = text or ""
+    raw = re.sub(r"(?i)(cookie\s*:\s*)\S+", r"\1…", raw)
+    raw = re.sub(
+        r"https?://[^\s\"']+",
+        lambda match: match.group(0).split("?", 1)[0],
+        raw,
+    )
+    raw = re.sub(
+        r"(?i)(oauth2_token_id|phpsessid|pathsig|token)=([^\s&]+)",
+        r"\1=…",
+        raw,
+    )
+    return raw
+
+
 def _ytdlp_argv(
-    url: str, out_tmpl: str, meta_txt: str, browser: str = "", referer: str = ""
+    url: str,
+    out_tmpl: str,
+    meta_txt: str,
+    browser: str = "",
+    referer: str = "",
+    cookie_file: str = "",
 ) -> list:
     """Argomenti di yt-dlp. I cookie, se il consenso c'è, li legge il browser.
 
-    RTAD non scrive un file di cookie. Su RaiPlay Sound non si rimuxa:
+    Per un corso già aperto in Firefox si passa un file temporaneo, unito
+    ai cookie della sessione, e si cancella a download finito.
+    I valori non entrano nei messaggi. Su RaiPlay Sound non si rimuxa:
     resta il formato consegnato, anche se il nome finisce in .mp4.
     """
     sound = is_raiplay_sound_url(url)
@@ -4623,9 +4657,13 @@ def _ytdlp_argv(
     ff = _ffmpeg_exe()
     if ff:
         cmd.extend(["--ffmpeg-location", ff])
-    bid = _safe_browser_id(browser)
-    if bid:
-        cmd.extend(["--cookies-from-browser", bid])
+    cookie_path = (cookie_file or "").strip()
+    if cookie_path and os.path.isfile(cookie_path):
+        cmd.extend(["--cookies", cookie_path])
+    else:
+        bid = _safe_browser_id(browser)
+        if bid:
+            cmd.extend(["--cookies-from-browser", bid])
     ref = (referer or "").strip()
     if ref.startswith("http://") or ref.startswith("https://"):
         cmd.extend(["--referer", ref])
@@ -4648,23 +4686,148 @@ def _ytdlp_argv(
     return cmd
 
 
+def _remove_download_tree(tmpdir: str) -> None:
+    """Cancella solo la cartella temp di questo scarico."""
+    if not tmpdir:
+        return
+    try:
+        folder = os.path.abspath(tmpdir)
+    except Exception:
+        return
+    base = os.path.basename(folder)
+    if not base.startswith("rtad_media_dl_"):
+        return
+    root = os.path.abspath(tempfile.gettempdir())
+    if os.path.normcase(folder) == os.path.normcase(root):
+        return
+    if not os.path.normcase(folder).startswith(os.path.normcase(root)):
+        return
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def _kill_process_tree(proc) -> None:
+    """Ferma yt-dlp e i figli (ffmpeg). Non tocca altri programmi."""
+    if proc is None or proc.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception:
+            pass
+    try:
+        if proc.poll() is None:
+            proc.kill()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=8)
+    except Exception:
+        pass
+
+
+def _run_ytdlp_cancellable(cmd, timeout, should_abort):
+    """(codice, testo, annullato). annullato: il processo è stato fermato."""
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=_ytdlp_run_env(),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except FileNotFoundError:
+        return None, "not-found", False
+    except Exception as exc:
+        return None, str(exc), False
+    out_parts = []
+    err_parts = []
+
+    def _drain(pipe, bucket):
+        try:
+            while True:
+                line = pipe.readline()
+                if not line:
+                    break
+                bucket.append(line)
+        except Exception:
+            pass
+
+    threading.Thread(target=_drain, args=(proc.stdout, out_parts), daemon=True).start()
+    threading.Thread(target=_drain, args=(proc.stderr, err_parts), daemon=True).start()
+    deadline = time.time() + max(1, int(timeout or 90))
+    cancelled = False
+    timed_out = False
+    while proc.poll() is None:
+        if _download_abort(should_abort):
+            cancelled = True
+            _kill_process_tree(proc)
+            break
+        if time.time() >= deadline:
+            timed_out = True
+            _kill_process_tree(proc)
+            break
+        time.sleep(0.25)
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+    text = "".join(err_parts) + "".join(out_parts)
+    if cancelled:
+        return proc.returncode, text, True
+    if timed_out:
+        return proc.returncode, "timeout", False
+    return proc.returncode, text, False
+
+
+def _read_response_limited(resp, limit: int, should_abort):
+    """(bytes, annullato). Si ferma prima di scrivere un file temp."""
+    chunks = []
+    total = 0
+    while total <= limit:
+        if _download_abort(should_abort):
+            return b"", True
+        try:
+            part = resp.read(256 * 1024)
+        except Exception:
+            part = b""
+        if not part:
+            break
+        chunks.append(part)
+        total += len(part)
+    return b"".join(chunks), False
+
+
 def _materialize_via_ytdlp(
     url: str,
     timeout: int = 180,
     on_progress=None,
     browser: str = "",
     referer: str = "",
+    cookie_file: str = "",
+    page_url: str = "",
+    title_hint: str = "",
+    should_abort=None,
 ) -> dict:
     """Se yt-dlp è nel PATH, scarica il media migliore entro MAX_MEDIA_BYTES."""
+    sheet = (page_url or "").strip()
+    if not (sheet.startswith("http://") or sheet.startswith("https://")):
+        sheet = ""
     out = {
         "ok": False,
         "path": "",
         "error": "",
-        "url": url,
+        "url": sheet or url,
         "via": "yt-dlp",
         "source_id": "",
-        "source_title": "",
-        "source_webpage": "",
+        "source_title": (title_hint or "").strip(),
+        "source_webpage": sheet,
         "needs_browser_login": False,
     }
     if url_is_drm_service(url):
@@ -4680,29 +4843,37 @@ def _materialize_via_ytdlp(
     out_tmpl = os.path.join(tmpdir, "rtad_media_%(id)s.%(ext)s")
     meta_txt = os.path.join(tmpdir, "rtad_meta.txt")
     expect_id = _youtube_id_from_url(url)
-    cmd = _ytdlp_argv(url, out_tmpl, meta_txt, browser, referer=referer)
-    try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env=_ytdlp_run_env(),
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except FileNotFoundError:
+    cmd = _ytdlp_argv(
+        url,
+        out_tmpl,
+        meta_txt,
+        browser,
+        referer=referer,
+        cookie_file=cookie_file,
+    )
+    if _download_abort(should_abort):
+        _remove_download_tree(tmpdir)
+        return _cancelled_result(sheet or url)
+    proc_code, err, cancelled = _run_ytdlp_cancellable(cmd, timeout, should_abort)
+    if cancelled:
+        _remove_download_tree(tmpdir)
+        return _cancelled_result(sheet or url)
+    if proc_code is None and err == "not-found":
+        _remove_download_tree(tmpdir)
         out["error"] = (
             "URL di pagina social/video: yt-dlp non trovato. "
             + ytdlp_install_hint()
         )
         return out
-    except subprocess.TimeoutExpired:
+    if proc_code is None and err == "timeout":
+        _remove_download_tree(tmpdir)
         out["error"] = "Download yt-dlp scaduto (timeout)."
         return out
-    except Exception as e:
-        out["error"] = f"yt-dlp: {e}"
+    if proc_code is None:
+        _remove_download_tree(tmpdir)
+        out["error"] = _redact_download_text(f"yt-dlp: {err}")
         return out
-    err = (proc.stderr or proc.stdout or "").strip()
+    err = (err or "").strip()
     low = err.lower()
     try:
         if os.path.isfile(meta_txt):
@@ -4716,6 +4887,11 @@ def _materialize_via_ytdlp(
                 out["source_webpage"] = (parts[2] or "").strip()
     except Exception:
         pass
+    if sheet:
+        out["url"] = sheet
+        out["source_webpage"] = sheet
+    if (title_hint or "").strip():
+        out["source_title"] = title_hint.strip()
     page = (out.get("source_webpage") or url or "").strip()
     try:
         host = urllib.parse.urlparse(page).netloc.lower().split(":")[0]
@@ -4746,10 +4922,13 @@ def _materialize_via_ytdlp(
                 out["source_title"] = chosen
         except Exception:
             pass
+    if _download_abort(should_abort):
+        _remove_download_tree(tmpdir)
+        return _cancelled_result(sheet or url)
     # Anche se il merge ffmpeg fallisce, spesso restano video+audio usabili.
     picked = _pick_ytdlp_outputs(tmpdir, page_url=url)
     if not picked.get("ok"):
-        if proc.returncode != 0:
+        if proc_code != 0:
             if "max-filesize" in low or "larger than max-filesize" in low:
                 tip = (
                     f" Il file supera il limite attuale "
@@ -4797,7 +4976,7 @@ def _materialize_via_ytdlp(
                     f"{_format_size(MAX_MEDIA_BYTES)} / "
                     f"{_format_duration(MAX_MEDIA_DURATION_SEC)}."
                 )
-            brief = err[:180].replace("\n", " ") if err else ""
+            brief = _redact_download_text(err[:180].replace("\n", " ")) if err else ""
             out["error"] = (
                 "Download da pagina non riuscito"
                 + (f" ({brief})" if brief else ".")
@@ -4846,6 +5025,9 @@ def _materialize_via_ytdlp(
         )
         return out
     ext = os.path.splitext(src)[1].lower() or ".mp4"
+    if _download_abort(should_abort):
+        _remove_download_tree(tmpdir)
+        return _cancelled_result(sheet or url)
     try:
         with open(src, "rb") as f:
             data = f.read()
@@ -4882,10 +5064,10 @@ def _materialize_via_ytdlp(
     _write_media_source_sidecar(
         saved["path"],
         {
-            "url": url,
+            "url": out.get("url") or url,
             "id": out.get("source_id") or expect_id,
             "title": out.get("source_title") or "",
-            "webpage_url": out.get("source_webpage") or url,
+            "webpage_url": out.get("source_webpage") or out.get("url") or url,
             "via": "yt-dlp",
             "audio_path": saved_audio_path,
             "ffmpeg": _ffmpeg_available(),
@@ -4900,15 +5082,1167 @@ def _materialize_via_ytdlp(
     return out
 
 
+def _url_looks_like_course(url: str) -> bool:
+    """Pagina di un corso: l'indirizzo non è il file video."""
+    parsed = urllib.parse.urlparse(url or "")
+    path = (parsed.path or "").lower()
+    query = (parsed.query or "").lower()
+    if "courseid=" in query or "lessonid=" in query:
+        return True
+    return "elearning" in path
+
+
+def _cookie_host_applies(cookie_host: str, page_host: str) -> bool:
+    """Il cookie vale per questo host. Un suffisso pubblico da solo no."""
+    raw = (cookie_host or "").strip().lower()
+    page = (page_host or "").strip().lower()
+    if not raw or not page:
+        return False
+    if raw.startswith("."):
+        domain = raw[1:]
+        if "." not in domain:
+            return False
+        return page == domain or page.endswith("." + domain)
+    return raw == page
+
+
+def _same_site_family(cookie_host: str, page_host: str) -> bool:
+    """Stesso sito del corso, per esempio il lettore su un altro sottodominio."""
+    def parent(host):
+        parts = (host or "").lower().lstrip(".").split(".")
+        if len(parts) >= 2:
+            return ".".join(parts[-2:])
+        return ""
+
+    left = parent(cookie_host)
+    right = parent(page_host)
+    return bool(left) and left == right
+
+
+def _read_shared_bytes(path: str) -> bytes:
+    """Legge un file anche se il browser lo tiene aperto. Non lo stampa."""
+    if not path or not os.path.isfile(path):
+        return b""
+    try:
+        with open(path, "rb") as handle:
+            return handle.read()
+    except Exception:
+        pass
+    if os.name != "nt":
+        return b""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateFileW.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.LPVOID,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.HANDLE,
+        ]
+        kernel32.CreateFileW.restype = wintypes.HANDLE
+        kernel32.ReadFile.argtypes = [
+            wintypes.HANDLE,
+            wintypes.LPVOID,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+            wintypes.LPVOID,
+        ]
+        kernel32.ReadFile.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        handle = kernel32.CreateFileW(
+            str(path),
+            0x80000000,
+            0x1 | 0x2 | 0x4,
+            None,
+            3,
+            0,
+            None,
+        )
+        if not handle or handle == wintypes.HANDLE(-1).value:
+            return b""
+        try:
+            chunks = []
+            buf = ctypes.create_string_buffer(256 * 1024)
+            nread = wintypes.DWORD(0)
+            while kernel32.ReadFile(handle, buf, len(buf), ctypes.byref(nread), None):
+                if not nread.value:
+                    break
+                chunks.append(buf.raw[: nread.value])
+            return b"".join(chunks)
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:
+        return b""
+
+
+def _write_temp_bytes(data: bytes, suffix: str) -> str:
+    if not data:
+        return ""
+    fd, tmp = tempfile.mkstemp(prefix="rtad_ck_", suffix=suffix)
+    os.close(fd)
+    try:
+        with open(tmp, "wb") as handle:
+            handle.write(data)
+        return tmp
+    except Exception:
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+        return ""
+
+
+def _lz4_block_decompress(data: bytes) -> bytes:
+    """Blocco LZ4, senza pacchetti esterni. File illeggibile: bytes vuoti."""
+    if not data:
+        return b""
+    out = bytearray()
+    index = 0
+    size = len(data)
+    try:
+        while index < size:
+            token = data[index]
+            index += 1
+            lit_len = token >> 4
+            if lit_len == 15:
+                while index < size:
+                    extra = data[index]
+                    index += 1
+                    lit_len += extra
+                    if extra != 255:
+                        break
+            if lit_len:
+                if index + lit_len > size:
+                    return b""
+                out += data[index:index + lit_len]
+                index += lit_len
+            if index >= size:
+                break
+            if index + 2 > size:
+                return b""
+            offset = data[index] | (data[index + 1] << 8)
+            index += 2
+            if offset <= 0 or offset > len(out):
+                return b""
+            match_len = (token & 0x0F) + 4
+            if (token & 0x0F) == 15:
+                while index < size:
+                    extra = data[index]
+                    index += 1
+                    match_len += extra
+                    if extra != 255:
+                        break
+            start = len(out) - offset
+            for _ in range(match_len):
+                out.append(out[start])
+                start += 1
+    except Exception:
+        return b""
+    return bytes(out)
+
+
+def _firefox_profile_dirs() -> list:
+    roots = []
+    appdata = os.environ.get("APPDATA") or ""
+    if appdata:
+        roots.append(os.path.join(appdata, "Mozilla", "Firefox", "Profiles"))
+    found = []
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        try:
+            names = os.listdir(root)
+        except Exception:
+            continue
+        for name in names:
+            path = os.path.join(root, name)
+            if os.path.isdir(path):
+                found.append(path)
+    return found
+
+
+def _session_cookie_items(obj) -> list:
+    """Solo gli elenchi «cookies». Non legge moduli, password o campi dei form."""
+    rows = []
+    if not isinstance(obj, dict):
+        return rows
+
+    def take(bucket):
+        if not isinstance(bucket, list):
+            return
+        for item in bucket:
+            if not isinstance(item, dict):
+                continue
+            if item.get("name") and item.get("host") and "value" in item:
+                rows.append(item)
+
+    for window in obj.get("windows") or []:
+        if isinstance(window, dict):
+            take(window.get("cookies"))
+    take(obj.get("cookies"))
+    return rows
+
+
+def _normalize_cookie_row(item: dict, from_sqlite: bool = False) -> dict:
+    host = str(item.get("host") or "").strip()
+    name = str(item.get("name") or "").strip()
+    if "value" not in item or item.get("value") is None:
+        return {}
+    value = str(item.get("value"))
+    if not host or not name or not value:
+        return {}
+    if any(ch in name or ch in value or ch in host for ch in "\r\n\t"):
+        return {}
+    if from_sqlite:
+        secure = bool(item.get("secure"))
+        httponly = bool(item.get("httponly"))
+    else:
+        secure = bool(item.get("secure"))
+        scheme = item.get("schemeMap")
+        if scheme in (2, 3):
+            secure = True
+        httponly = bool(item.get("httponly") or item.get("httpOnly"))
+    try:
+        expiry = int(item.get("expiry") or 0)
+    except Exception:
+        expiry = 0
+    if expiry > 10**14:
+        expiry //= 1_000_000
+    elif expiry > 10**11:
+        expiry //= 1000
+    return {
+        "host": host,
+        "name": name,
+        "value": value,
+        "path": str(item.get("path") or "/") or "/",
+        "secure": secure,
+        "httponly": httponly,
+        "expiry": expiry if expiry > 0 else 0,
+    }
+
+
+def _read_firefox_session_object(path: str):
+    """Copia il file (Firefox lo tiene aperto) e legge solo il JSON della sessione."""
+    blob = _read_shared_bytes(path)
+    if not blob.startswith(b"mozLz40\x00"):
+        return None
+    tmp = _write_temp_bytes(blob, ".jsonlz4")
+    if not tmp:
+        return None
+    try:
+        with open(tmp, "rb") as handle:
+            copied = handle.read()
+    except Exception:
+        copied = b""
+    finally:
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+    raw = copied[8:] if copied.startswith(b"mozLz40\x00") else b""
+    if len(raw) < 4:
+        return None
+    # Dopo la magia c'è la dimensione, poi il blocco LZ4.
+    text = _lz4_block_decompress(raw[4:])
+    if not text.startswith(b"{") and not text.startswith(b"["):
+        text = _lz4_block_decompress(raw)
+    if not text.startswith(b"{") and not text.startswith(b"["):
+        try:
+            import lz4.block
+
+            text = lz4.block.decompress(raw)
+        except Exception:
+            text = b""
+    if not text:
+        return None
+    try:
+        return json.loads(text.decode("utf-8", "replace"))
+    except Exception:
+        return None
+
+
+def _firefox_sqlite_cookies(profile: str, page_host: str) -> list:
+    src = os.path.join(profile, "cookies.sqlite")
+    blob = _read_shared_bytes(src)
+    tmp = _write_temp_bytes(blob, ".sqlite")
+    if not tmp:
+        return []
+    rows = []
+    con = None
+    try:
+        import sqlite3
+
+        con = sqlite3.connect(tmp)
+        found = con.execute(
+            "SELECT host, name, value, path, expiry, isSecure, isHttpOnly "
+            "FROM moz_cookies"
+        ).fetchall()
+    except Exception:
+        found = []
+    finally:
+        try:
+            if con is not None:
+                con.close()
+        except Exception:
+            pass
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+    for host, name, value, path, expiry, secure, httponly in found:
+        if not _cookie_host_applies(str(host or ""), page_host):
+            continue
+        row = _normalize_cookie_row(
+            {
+                "host": host,
+                "name": name,
+                "value": value,
+                "path": path,
+                "expiry": expiry,
+                "secure": secure,
+                "httponly": httponly,
+            },
+            from_sqlite=True,
+        )
+        if row:
+            rows.append(row)
+    return rows
+
+
+def _firefox_cookie_bundle(page_host: str) -> dict:
+    """Cookie del host, dal file e dalla sessione di Firefox.
+
+    state: ok, no-host-cookie, missing.
+    I valori non si registrano.
+    """
+    out = {"cookies": [], "state": "missing"}
+    host = (page_host or "").strip().lower()
+    if not host:
+        return out
+    files = []
+    profiles = _firefox_profile_dirs()
+    for profile in profiles:
+        for rel in (
+            "sessionstore.jsonlz4",
+            os.path.join("sessionstore-backups", "recovery.jsonlz4"),
+        ):
+            path = os.path.join(profile, rel)
+            if os.path.isfile(path):
+                files.append(path)
+    files.sort(key=lambda path: os.path.getmtime(path) if os.path.isfile(path) else 0)
+    session_rows = []
+    readable = False
+    for path in files:
+        obj = _read_firefox_session_object(path)
+        if obj is None:
+            continue
+        readable = True
+        for item in _session_cookie_items(obj):
+            if not _cookie_host_applies(str(item.get("host") or ""), host):
+                continue
+            row = _normalize_cookie_row(item)
+            if row:
+                session_rows.append(row)
+    if not files or not readable:
+        out["state"] = "missing"
+        return out
+    if not session_rows:
+        out["state"] = "no-host-cookie"
+        return out
+    sqlite_rows = []
+    for profile in profiles:
+        sqlite_rows.extend(_firefox_sqlite_cookies(profile, host))
+    merged = {}
+    for row in sqlite_rows + session_rows:
+        key = (
+            str(row.get("host") or "").lower(),
+            str(row.get("path") or "/"),
+            str(row.get("name") or ""),
+        )
+        merged[key] = row
+    out["cookies"] = list(merged.values())
+    out["state"] = "ok"
+    return out
+
+
+def _write_netscape_cookie_file(cookies) -> str:
+    """File temporaneo per yt-dlp. Va cancellato da chi lo chiede."""
+    fd, path = tempfile.mkstemp(prefix="rtad_ck_", suffix=".txt")
+    os.close(fd)
+    lines = ["# Netscape HTTP Cookie File", ""]
+    for item in cookies or []:
+        row = item if isinstance(item, dict) else {}
+        host = str(row.get("host") or "")
+        name = str(row.get("name") or "")
+        value = str(row.get("value") or "")
+        if not host or not name or not value:
+            continue
+        flag = "TRUE" if host.startswith(".") else "FALSE"
+        secure = "TRUE" if row.get("secure") else "FALSE"
+        try:
+            expiry = int(row.get("expiry") or 0)
+        except Exception:
+            expiry = 0
+        cookie_path = str(row.get("path") or "/") or "/"
+        prefix = "#HttpOnly_" if row.get("httponly") else ""
+        lines.append(
+            "\t".join(
+                [prefix + host, flag, cookie_path, secure, str(expiry), name, value]
+            )
+        )
+    try:
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(lines) + "\n")
+        return path
+    except Exception:
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+        return ""
+
+
+def _delete_temp_file(path: str) -> None:
+    if path and os.path.isfile(path):
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+
+
+def _jar_from_cookies(cookies):
+    import http.cookiejar
+
+    jar = http.cookiejar.CookieJar()
+    for item in cookies or []:
+        if not isinstance(item, dict):
+            continue
+        host = str(item.get("host") or "")
+        name = str(item.get("name") or "")
+        value = str(item.get("value") or "")
+        if not host or not name or not value:
+            continue
+        initial = host.startswith(".")
+        jar.set_cookie(
+            http.cookiejar.Cookie(
+                version=0,
+                name=name,
+                value=value,
+                port=None,
+                port_specified=False,
+                domain=host,
+                domain_specified=True,
+                domain_initial_dot=initial,
+                path=str(item.get("path") or "/") or "/",
+                path_specified=True,
+                secure=bool(item.get("secure")),
+                expires=None,
+                discard=True,
+                comment=None,
+                comment_url=None,
+                rest={"HttpOnly": None} if item.get("httponly") else {},
+                rfc2109=False,
+            )
+        )
+    return jar
+
+
+def _rows_from_jar(jar, page_host: str) -> list:
+    rows = []
+    for ck in jar or []:
+        host = ck.domain or ""
+        if getattr(ck, "domain_initial_dot", False) and not host.startswith("."):
+            host = "." + host.lstrip(".")
+        if not _same_site_family(host, page_host):
+            continue
+        rest = getattr(ck, "_rest", None) or {}
+        try:
+            expiry = int(ck.expires or 0)
+        except Exception:
+            expiry = 0
+        row = _normalize_cookie_row(
+            {
+                "host": host,
+                "name": ck.name,
+                "value": ck.value,
+                "path": ck.path or "/",
+                "secure": bool(ck.secure),
+                "httponly": "HttpOnly" in rest,
+                "expiry": expiry,
+            }
+        )
+        if row:
+            rows.append(row)
+    return rows
+
+
+def _opener_for_jar(jar):
+    import http.cookiejar
+
+    if jar is None:
+        jar = http.cookiejar.CookieJar()
+    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+
+def _fetch_with_jar(
+    opener,
+    url: str,
+    data=None,
+    referer: str = "",
+    ajax: bool = False,
+    limit: int = 500000,
+    accept: str = "*/*",
+):
+    headers = {"User-Agent": _WEB_UA, "Accept": accept}
+    if referer:
+        headers["Referer"] = referer
+    if ajax:
+        headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
+        headers["X-Requested-With"] = "XMLHttpRequest"
+        origin = urllib.parse.urlparse(referer or url)
+        if origin.scheme and origin.netloc:
+            headers["Origin"] = f"{origin.scheme}://{origin.netloc}"
+    req = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with opener.open(req, timeout=30) as resp:
+            return int(resp.status or 200), resp.read(limit), resp.geturl() or url
+    except urllib.error.HTTPError as exc:
+        body = b""
+        try:
+            body = exc.read(limit)
+        except Exception:
+            pass
+        final = ""
+        try:
+            final = exc.geturl() or ""
+        except Exception:
+            final = ""
+        return int(exc.code or 0), body, final
+    except Exception:
+        return 0, b"", ""
+
+
+def _body_auth_expired(body: bytes, final: str = "") -> bool:
+    if b"auth=expired" in (body or b"").lower():
+        return True
+    return "auth=expired" in (final or "").lower()
+
+
+def _html_marks_drm(text: str) -> bool:
+    low = (text or "").lower()
+    return any(mark in low for mark in ("widevine", "playready", "fairplay"))
+
+
+def _playlist_marks_drm(data: bytes) -> bool:
+    low = (data or b"").lower()
+    if b"#ext-x-key" in low:
+        return True
+    return b"widevine" in low or b"playready" in low
+
+
+def _safe_referer(url: str, fallback: str) -> str:
+    ref = (url or "").strip()
+    if not (ref.startswith("http://") or ref.startswith("https://")):
+        return fallback
+    query = urllib.parse.urlparse(ref).query.lower()
+    if any(mark in query for mark in ("token=", "oauth", "phpsessid", "pathsig=")):
+        return fallback
+    return ref
+
+
+def _clear_stream_from_html(text: str, referer: str, opener) -> dict:
+    """m3u8 o mp4 in chiaro. EXT-X-KEY, Widevine o PlayReady: non si decifra."""
+    cleaned = (text or "").replace("\\/", "/").replace("&amp;", "&")
+    if _html_marks_drm(cleaned):
+        return {"drm": True}
+    manifests = []
+    for match in _MANIFEST_IN_PAGE_RE.findall(cleaned):
+        media = match.rstrip(".,);\"'")
+        if media and media not in manifests and not _discovery_host_skipped(media):
+            manifests.append(media)
+    videos = []
+    for match in re.findall(
+        r"https?://[^\s\"'<>]+?\.mp4(?:\?[^\s\"'<>]*)?",
+        cleaned,
+        re.I,
+    ):
+        media = match.rstrip(".,);\"'")
+        if media and media not in videos and not _discovery_host_skipped(media):
+            videos.append(media)
+    for media in manifests[:4]:
+        code, body, _final = _fetch_with_jar(
+            opener, media, referer=referer, limit=80000
+        )
+        if _playlist_marks_drm(body):
+            return {"drm": True}
+        if code == 200 and _bytes_look_like_manifest(body, ""):
+            return {"media_url": media, "referer": referer}
+    for media in videos[:2]:
+        code, body, _final = _fetch_with_jar(
+            opener, media, referer=referer, limit=64
+        )
+        if code == 200 and body and body.lstrip()[:1] not in (b"<", b"{"):
+            return {"media_url": media, "referer": referer}
+    return {}
+
+
+def _download_abort(should_abort) -> bool:
+    try:
+        return bool(should_abort and should_abort())
+    except Exception:
+        return False
+
+
+def _cancelled_result(url: str) -> dict:
+    return {
+        "ok": False,
+        "path": "",
+        "error": DOWNLOAD_CANCELLED_MESSAGE,
+        "url": url,
+        "needs_browser_login": False,
+        "cancelled": True,
+    }
+
+
+def _lesson_id_from_url(url: str) -> str:
+    """Id numerico di lezione nell'indirizzo. Vuoto se non c'è."""
+    raw = url or ""
+    try:
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(raw).query)
+    except Exception:
+        query = {}
+    for key, vals in query.items():
+        if key.lower() in ("lessonid", "idlesson") and vals and str(vals[0]).isdigit():
+            return str(vals[0])
+    match = re.search(r"play-lesson(?:\.php)?[/?=](\d+)", raw, re.I)
+    if match:
+        return match.group(1)
+    return ""
+
+
+def _course_id_from_url(url: str) -> str:
+    try:
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(url or "").query)
+    except Exception:
+        return ""
+    for key, vals in query.items():
+        if key.lower() == "courseid" and vals and str(vals[0]).isdigit():
+            return str(vals[0])
+    return ""
+
+
+def _lesson_cards(html: str) -> list:
+    """Lezioni scritte nella pagina, senza scaricare i video."""
+    text = html or ""
+    cards = []
+    seen = set()
+    for match in re.finditer(r"""lessonid\s*=\s*["'](\d+)["']""", text, re.I):
+        lid = match.group(1)
+        if lid in seen:
+            continue
+        seen.add(lid)
+        tail = text[match.end(): match.end() + 1500]
+        close = tail.find(">")
+        if 0 <= close < 80 and "<" not in tail[:close]:
+            tail = tail[close + 1:]
+        low_tail = tail.lower()
+        end = low_tail.find("</h3>")
+        title_html = tail[:end] if end >= 0 else tail[:500]
+        tag_start = text.rfind("<", 0, match.start())
+        tag = text[tag_start: match.end() + 40] if tag_start >= 0 else ""
+        kind = (title_html + tail[:800]).lower()
+        plain = re.sub(r"<[^>]+>", " ", title_html)
+        plain = (
+            plain.replace("\xa0", " ")
+            .replace("&nbsp;", " ")
+            .replace("&#160;", " ")
+        )
+        plain = re.sub(r"\s+", " ", plain).strip()
+        plain = re.split(r"\b(?:Avvia|Apri)\b", plain, maxsplit=1)[0].strip()
+        plain = re.split(r"(?i)devi prima", plain, maxsplit=1)[0].strip(" -–>")
+        cards.append(
+            {
+                "id": lid,
+                "title": plain[:180],
+                "pdf": "fa-file-pdf" in kind or "file-pdf" in kind,
+                "video": "fa-file-video" in kind or "file-video" in kind,
+                "play": "play-lesson" in tag.lower(),
+            }
+        )
+    return cards
+
+
+def _course_many_lessons_message(titles) -> str:
+    """Stessa frase a schermo e a voce. I titoli sono solo quelli già in pagina."""
+    names = []
+    seen = set()
+    for title in titles or []:
+        name = re.sub(r"\s+", " ", str(title or "")).strip()
+        key = name.lower()
+        if not name or key in seen:
+            continue
+        seen.add(key)
+        names.append(name)
+    if not names:
+        return COURSE_MANY_LESSONS
+    shown = names[:6]
+    extra = len(names) - len(shown)
+    tail = "; ".join(shown)
+    if extra:
+        tail += f"; e altre {extra}"
+    return COURSE_MANY_LESSONS + " Trovate: " + tail + "."
+
+
+def _titles_for_many_lessons(cards) -> list:
+    def collect(pred):
+        found = []
+        for card in cards or []:
+            if pred(card) and card.get("title"):
+                found.append(card["title"])
+        return found
+
+    playable = collect(
+        lambda card: card.get("video") and not card.get("pdf") and card.get("play")
+    )
+    if playable:
+        return playable
+    videos = collect(lambda card: card.get("video") and not card.get("pdf"))
+    if videos:
+        return videos
+    return collect(lambda card: not card.get("pdf"))
+
+
+def _single_clear_lesson_id(cards) -> str:
+    """Una sola lezione video chiara, oppure una sola lezione in tutto."""
+    playable = [
+        card for card in cards or []
+        if card.get("video") and not card.get("pdf") and card.get("play")
+    ]
+    if len(playable) == 1:
+        return playable[0]["id"]
+    videos = [
+        card for card in cards or []
+        if card.get("video") and not card.get("pdf")
+    ]
+    if len(videos) == 1:
+        return videos[0]["id"]
+    if len(cards or []) == 1:
+        return cards[0]["id"]
+    return ""
+
+
+def _marked_lesson_id(html: str, known: set) -> str:
+    """Una sola lezione con classe active, selected o current."""
+    text = html or ""
+    marked = []
+    pattern = re.compile(
+        r"<[^>]{0,700}\bclass\s*=\s*[\"'][^\"']*"
+        r"\b(?:active|selected|current)\b[^\"']*[\"'][^>]*>",
+        re.I,
+    )
+    for match in pattern.finditer(text):
+        frag = text[match.start(): match.start() + 1500]
+        found = []
+        for lid in re.findall(r"""lessonid\s*=\s*["'](\d+)["']""", frag, re.I):
+            if lid not in found and (not known or lid in known):
+                found.append(lid)
+        if len(found) == 1 and found[0] not in marked:
+            marked.append(found[0])
+    if len(marked) == 1:
+        return marked[0]
+    return ""
+
+
+def _player_lesson_id(html: str, known: set) -> str:
+    """Id nel video o nell'iframe del player, se è uno solo."""
+    found = []
+    for match in re.finditer(r"<(?:video|iframe)\b[^>]*>", html or "", re.I):
+        tag = match.group(0)
+        ids = []
+        for lid in re.findall(
+            r"""(?:lessonid|videoid)\s*=\s*["']?(\d+)""", tag, re.I
+        ):
+            if lid not in ids:
+                ids.append(lid)
+        from_url = _lesson_id_from_url(tag)
+        if from_url and from_url not in ids:
+            ids.append(from_url)
+        for lid in ids:
+            if (not known or lid in known) and lid not in found:
+                found.append(lid)
+    if len(found) == 1:
+        return found[0]
+    return ""
+
+
+def _walk_session_nodes(node):
+    if isinstance(node, dict):
+        yield node
+        for child in node.get("children") or []:
+            yield from _walk_session_nodes(child)
+
+
+def _lesson_id_in_session(obj, page_url: str) -> str:
+    """Lezione della scheda di questo corso. Vuoto se non si distingue."""
+    if not isinstance(obj, dict):
+        return ""
+    page_cid = _course_id_from_url(page_url)
+    best = None
+    for window in obj.get("windows") or []:
+        if not isinstance(window, dict):
+            continue
+        tabs = window.get("tabs") or []
+        try:
+            selected = int(window.get("selected") or 0)
+        except Exception:
+            selected = 0
+        for index, tab in enumerate(tabs):
+            if not isinstance(tab, dict):
+                continue
+            entries = tab.get("entries") or []
+            try:
+                current = int(tab.get("index") or 0)
+            except Exception:
+                current = 0
+            if entries and 0 < current <= len(entries):
+                entry = entries[current - 1]
+            elif entries:
+                entry = entries[-1]
+            else:
+                entry = {}
+            if not isinstance(entry, dict):
+                continue
+            nodes = list(_walk_session_nodes(entry))
+            urls = [str(node.get("url") or "") for node in nodes]
+            cids = [cid for cid in (_course_id_from_url(url) for url in urls) if cid]
+            if page_cid:
+                if page_cid not in cids:
+                    continue
+            elif not any(_url_looks_like_course(url) for url in urls):
+                continue
+            lids = []
+            for url in urls:
+                lid = _lesson_id_from_url(url)
+                if lid and lid not in lids:
+                    lids.append(lid)
+            if not lids:
+                continue
+            try:
+                accessed = int(tab.get("lastAccessed") or 0)
+            except Exception:
+                accessed = 0
+            rank = (1 if (index + 1) == selected else 0, accessed)
+            item = (rank, lids[-1])
+            if best is None or item[0] > best[0]:
+                best = item
+    return best[1] if best else ""
+
+
+def _firefox_open_lesson_id(page_url: str) -> str:
+    """Id lezione nella scheda Firefox di questo corso. Non legge i cookie."""
+    files = []
+    for profile in _firefox_profile_dirs():
+        for rel in (
+            "sessionstore.jsonlz4",
+            os.path.join("sessionstore-backups", "recovery.jsonlz4"),
+        ):
+            path = os.path.join(profile, rel)
+            if os.path.isfile(path):
+                files.append(path)
+    files.sort(
+        key=lambda path: os.path.getmtime(path) if os.path.isfile(path) else 0,
+        reverse=True,
+    )
+    for path in files:
+        obj = _read_firefox_session_object(path)
+        lid = _lesson_id_in_session(obj, page_url)
+        if lid:
+            return lid
+    return ""
+
+
+def _resolve_one_lesson(page_url: str, opener, lid: str, should_abort=None) -> dict:
+    """Una lezione sola. DRM resta rifiutato. Non prova le altre."""
+    if _download_abort(should_abort):
+        return {"cancelled": True}
+    sso_url = urllib.parse.urljoin(page_url, "sso.php")
+    post = urllib.parse.urlencode({"lessonid": lid}).encode("ascii")
+    code, body, _final = _fetch_with_jar(
+        opener,
+        sso_url,
+        data=post,
+        referer=page_url,
+        ajax=True,
+        limit=100000,
+        accept="application/json, text/javascript, */*; q=0.01",
+    )
+    if code != 200 or not body:
+        return {}
+    try:
+        payload = json.loads(body.decode("utf-8", "replace"))
+    except Exception:
+        return {}
+    if not isinstance(payload, dict) or not payload.get("success"):
+        return {}
+    media_page = str(payload.get("url") or "").strip()
+    title = re.sub(r"\s+", " ", str(payload.get("title") or "")).strip()[:180]
+    if media_page.startswith("//"):
+        media_page = "https:" + media_page
+    if not media_page.startswith("http"):
+        return {}
+    if _download_abort(should_abort):
+        return {"cancelled": True}
+    code, body, final = _fetch_with_jar(
+        opener,
+        media_page,
+        referer=page_url,
+        limit=500000,
+        accept="text/html,application/xhtml+xml,*/*",
+    )
+    page_text = body.decode("utf-8", "replace")
+    referer = _safe_referer(final, page_url)
+    if _html_marks_drm(page_text):
+        return {"drm": True, "course": True, "title": title}
+    found = _clear_stream_from_html(page_text, referer, opener)
+    if found.get("drm"):
+        return {"drm": True, "course": True, "title": title}
+    if found.get("media_url"):
+        found["course"] = True
+        found["title"] = title
+        found["referer"] = referer
+        return found
+    if title:
+        return {"course": True, "title": title}
+    return {}
+
+
+def _resolve_course_media(page_url: str, html: str, opener, should_abort=None) -> dict:
+    """Dalla pagina del corso al video chiaro della lezione aperta.
+
+    Più lezioni e nessuna scheda riconoscibile: non si prende la prima.
+    Dict con media_url, drm, ambiguous o course.
+    """
+    if _download_abort(should_abort):
+        return {"course": True, "cancelled": True}
+    text = html or ""
+    low = text.lower()
+    course = (
+        _url_looks_like_course(page_url)
+        or "play-lesson" in low
+        or "hls.js" in low
+        or "hls.min.js" in low
+        or ".m3u8" in low
+        or "<video" in low
+    )
+    if not course:
+        return {}
+    cards = _lesson_cards(text)
+    known = {card["id"] for card in cards}
+    found = _clear_stream_from_html(text, page_url, opener)
+    if found.get("drm"):
+        found["course"] = True
+        return found
+    if found.get("media_url") and len(cards) <= 1:
+        found["course"] = True
+        return found
+    if not cards and "play-lesson" not in low and "sso.php" not in low:
+        return {"course": True}
+    pasted = _lesson_id_from_url(page_url)
+    chosen = ""
+    if pasted and (not known or pasted in known):
+        chosen = pasted
+    if not chosen:
+        opened = _firefox_open_lesson_id(page_url)
+        if opened and (not known or opened in known):
+            chosen = opened
+    if not chosen:
+        chosen = _marked_lesson_id(text, known)
+    if not chosen:
+        chosen = _player_lesson_id(text, known)
+    if not chosen:
+        chosen = _single_clear_lesson_id(cards)
+    if not chosen:
+        if len(cards) > 1:
+            return {
+                "course": True,
+                "ambiguous": True,
+                "message": _course_many_lessons_message(
+                    _titles_for_many_lessons(cards)
+                ),
+            }
+        return {"course": True}
+    if _download_abort(should_abort):
+        return {"course": True, "cancelled": True}
+    one = _resolve_one_lesson(page_url, opener, chosen, should_abort)
+    if one.get("cancelled"):
+        return {"course": True, "cancelled": True}
+    if one.get("drm") or one.get("media_url"):
+        one["course"] = True
+        return one
+    return {"course": True}
+
+
+def _course_result(url: str, message: str) -> dict:
+    return {
+        "ok": False,
+        "path": "",
+        "error": message,
+        "url": url,
+        "needs_browser_login": False,
+    }
+
+
+def _empty_server_message(text: str) -> bool:
+    """Vero solo per «Risposta vuota dal server». Le altre frasi restano."""
+    low = (text or "").lower()
+    if "risposta vuota" in low:
+        return True
+    return "server" in low and "vuot" in low
+
+
+def course_page_url(url: str) -> bool:
+    """Pagina di un corso: non un file diretto e non una playlist HLS o DASH."""
+    u = (url or "").strip()
+    if not (u.lower().startswith("http://") or u.lower().startswith("https://")):
+        return False
+    if is_likely_direct_media_url(u) or is_stream_manifest_url(u):
+        return False
+    return _url_looks_like_course(u)
+
+
+def materialize_course_page(
+    url: str, timeout: int = 90, on_progress=None, should_abort=None
+):
+    """None se l'indirizzo non è una pagina di corso.
+
+    Con la sessione Firefox già autorizzata, lo stesso download di
+    «Tutto sull'audio/video». Senza sessione: COURSE_SESSION_MISSING.
+    Un flusso DRM resta DRM_CLOSED_MESSAGE.
+    Non restituisce «Risposta vuota dal server».
+    """
+    u = (url or "").strip()
+    if not course_page_url(u):
+        return None
+    if url_is_drm_service(u):
+        return _course_result(u, DRM_CLOSED_MESSAGE)
+    course = _materialize_firefox_course(
+        u, timeout=timeout, on_progress=on_progress, should_abort=should_abort
+    )
+    if not isinstance(course, dict):
+        return _course_result(u, COURSE_SESSION_MISSING)
+    if course.get("cancelled"):
+        return course
+    if course.get("ok"):
+        return course
+    err = course.get("error") or ""
+    if err == DOWNLOAD_CANCELLED_MESSAGE or err.startswith(COURSE_MANY_LESSONS):
+        return course
+    if error_is_drm(err):
+        course = dict(course)
+        course["error"] = DRM_CLOSED_MESSAGE
+        return course
+    if not err or _empty_server_message(err):
+        course = dict(course)
+        course["error"] = COURSE_SESSION_MISSING
+    return course
+
+
+def _materialize_firefox_course(
+    url: str, timeout: int = 90, on_progress=None, should_abort=None
+):
+    """None se va tenuto l'errore di oggi. Altrimenti il risultato del download."""
+    if _download_abort(should_abort):
+        return _cancelled_result(url)
+    host = _url_host(url)
+    bundle = _firefox_cookie_bundle(host)
+    state = bundle.get("state") or "missing"
+    if state == "no-host-cookie":
+        return None
+    if state != "ok":
+        return _course_result(url, COURSE_SESSION_MISSING)
+    cookie_path = ""
+    try:
+        if _download_abort(should_abort):
+            return _cancelled_result(url)
+        jar = _jar_from_cookies(bundle.get("cookies") or [])
+        opener = _opener_for_jar(jar)
+        code, body, final = _fetch_with_jar(
+            opener,
+            url,
+            referer=url,
+            limit=700000,
+            accept="text/html,application/xhtml+xml,*/*",
+        )
+        if _download_abort(should_abort):
+            return _cancelled_result(url)
+        if not body.strip() or _body_auth_expired(body, final):
+            return _course_result(url, COURSE_SESSION_MISSING)
+        resolved = _resolve_course_media(
+            url, body.decode("utf-8", "replace"), opener, should_abort
+        )
+        if resolved.get("cancelled") or _download_abort(should_abort):
+            return _cancelled_result(url)
+        if not resolved or not resolved.get("course"):
+            return None
+        if resolved.get("ambiguous"):
+            return _course_result(
+                url, resolved.get("message") or COURSE_MANY_LESSONS
+            )
+        if resolved.get("drm"):
+            return _course_result(url, DRM_CLOSED_MESSAGE)
+        media = (resolved.get("media_url") or "").strip()
+        if not media:
+            return _course_result(url, COURSE_SESSION_MISSING)
+        extra = _rows_from_jar(jar, host)
+        merged = {}
+        for row in list(bundle.get("cookies") or []) + extra:
+            key = (
+                str(row.get("host") or "").lower(),
+                str(row.get("path") or "/"),
+                str(row.get("name") or ""),
+            )
+            merged[key] = row
+        cookie_path = _write_netscape_cookie_file(list(merged.values()))
+        referer = _safe_referer(resolved.get("referer") or "", url)
+        return _materialize_via_ytdlp(
+            media,
+            timeout=max(timeout, 900),
+            on_progress=on_progress,
+            browser="firefox",
+            referer=referer,
+            cookie_file=cookie_path,
+            page_url=url,
+            title_hint=resolved.get("title") or "",
+            should_abort=should_abort,
+        )
+    except Exception:
+        if _download_abort(should_abort):
+            return _cancelled_result(url)
+        return _course_result(url, COURSE_SESSION_MISSING)
+    finally:
+        _delete_temp_file(cookie_path)
+
 
 def materialize_media_from_url(
-    url: str, timeout: int = 90, on_progress=None, browser: str = ""
+    url: str,
+    timeout: int = 90,
+    on_progress=None,
+    browser: str = "",
+    should_abort=None,
 ) -> dict:
     """Scarica audio/video da URL http(s) su file temp. Dict: ok, path, error, url.
 
     - Link diretti (.mp4, .mp3, …): download HTTP.
     - Pagine (YouTube, RaiPlay Sound, …): yt-dlp, se installato.
     - browser: id già autorizzato. I cookie restano sul PC di chi usa RTAD.
+    - Pagina di un corso con Firefox autorizzato: si leggono anche i cookie
+      della sessione aperta, si cerca il video chiaro e si scarica quello.
     Un flusso DRM non si scarica, nemmeno con i cookie.
     """
     out = {
@@ -4929,14 +6263,23 @@ def materialize_media_from_url(
     if url_is_drm_service(u):
         out["error"] = DRM_CLOSED_MESSAGE
         return out
+    if _download_abort(should_abort):
+        return _cancelled_result(u)
 
     direct = is_likely_direct_media_url(u)
+    if browser == "firefox" and course_page_url(u):
+        course = materialize_course_page(
+            u, timeout=timeout, on_progress=on_progress, should_abort=should_abort
+        )
+        if course is not None:
+            return course
     if is_stream_manifest_url(u) or (is_page_media_url(u) and not direct):
         return _materialize_via_ytdlp(
             u,
             timeout=max(timeout, 900),
             on_progress=on_progress,
             browser=browser,
+            should_abort=should_abort,
         )
 
     _emit_progress(on_progress, 5, "Download file diretto…")
@@ -4951,7 +6294,11 @@ def materialize_media_from_url(
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             ctype = resp.headers.get("Content-Type", "") or ""
-            data = resp.read(MAX_MEDIA_BYTES + 1)
+            data, stopped = _read_response_limited(
+                resp, MAX_MEDIA_BYTES + 1, should_abort
+            )
+            if stopped:
+                return _cancelled_result(u)
             final_url = resp.geturl() or u
     except urllib.error.HTTPError as e:
         if e.code in (401, 403) and not direct and not browser:
@@ -4964,6 +6311,7 @@ def materialize_media_from_url(
                 timeout=max(timeout, 900),
                 on_progress=on_progress,
                 browser=browser,
+                should_abort=should_abort,
             )
         out["error"] = f"HTTP {e.code}: download media non riuscito."
         return out
@@ -4974,11 +6322,15 @@ def materialize_media_from_url(
                 timeout=max(timeout, 900),
                 on_progress=on_progress,
                 browser=browser,
+                should_abort=should_abort,
             )
         out["error"] = f"Download non riuscito: {e}"
         return out
 
     if not data:
+        if course_page_url(u):
+            out["error"] = COURSE_SESSION_MISSING
+            return out
         out["error"] = "Risposta vuota dal server."
         return out
     if len(data) > MAX_MEDIA_BYTES:
@@ -5015,6 +6367,7 @@ def materialize_media_from_url(
             on_progress=on_progress,
             browser=browser,
             referer=referer,
+            should_abort=should_abort,
         )
 
     ext = _sniff_media_ext(data, ctype, final_url)
@@ -5025,9 +6378,12 @@ def materialize_media_from_url(
                 timeout=max(timeout, 900),
                 on_progress=on_progress,
                 browser=browser,
+                should_abort=should_abort,
             )
         out["error"] = "Formato audio/video non riconosciuto dall'URL."
         return out
+    if _download_abort(should_abort):
+        return _cancelled_result(u)
     saved = _save_media_temp(data, ext)
     if not saved.get("ok"):
         out["error"] = saved.get("error") or "Salvataggio media non riuscito."

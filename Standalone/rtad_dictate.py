@@ -100,6 +100,7 @@ MSG_QUIET_OUT = (
 MSG_HEAR = "Sento la voce."
 MSG_LATE = "Il testo arriva con un po' di ritardo."
 MSG_GAP = "Un tratto non è stato letto."
+MSG_AUDIO_KEPT = "Il testo è arrivato in fondo. L'audio resta finché non salvi."
 MSG_SAVED = "Testo salvato: {name}"
 MSG_SAVED_PARTIAL = (
     "Testo salvato fin qui: {name}. Sta ancora scrivendo. "
@@ -282,6 +283,41 @@ def format_clock(seconds) -> str:
     return f"{minutes:02d}:{secs:02d}"
 
 
+def missed_stretch(start, end) -> str:
+    """Un tratto saltato, con l'orario vero. Non si inventa il parlato."""
+    return (
+        f"Da {format_clock(start)} a {format_clock(end)} "
+        "questo tratto non è stato scritto."
+    )
+
+
+def remember_stretch(lines, line) -> list:
+    """Il tratto nuovo va in fondo. Quelli di prima restano, nello stesso ordine."""
+    kept = []
+    for item in lines or ():
+        item = str(item or "").strip()
+        if item and item not in kept:
+            kept.append(item)
+    line = str(line or "").strip()
+    if line and line not in kept:
+        kept.append(line)
+    return kept
+
+
+def attach_stretches(phrase, stretches) -> str:
+    """Lo Stato dice ogni tratto non scritto. Se non ce n'è, la frase resta com'è."""
+    lines = [str(item).strip() for item in (stretches or ()) if str(item or "").strip()]
+    phrase = (phrase or "").strip()
+    if not lines:
+        return phrase
+    block = " ".join(lines)
+    if not phrase or phrase in lines or phrase == block:
+        return block
+    if block in phrase:
+        return phrase
+    return f"{phrase} {block}"
+
+
 def alignment_phrase(done_sec, total_sec) -> str:
     """Quanto testo è già scritto, rispetto all'audio ascoltato."""
     try:
@@ -338,6 +374,27 @@ def same_phrase(left: str, right: str) -> bool:
     if len(wa) < 3 or len(wb) < 3:
         return False
     return len(wa & wb) / len(wa | wb) >= 0.75
+
+
+def repeated_only(previous: str, new: str) -> bool:
+    """Il testo nuovo non aggiunge parole: è la stessa frase, o la stessa allucinazione.
+
+    Il confine di parole vere resta a trim_overlap. Qui si riconosce solo la copia,
+    quella che non va usata come coda per il tratto dopo.
+    """
+    old = _plain(previous)
+    fresh = _plain(new)
+    if not old or not fresh:
+        return False
+    old_words = set(old.split())
+    fresh_words = [word for word in fresh.split() if word]
+    if not fresh_words:
+        return False
+    if any(word not in old_words for word in fresh_words):
+        return False
+    if fresh == old or fresh in old or old in fresh:
+        return True
+    return same_phrase(old, fresh)
 
 
 def collapse_repeats(text: str) -> str:
@@ -556,7 +613,11 @@ def prompt_tail(text: str, limit: int = 120) -> str:
 
 
 def append_phrase(body: str, phrase: str, gap_sec: float, stamp: float, mark: bool) -> str:
-    phrase = keep_phrase(phrase)
+    # keep_phrase rimette tutto su una riga: un a capo già deciso dalle pause si perde.
+    if "\n" in (phrase or ""):
+        phrase = keep_paragraphs(phrase)
+    else:
+        phrase = keep_phrase(phrase)
     if not phrase:
         return body or ""
     new_para = (not body) or float(gap_sec or 0) >= _GAP_SEC
@@ -1931,6 +1992,8 @@ class DictateSession:
         self.mute_event = threading.Event()
         self.thread = None
         self._prompt = ""
+        self._echo = ""
+        self._para_break = False
         self._last_end = 0.0
         self._heard = False
         self._quiet_said = False
@@ -1992,6 +2055,7 @@ class DictateSession:
         server = None
         reader = None
         failed = False
+        wrote_all = False
         voice = bool(self.replay or not self.render)
         try:
             if self.replay:
@@ -2072,9 +2136,14 @@ class DictateSession:
                 failed = True
                 self._emit("error", message=err)
                 return
-            if self._write_slices(server, tape) and not self._abort:
-                self._complete = True
-                clear_unfinished()
+            wrote_all = bool(self._write_slices(server, tape) and not self._abort)
+            if wrote_all and not self._abort:
+                save_unfinished(tape.snapshot())
+                if self._abort:
+                    clear_unfinished()
+                    wrote_all = False
+                else:
+                    self._complete = True
         finally:
             self.stop_event.set()
             if reader:
@@ -2082,7 +2151,13 @@ class DictateSession:
             if server:
                 server.stop()
             if not failed:
-                self._emit("stopped", heard=self._heard, replay=bool(self.replay))
+                kept = bool(wrote_all and os.path.isfile(unfinished_path()))
+                self._emit(
+                    "stopped",
+                    heard=self._heard,
+                    replay=bool(self.replay),
+                    audio_kept=kept,
+                )
 
     def _reader(self, tape) -> None:
         try:
@@ -2174,13 +2249,16 @@ class DictateSession:
                 continue
             start = max(0, covered - _OVERLAP) if covered else 0
             samples = tape.slice(start, end)
+            slice_start = covered / float(_RATE)
+            slice_end = end / float(_RATE)
             if not self.replay and _rms(samples) < 0.004:
                 covered = end
                 self._quiet_said = True
                 self._emit("status", message=self._quiet_message(end), speak=False)
+                self._mark_unwritten(slice_start, slice_end)
                 self._report_progress(covered, len(tape), speak=False)
                 continue
-            self._send_slice(server, covered / float(_RATE), samples)
+            self._send_slice(server, slice_start, slice_end, samples)
             covered = end
             self._report_progress(
                 covered,
@@ -2196,8 +2274,55 @@ class DictateSession:
         pattern = MSG_QUIET_OUT if self.render else MSG_QUIET_MIC
         return pattern.format(clock=clock)
 
-    def _send_slice(self, server, stamp, samples) -> None:
+    def _mark_unwritten(self, start, end) -> None:
+        """Una riga nel testo, e la stessa frase a voce. Non si inventa il parlato."""
+        try:
+            start_f = max(0.0, float(start or 0))
+            end_f = max(start_f, float(end or 0))
+        except (TypeError, ValueError):
+            return
+        if end_f - start_f < 0.2:
+            return
+        self._para_break = True
+        self._emit(
+            "phrase",
+            text=missed_stretch(start_f, end_f),
+            gap=_GAP_SEC,
+            stamp=start_f,
+            exact=True,
+            speak=True,
+        )
+
+    def _only_repeat(self, text: str) -> bool:
+        if repeated_only(self._prompt, text):
+            return True
+        return bool(self._echo) and repeated_only(self._echo, text)
+
+    def _drop_hallucination_tail(self, text: str) -> None:
+        """La copia non resta come coda: il tratto dopo non viene inghiottito."""
+        if self._prompt and repeated_only(self._prompt, text):
+            self._echo = self._prompt
+        elif not self._echo:
+            tail = prompt_tail(text, 120)
+            if tail:
+                self._echo = tail
+        self._prompt = ""
+
+    def _remember_tail(self, text: str) -> None:
+        tail = prompt_tail(text, 120)
+        junk_tail = (self._prompt and repeated_only(self._prompt, tail)) or (
+            self._echo and repeated_only(self._echo, tail)
+        )
+        if junk_tail:
+            if self._prompt and repeated_only(self._prompt, tail):
+                self._echo = self._prompt
+            self._prompt = ""
+            return
+        self._prompt = tail
+
+    def _send_slice(self, server, stamp, end, samples) -> None:
         if not samples:
+            self._mark_unwritten(stamp, end)
             return
         audio = normalize_speech(samples)
         prompt = build_prompt(self.words, self._prompt)
@@ -2216,13 +2341,9 @@ class DictateSession:
                 text = paused
         text = strip_hint(self.words, text)
         if not text:
-            if _rms(samples) >= 0.02:
-                self._emit(
-                    "status",
-                    message=MSG_GAP + " Da " + format_clock(stamp) + ".",
-                    speak=bool(self.stop_event.is_set() or self.replay),
-                )
+            self._mark_unwritten(stamp, end)
             return
+        raw = text
         if self.pauses and "\n" in text:
             blocks = text.split("\n")
             blocks[0] = trim_overlap(self._prompt, blocks[0])
@@ -2230,13 +2351,20 @@ class DictateSession:
         else:
             text = keep_phrase(trim_overlap(self._prompt, text))
         if not text:
+            if self._only_repeat(raw):
+                self._drop_hallucination_tail(raw)
+            self._mark_unwritten(stamp, end)
             return
-        if same_phrase(text, self._prompt) and len(_plain(text)) <= len(_plain(self._prompt)) + 8:
+        if self._only_repeat(text):
+            self._drop_hallucination_tail(text)
+            self._mark_unwritten(stamp, end)
             return
         self._heard = True
         text = apply_fixes(self.words, text)
-        self._prompt = prompt_tail(text, 120)
-        self._emit("phrase", text=text, gap=0.2, stamp=stamp, pending=0)
+        self._remember_tail(text)
+        gap = _GAP_SEC if self._para_break else 0.2
+        self._para_break = False
+        self._emit("phrase", text=text, gap=gap, stamp=stamp, pending=0)
 
     def _report_progress(self, covered: int, total: int, speak: bool) -> None:
         now = time.time()
@@ -2733,6 +2861,7 @@ class _DictateDialog:
                 self._writing = False
                 self._phrase = MSG_WAIT
                 self._spoken = ""
+                self._missed = []
                 self._clock = 0.0
                 self._clock_on = False
                 self._continue_clock = False
@@ -2869,6 +2998,13 @@ class _DictateDialog:
                 self.Bind(wx.EVT_CHAR_HOOK, self._on_key)
                 self.Bind(wx.EVT_KEY_UP, self._on_key_up)
                 self.Bind(wx.EVT_CLOSE, self._close)
+                self._last_focus_ctrl = None
+                self._return_insert = None
+                self._dictate_had_deactivate = False
+                self._dictate_restoring_focus = False
+                self.Bind(wx.EVT_ACTIVATE, self._on_activate)
+                self.Bind(wx.EVT_ICONIZE, self._on_iconize)
+                self.Bind(wx.EVT_CHILD_FOCUS, self._on_child_focus)
                 self._buttons()
                 self._restore_draft()
                 self.timer = wx.Timer(self)
@@ -3005,20 +3141,24 @@ class _DictateDialog:
                 self.language.Enable(not busy)
                 self.precision.Enable(not busy)
 
+            def _remember_stretch(self, line: str) -> None:
+                self._missed = remember_stretch(getattr(self, "_missed", ()), line)
+
             def _say(self, phrase: str, speak: bool = True) -> None:
                 self._phrase = phrase
                 self._paint()
-                if speak and phrase and phrase != self._spoken:
-                    self._spoken = phrase
-                    self.speaker(phrase)
+                sentence = attach_stretches(phrase, getattr(self, "_missed", ()))
+                if speak and sentence and sentence != self._spoken:
+                    self._spoken = sentence
+                    self.speaker(sentence)
 
             def _paint(self) -> None:
-                if self._clock_on and self._phrase in (
+                phrase = self._phrase
+                if self._clock_on and phrase in (
                     MSG_LISTEN_MIC, MSG_LISTEN_OUT, MSG_RESUME_MIC, MSG_RESUME_OUT, MSG_HEAR,
                 ):
-                    shown = f"{self._phrase} {format_clock(self._clock)}."
-                else:
-                    shown = self._phrase
+                    phrase = f"{phrase} {format_clock(self._clock)}."
+                shown = attach_stretches(phrase, getattr(self, "_missed", ()))
                 if self.status.GetLabel() != shown:
                     self.status.SetLabel(shown)
                     self.Layout()
@@ -3043,6 +3183,34 @@ class _DictateDialog:
                 )
                 if body == self.text.GetValue():
                     return
+                point = self.text.GetInsertionPoint()
+                end = self.text.GetLastPosition()
+                self._writing = True
+                try:
+                    self.text.ChangeValue(body)
+                except Exception:
+                    self.text.SetValue(body)
+                self._writing = False
+                self._dirty = True
+                if point != end:
+                    try:
+                        self.text.SetInsertionPoint(min(point, self.text.GetLastPosition()))
+                    except Exception:
+                        pass
+                else:
+                    self.text.SetInsertionPointEnd()
+                save_draft(body)
+
+            def _append_exact(self, line: str) -> None:
+                """Una riga intera, senza timbro e senza incollarla alla frase prima."""
+                line = (line or "").strip()
+                if not line:
+                    return
+                body = self.text.GetValue()
+                if body.strip():
+                    body = body.rstrip() + "\n" + line
+                else:
+                    body = line
                 point = self.text.GetInsertionPoint()
                 end = self.text.GetLastPosition()
                 self._writing = True
@@ -3105,6 +3273,8 @@ class _DictateDialog:
                 self._replaying = True
                 self._listening = True
                 self._paused = False
+                self._audio_kept_said = False
+                self._missed = []
                 self._buttons()
                 self._say(MSG_REPLAYING)
                 session = DictateSession(
@@ -3176,11 +3346,13 @@ class _DictateDialog:
                         return
                 self._paused = False
                 self._listening = True
+                self._audio_kept_said = False
                 if self.text.GetValue().strip():
                     self._continue_clock = True
                     if self._resume_clock:
                         self._clock = self._resume_clock
                 else:
+                    self._missed = []
                     self._continue_clock = False
                     self._clock = 0.0
                     self._resume_clock = 0.0
@@ -3249,8 +3421,15 @@ class _DictateDialog:
                     self._buttons()
                     return
                 if kind == "phrase":
+                    text = event.get("text") or ""
+                    if event.get("exact"):
+                        self._append_exact(text)
+                        if text.strip():
+                            self._remember_stretch(text)
+                            self._say(text, speak=bool(event.get("speak", True)))
+                        return
                     self._append(
-                        event.get("text") or "",
+                        text,
                         float(event.get("gap") or 0),
                         float(event.get("stamp") or 0),
                     )
@@ -3272,15 +3451,27 @@ class _DictateDialog:
                         pass
                     self._buttons()
                     if replaying:
-                        clear_unfinished()
                         save_draft(self.text.GetValue())
                         self._dirty = bool(self.text.GetValue().strip())
                         self._say(MSG_REPLAY_DONE)
+                        self._note_audio_kept(event)
                         return
                     if finishing:
                         self._finish_choice(choice)
+                        self._note_audio_kept(event)
                         return
+                    self._note_audio_kept(event)
                     return
+
+            def _note_audio_kept(self, event) -> None:
+                if not event.get("audio_kept"):
+                    return
+                if not os.path.isfile(unfinished_path()):
+                    return
+                if getattr(self, "_audio_kept_said", False):
+                    return
+                self._audio_kept_said = True
+                self._say(MSG_AUDIO_KEPT)
 
             def _finish_listen(self, phrase: str) -> None:
                 self._listening = False
@@ -3399,6 +3590,7 @@ class _DictateDialog:
                 self._say(MSG_FINISH)
 
             def _wipe(self) -> None:
+                self._missed = []
                 self._writing = True
                 self.text.SetValue("")
                 self._writing = False
@@ -3445,6 +3637,8 @@ class _DictateDialog:
                 self._saved_text = body
                 self._dirty = False
                 save_draft("")
+                if not (self._listening or self._finishing or self._replaying):
+                    clear_unfinished()
                 saved = os.path.basename(path)
                 if speak:
                     if self._listening or self._finishing or self._replaying:
@@ -3486,6 +3680,7 @@ class _DictateDialog:
                 save_draft("")
                 save_base("")
                 clear_unfinished()
+                self._missed = []
                 if self.session:
                     self.session.set_prompt("")
                 self._say(MSG_CLEARED)
@@ -3565,7 +3760,9 @@ class _DictateDialog:
                 if shielded:
                     self._shield()
                 self.speaker(phrase)
-                self._spoken = self._phrase
+                self._spoken = attach_stretches(
+                    self._phrase, getattr(self, "_missed", ())
+                )
                 if shielded:
                     wx.CallLater(2500, self._unshield)
 
@@ -3599,16 +3796,159 @@ class _DictateDialog:
                 self._spoken = ""
                 self._speak_status(phrase)
 
+            def _real_focus(self, ctrl) -> bool:
+                """Controllo della finestra. Pannello e cornice no: NVDA dice «riquadro»."""
+                if ctrl is None or ctrl is self:
+                    return False
+                try:
+                    if ctrl.GetTopLevelParent() is not self:
+                        return False
+                except Exception:
+                    return False
+                return not isinstance(ctrl, (wx.Frame, wx.Panel, wx.StaticText, wx.Gauge))
+
+            def _remember_focus(self, ctrl=None) -> None:
+                """Tiene l'ultimo controllo vero. Il riquadro non lo sostituisce."""
+                if ctrl is None:
+                    try:
+                        ctrl = self.FindFocus()
+                    except Exception:
+                        ctrl = None
+                if not self._real_focus(ctrl):
+                    return
+                self._last_focus_ctrl = ctrl
+                if ctrl is self.text:
+                    try:
+                        self._return_insert = int(self.text.GetInsertionPoint())
+                    except Exception:
+                        pass
+
+            def _focus_target(self):
+                ctrl = getattr(self, "_last_focus_ctrl", None)
+                if not self._real_focus(ctrl):
+                    return self.text
+                try:
+                    if not ctrl.IsEnabled():
+                        return self.text
+                except Exception:
+                    return self.text
+                return ctrl
+
+            def _on_child_focus(self, event) -> None:
+                if not getattr(self, "_dictate_restoring_focus", False):
+                    ctrl = None
+                    try:
+                        ctrl = event.GetWindow()
+                    except Exception:
+                        ctrl = None
+                    self._remember_focus(ctrl)
+                event.Skip()
+
+            def _kick_dictate_caret(self, ctrl) -> None:
+                """Secondo passaggio: dopo Alt+Tab le frecce a volte restano mute."""
+                try:
+                    if self.IsIconized() or not self.IsShown() or getattr(self, "_closing", False):
+                        return
+                    if not self._real_focus(ctrl):
+                        return
+                    ctrl.SetFocus()
+                    if ctrl is not self.text:
+                        return
+                    end = self.text.GetLastPosition()
+                    pos = self.text.GetInsertionPoint()
+                    saved = getattr(self, "_return_insert", None)
+                    if self._last_focus_ctrl is self.text and isinstance(saved, int):
+                        pos = saved
+                    pos = max(0, min(int(pos or 0), end))
+                    self.text.SetInsertionPoint(pos)
+                    self.text.SetSelection(pos, pos)
+                    try:
+                        self.text.ShowPosition(pos)
+                    except Exception:
+                        pass
+                except Exception:
+                    pass
+
+            def _restore_dictate_focus(self) -> None:
+                """Dopo Alt+Tab o iconizza: sul controllo vero, non sul riquadro.
+
+                Non si chiama Raise, né SetFocus sulla finestra: il pannello
+                prende il focus e NVDA dice «riquadro». Tab da lì non entra.
+                """
+                if getattr(self, "_dictate_restoring_focus", False):
+                    return
+                self._dictate_restoring_focus = True
+                try:
+                    if getattr(self, "_asking", False) or getattr(self, "_closing", False):
+                        self._dictate_had_deactivate = True
+                        return
+                    if not self.IsShown() or self.IsIconized():
+                        self._dictate_had_deactivate = True
+                        return
+                    try:
+                        active = wx.GetActiveWindow()
+                    except Exception:
+                        active = None
+                    if active is not None and active is not self:
+                        self._dictate_had_deactivate = True
+                        return
+                    ctrl = self._focus_target()
+                    try:
+                        ctrl.SetFocus()
+                    except Exception:
+                        try:
+                            self.text.SetFocus()
+                            ctrl = self.text
+                        except Exception:
+                            return
+                    wx.CallLater(50, self._kick_dictate_caret, ctrl)
+                except Exception:
+                    pass
+                finally:
+                    def _clear_restore_guard():
+                        self._dictate_restoring_focus = False
+
+                    try:
+                        wx.CallLater(250, _clear_restore_guard)
+                    except Exception:
+                        self._dictate_restoring_focus = False
+
+            def _on_activate(self, event) -> None:
+                if event.GetActive():
+                    if getattr(self, "_dictate_restoring_focus", False):
+                        event.Skip()
+                        return
+                    if getattr(self, "_dictate_had_deactivate", False):
+                        self._dictate_had_deactivate = False
+                        wx.CallLater(100, self._restore_dictate_focus)
+                else:
+                    self._dictate_had_deactivate = True
+                    self._remember_focus()
+                event.Skip()
+
+            def _on_iconize(self, event) -> None:
+                if event.IsIconized():
+                    self._remember_focus()
+                else:
+                    wx.CallLater(220, self._restore_dictate_focus)
+                event.Skip()
+
             def _on_key(self, event) -> None:
                 code = event.GetKeyCode()
                 mods = event.GetModifiers()
                 control = bool(mods & wx.MOD_CONTROL)
                 alt = bool(mods & wx.MOD_ALT) and not control
                 if code == wx.WXK_TAB and not alt and not control:
+                    current = wx.Window.FindFocus() or self
+                    if not self._real_focus(current):
+                        try:
+                            self._focus_target().SetFocus()
+                        except Exception:
+                            pass
+                        return
                     flags = wx.NavigationKeyEvent.IsForward
                     if event.ShiftDown():
                         flags = wx.NavigationKeyEvent.IsBackward
-                    current = wx.Window.FindFocus() or self
                     current.Navigate(flags)
                     return
                 if code == wx.WXK_ESCAPE:
@@ -3692,9 +4032,8 @@ class _DictateDialog:
                 session = self.session
                 if session is not None:
                     session._abort = True
-                    if not session._complete:
-                        save_unfinished(session.unfinished_audio())
                 self._halt()
+                clear_unfinished()
                 release_engines()
                 self._remember()
                 self.shutdown()

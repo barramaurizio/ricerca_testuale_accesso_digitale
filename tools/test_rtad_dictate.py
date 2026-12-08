@@ -65,6 +65,10 @@ class TextTests(unittest.TestCase):
         body = d.append_phrase("", "Solo testo", 0, 4, False)
         self.assertEqual(body, "Solo testo")
 
+    def test_append_keeps_pause_newline(self):
+        body = d.append_phrase("Già detto.", "Prima frase.\nDopo la pausa lunga.", 0.2, 6, False)
+        self.assertEqual(body, "Già detto. Prima frase.\nDopo la pausa lunga.")
+
     def test_find_wraps(self):
         text = "spalla e ginocchio, poi ancora la spalla"
         first = d.find_next(text, "spalla", 0)
@@ -126,6 +130,47 @@ class TextTests(unittest.TestCase):
 
     def test_prompt_drops_clock(self):
         self.assertEqual(d.prompt_tail("[00:03] Spalla bassa"), "Spalla bassa")
+
+    def test_missed_stretch_names_the_clock(self):
+        hole = d.missed_stretch(0, 60)
+        self.assertEqual(hole, "Da 00:00 a 01:00 questo tratto non è stato scritto.")
+        self.assertEqual(
+            d.missed_stretch(60, 120),
+            "Da 01:00 a 02:00 questo tratto non è stato scritto.",
+        )
+        body = d.append_phrase(hole, "Il lattato continua.", d._GAP_SEC, 60, False)
+        self.assertEqual(body, hole + "\nIl lattato continua.")
+
+    def test_status_keeps_every_unwritten_stretch(self):
+        first = d.missed_stretch(12 * 60, 13 * 60)
+        second = d.missed_stretch(19 * 60, 20 * 60)
+        kept = d.remember_stretch([], first)
+        kept = d.remember_stretch(kept, second)
+        self.assertEqual(kept, [first, second])
+        self.assertEqual(d.remember_stretch(kept, second), [first, second])
+        both = first + " " + second
+        self.assertEqual(d.attach_stretches(second, kept), both)
+        self.assertEqual(d.attach_stretches("Sento la voce.", []), "Sento la voce.")
+        end = d.MSG_AUDIO_KEPT + " " + both
+        self.assertEqual(d.attach_stretches(d.MSG_AUDIO_KEPT, kept), end)
+        self.assertEqual(d.attach_stretches(end, kept), end)
+
+    def test_new_words_are_not_a_repeated_hallucination(self):
+        junk = ("www.mesmerism.info " * 8).strip()
+        session = d.DictateSession(False, "", "it", None)
+        session._prompt = d.prompt_tail(junk, 120)
+        self.assertTrue(session._only_repeat(junk))
+        lesson = junk + " Il lattato si forma nel muscolo durante lo sforzo."
+        self.assertFalse(session._only_repeat(lesson))
+        self.assertFalse(d.repeated_only(junk, lesson))
+        session._drop_hallucination_tail(junk)
+        self.assertEqual(session._prompt, "")
+        self.assertTrue(session._only_repeat("www.mesmerism.info"))
+        self.assertFalse(session._only_repeat(lesson))
+        session._heard = False
+        session._remember_tail(lesson)
+        self.assertNotEqual(session._prompt, "")
+        self.assertFalse(d.repeated_only(session._echo, session._prompt))
 
     def test_wav_header(self):
         data = d.wav_bytes([0.0, 0.5, -0.5], 16000)

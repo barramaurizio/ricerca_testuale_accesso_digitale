@@ -1,0 +1,1448 @@
+# -*- coding: utf-8 -*-
+"""Editor di testi semplici, come il Blocco note.
+
+Word, RTF e simili restano in sola lettura: una copia va all'app
+predefinita, il file di partenza resta com'è. Modificarli come Word
+viene dopo. L'Installer registra RTAD tra le app; Sempre lo sceglie
+la persona. Portable e Add-on non registrano.
+
+Invio su un file lo apre qui. Un comando si lancia solo con Esegui,
+dopo la conferma: così un .cmd non parte da solo aprendo l'elenco.
+"""
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+import wx
+
+try:
+    import rtad_reading_mark as reading_marks
+except Exception:
+    reading_marks = None
+
+PLAIN_EXT = ".txt"
+OFFICE_READONLY_EXTS = (".docx", ".doc", ".rtf", ".odt")
+_FILENAME_MAX = 255
+_RESERVED = {
+    "CON", "PRN", "AUX", "NUL",
+    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+}
+# Testo semplice. .html resta il lettore di pagina. .rtad.txt resta il resoconto.
+SAVE_EXTS = (
+    ".txt", ".log", ".csv", ".md", ".ini",
+    ".cmd", ".bat", ".ps1", ".json", ".xml", ".py",
+)
+ENCODINGS = (
+    ("utf-8", "UTF-8"),
+    ("utf-8-sig", "UTF-8 con BOM"),
+    ("cp1252", "ANSI (Windows)"),
+    ("utf-16", "UTF-16"),
+)
+EXT_LABELS = (
+    (".txt", "Testo .txt"),
+    (".log", "Registro .log"),
+    (".csv", "Tabella .csv"),
+    (".md", "Markdown .md"),
+    (".ini", "Impostazioni .ini"),
+    (".cmd", "Comandi .cmd"),
+    (".bat", "Batch .bat"),
+    (".ps1", "PowerShell .ps1"),
+    (".json", "JSON .json"),
+    (".xml", "XML .xml"),
+    (".py", "Python .py"),
+)
+RUN_EXTS = (".cmd", ".bat", ".ps1", ".py")
+
+HINT = (
+    "Editor di testo, come il Blocco note. "
+    "Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. "
+    "La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+    "Il nome del file resta entro 255 caratteri. "
+    "Invio su Salva, o un clic, scrive in quella cartella, con la codifica e l'estensione scelte. "
+    "Ctrl+S fa la stessa cosa. "
+    "Invio su Salva con nome, o un clic, porta sul nome: si può cambiare, poi Salva. "
+    "Il file di prima resta com'è. "
+    "Codifica: UTF-8, UTF-8 con BOM, ANSI (Windows), UTF-16. "
+    "Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py. "
+    "Si salva il testo. Invio sul file, in elenco, lo apre qui e non lo lancia. "
+    "Invio su Esegui, o un clic, lancia un comando .cmd, .bat, .ps1, oppure uno script .py. "
+    "Prima chiede. Annulla non lo esegue. Resta aperta la finestra, così leggi l'esito. "
+    "Invio su Copia testo, o un clic, copia il testo. Se c'è una selezione, copia quella. "
+    "Invio su Incolla, o un clic, incolla gli appunti. "
+    "Invio su Cerca, o un clic, oppure Ctrl+F, cerca nel testo. "
+    "Invio su Trova successivo, o un clic, oppure F3, trova la parola dopo. "
+    "Invio su Trova precedente, o un clic, oppure Maiusc+F3, trova la parola prima. "
+    "Invio su Stampa, o un clic, oppure Ctrl+P, manda il testo alla stampante predefinita. "
+    "Puoi scegliere «Microsoft Print to PDF» se serve un PDF. "
+    "I punti di lettura sono quelli del lettore. Ctrl+B ne aggiunge uno, quanti ne vuoi. "
+    "Si possono segnare anche prima di salvare: si scrivono sul file con Salva. "
+    "Se chiudi senza salvare, quelli di questo testo senza nome non restano. "
+    "Ctrl+Maiusc+B torna all'ultimo. "
+    "Nell'elenco, frecce e Invio, oppure un doppio clic, vanno a quel punto. "
+    "Un clic solo seleziona la riga. "
+    "Invio su Elimina punto di lettura, o un clic, toglie quello selezionato. "
+    "Non è il Segnalibro Ctrl+D, che salva un percorso. "
+    "Chiudi, se il testo è cambiato, chiede: Salva e chiudi, Non salvare, oppure Annulla. "
+    "Invio sul pulsante, o un clic. "
+    "Alt+P legge lo Stato. Due volte di seguito lo copia. "
+    "Un clic sull'etichetta Stato fa la stessa cosa."
+)
+OFFICE_HINT = (
+    "Word, RTF e simili restano in sola lettura. "
+    "Invio sul pulsante Apri in sola lettura, o un clic, "
+    "apre una copia con l'app predefinita. "
+    "Il file di partenza resta com'è. "
+    "Modificarli come Word viene dopo."
+)
+DEFAULT_APPS_MSG = (
+    "Apro le impostazioni di Windows per le app predefinite. "
+    "Lì puoi scegliere Ricerca Testuale Accesso Digitale per i testi .txt "
+    "e per i documenti Word e RTF: "
+    "Sempre, oppure Solo una volta da Apri con. "
+    "Il .txt si modifica qui, come nel Blocco note. "
+    "Word, RTF e simili si aprono in sola lettura: il file di partenza resta com'è. "
+    "Modificarli come Word viene dopo. "
+    "Vale per la Standalone installata. Portable e Add-on non registrano l'associazione."
+)
+MSG_STATUS_COPIED = "Stato copiato."
+_ASK = (
+    "Il testo è cambiato. "
+    "Salva e chiudi scrive il file. "
+    "Non salvare chiude senza scrivere. "
+    "Annulla resta qui. "
+    "Invio sul pulsante, o un clic."
+)
+
+_frames = []
+
+
+def is_plain_editable(path: str) -> bool:
+    """Testo semplice da scrivere. I resoconti e la pagina HTML restano nel lettore."""
+    name = os.path.basename(path or "").lower()
+    if name.endswith(".rtad.txt") or name.endswith(".chat.txt"):
+        return False
+    return os.path.splitext(name)[1] in SAVE_EXTS
+
+
+def is_runnable(path: str) -> bool:
+    """Comando o script. Si lancia solo con Esegui, non aprendo il file."""
+    return os.path.splitext(path or "")[1].lower() in RUN_EXTS
+
+
+def find_span(body: str, query: str, start: int, backward: bool):
+    """(posizione, riparte, è la stessa). -1 se la parola non c'è."""
+    body = body or ""
+    query = query or ""
+    if not query:
+        return -1, False, False
+    low = body.lower()
+    needle = query.lower()
+    length = len(body)
+    start = max(0, min(int(start or 0), length))
+    if backward:
+        found = low.rfind(needle, 0, start)
+        if found >= 0:
+            return found, False, False
+        found = low.rfind(needle)
+        if found < 0:
+            return -1, False, False
+        return found, True, found == start
+    found = low.find(needle, start)
+    if found >= 0:
+        return found, False, False
+    if start <= 0:
+        return -1, False, False
+    found = low.find(needle)
+    if found < 0:
+        return -1, False, False
+    return found, True, found + len(needle) == start
+
+
+def run_command(path: str, python_exe: str) -> list:
+    """Argomenti per lanciare il file in una finestra che resta aperta."""
+    ext = os.path.splitext(path or "")[1].lower()
+    if ext in (".cmd", ".bat"):
+        return ["cmd.exe", "/k", path]
+    if ext == ".ps1":
+        return [
+            "powershell.exe",
+            "-NoExit",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            path,
+        ]
+    if ext == ".py":
+        if python_exe == "py":
+            return ["py", "-3", path]
+        return [python_exe, path]
+    return []
+
+
+def marks_dir() -> str:
+    """Stessa cartella dei punti di lettura del lettore."""
+    root = os.path.join(os.path.expanduser("~"), "AppData", "Roaming", "RTAD")
+    try:
+        os.makedirs(root, exist_ok=True)
+    except OSError:
+        pass
+    return root
+
+
+def clamp_filename(name: str) -> tuple:
+    """Nome di Windows, estensione compresa, entro 255. (nome, accorciato)."""
+    raw = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", (name or "").strip())
+    raw = re.sub(r"\s+", " ", raw).strip(" .")
+    if not raw:
+        raw = "Senza nome.txt"
+    stem, ext = os.path.splitext(raw)
+    if not ext or len(ext) > 12 or not re.fullmatch(r"\.[A-Za-z0-9]+", ext):
+        stem = raw
+        ext = ".txt"
+    ext = ext.lower()
+    stem = stem.strip(" .") or "Senza nome"
+    if stem.upper() in _RESERVED:
+        stem = stem + "_"
+    shortened = False
+    if len(stem) + len(ext) > _FILENAME_MAX:
+        room = _FILENAME_MAX - len(ext)
+        stem = stem[:room].rstrip(" .") or "Senza nome"
+        shortened = True
+    return stem + ext, shortened
+
+
+def _prefs_file() -> str:
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    folder = os.path.join(base, "RTAD")
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        pass
+    return os.path.join(folder, "textedit.json")
+
+
+def default_folder() -> str:
+    home = os.path.expanduser("~")
+    docs = os.path.join(home, "Documents")
+    if os.path.isdir(docs):
+        return docs
+    return home
+
+
+def last_folder() -> str:
+    """La cartella dell'ultimo testo salvato qui. Non è quella della dettatura."""
+    try:
+        with open(_prefs_file(), "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        data = {}
+    folder = str((data or {}).get("folder") or "")
+    if folder and os.path.isdir(folder):
+        return folder
+    return default_folder()
+
+
+def remember_folder(path: str) -> None:
+    folder = path if path and os.path.isdir(path) else os.path.dirname(path or "")
+    if not folder or not os.path.isdir(folder):
+        return
+    try:
+        with open(_prefs_file(), "w", encoding="utf-8") as handle:
+            json.dump({"folder": folder}, handle, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
+
+
+def is_office_readonly(path: str) -> bool:
+    ext = os.path.splitext(path or "")[1].lower()
+    return ext in OFFICE_READONLY_EXTS
+
+
+def _normalize_newlines(text: str) -> str:
+    return (text or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def load_plain(path: str):
+    """Testo, codifica da riscrivere, a capo del file."""
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
+        text = raw.decode("utf-16")
+        enc = "utf-16"
+    elif raw.startswith(b"\xef\xbb\xbf"):
+        text = raw.decode("utf-8-sig")
+        enc = "utf-8-sig"
+    else:
+        enc = "utf-8"
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+                enc = "cp1252"
+            except UnicodeDecodeError:
+                text = raw.decode("utf-8", errors="replace")
+                enc = "utf-8"
+    newline = "\r\n" if "\r\n" in text else "\n"
+    return _normalize_newlines(text), enc, newline
+
+
+def encode_plain(text: str, encoding: str, newline: str):
+    """Byte, codifica usata, e se si è passati a UTF-8."""
+    body = _normalize_newlines(text)
+    if newline == "\r\n":
+        body = body.replace("\n", "\r\n")
+    enc = encoding or "utf-8"
+    try:
+        return body.encode(enc), enc, False
+    except UnicodeEncodeError:
+        return body.encode("utf-8"), "utf-8", True
+
+
+def save_plain(path: str, text: str, encoding: str, newline: str):
+    """Scrive il file. (codifica usata, passato a UTF-8)."""
+    data, used, fell_back = encode_plain(text, encoding, newline)
+    folder = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    return used, fell_back
+
+
+def readonly_copy(path: str, folder: str = "") -> str:
+    """Copia in sola lettura. Il file di partenza non si tocca."""
+    dest_dir = folder or os.path.join(tempfile.gettempdir(), "RTAD_sola_lettura")
+    os.makedirs(dest_dir, exist_ok=True)
+    stem, ext = os.path.splitext(os.path.basename(path))
+    dest = os.path.join(dest_dir, f"{stem}-sola-lettura{ext}")
+    if os.path.exists(dest):
+        dest = os.path.join(
+            dest_dir, f"{stem}-sola-lettura-{int(time.time())}{ext}"
+        )
+    shutil.copy2(path, dest)
+    try:
+        os.chmod(dest, stat.S_IREAD)
+    except OSError:
+        pass
+    if sys.platform == "win32":
+        try:
+            ctypes_set = __import__("ctypes").windll.kernel32.SetFileAttributesW
+            ctypes_set(dest, 0x01)
+        except Exception:
+            pass
+    return dest
+
+
+def readonly_sentence(path: str, copy_path: str) -> str:
+    name = os.path.basename(path)
+    return (
+        f"Apro «{name}» in sola lettura con l'app predefinita. "
+        "Il file di partenza resta com'è. "
+        f"La copia è in {copy_path}."
+    )
+
+
+def open_readonly_default(path: str):
+    """Apre la copia. (ok, frase)."""
+    if not path or not os.path.isfile(path):
+        return False, "File non disponibile."
+    try:
+        dest = readonly_copy(path)
+        if sys.platform == "win32":
+            os.startfile(dest)  # noqa: S606 — app predefinita di Windows
+        else:
+            return False, "L'app predefinita si apre su Windows."
+    except Exception as exc:
+        return False, f"Non riesco ad aprire in sola lettura: {exc}"
+    return True, readonly_sentence(path, dest)
+
+
+def open_default_apps():
+    """Apre le impostazioni di Windows. (ok, frase)."""
+    if sys.platform != "win32":
+        return False, "Le app predefinite di Windows si aprono su Windows."
+    try:
+        os.startfile("ms-settings:defaultapps")  # noqa: S606
+        return True, DEFAULT_APPS_MSG
+    except Exception:
+        try:
+            import subprocess
+
+            subprocess.Popen(
+                ["cmd", "/c", "start", "", "ms-settings:defaultapps"],
+                shell=False,
+            )
+            return True, DEFAULT_APPS_MSG
+        except Exception as exc:
+            return False, f"Non riesco ad aprire le impostazioni di Windows: {exc}"
+
+
+def _line_pos(text: str, line_number) -> int:
+    try:
+        number = int(line_number)
+    except (TypeError, ValueError):
+        return 0
+    if number < 1:
+        return 0
+    lines = (text or "").split("\n")
+    index = min(number, len(lines)) - 1
+    pos = 0
+    for i in range(index):
+        pos += len(lines[i]) + 1
+    return pos
+
+
+class TextEditorFrame(wx.Frame):
+    """Finestra a sé. La principale resta utilizzabile."""
+
+    def __init__(self, speak, path="", line_number=None):
+        self.speaker = speak or (lambda *_a, **_k: None)
+        self.path = os.path.normpath(path) if path else ""
+        self.encoding = "utf-8"
+        self.newline = "\r\n" if sys.platform == "win32" else "\n"
+        self._saved = ""
+        self._asking = False
+        self._last_status_at = 0.0
+        self._status_armed = False
+        name = os.path.basename(self.path) if self.path else "Senza nome"
+        super().__init__(
+            None,
+            title=f"Editor di testo — {name}",
+            size=(1120, 860),
+            style=wx.DEFAULT_FRAME_STYLE,
+        )
+        self._rtad_frame = True
+        self._find_query = ""
+        self._filling = False
+        self._mark_rows = []
+        self.lst_marks = None
+        self._draft = {"resume_id": "", "items": []}
+        panel = wx.Panel(self)
+        vbox = wx.BoxSizer(wx.VERTICAL)
+        hint = wx.StaticText(panel, label=HINT)
+        hint.Wrap(1080)
+        vbox.Add(hint, 0, wx.ALL | wx.EXPAND, 8)
+        self.status = wx.StaticText(panel, label="Stato.")
+        self.status.SetName("Stato")
+        self.status.Bind(wx.EVT_LEFT_UP, self._on_status_click)
+        self.status.Bind(wx.EVT_LEFT_DCLICK, self._on_status_click)
+        vbox.Add(self.status, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 8)
+
+        row_dir = wx.BoxSizer(wx.HORIZONTAL)
+        lbl_dir = wx.StaticText(panel, label="Cartella")
+        row_dir.Add(lbl_dir, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        self.txt_folder = wx.TextCtrl(panel, value=last_folder())
+        self.txt_folder.SetName("Cartella")
+        row_dir.Add(self.txt_folder, 1, wx.EXPAND | wx.RIGHT, 6)
+        btn_browse = wx.Button(panel, label="Sfoglia")
+        btn_browse.Bind(wx.EVT_BUTTON, self.on_browse)
+        row_dir.Add(btn_browse, 0)
+        vbox.Add(row_dir, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        row_name = wx.BoxSizer(wx.HORIZONTAL)
+        row_name.Add(
+            wx.StaticText(panel, label="Nome"),
+            0,
+            wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
+            6,
+        )
+        self.txt_name = wx.TextCtrl(panel, value="Senza nome.txt")
+        self.txt_name.SetName("Nome del file")
+        row_name.Add(self.txt_name, 1, wx.EXPAND)
+        vbox.Add(row_name, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        row_kind = wx.BoxSizer(wx.HORIZONTAL)
+        row_kind.Add(
+            wx.StaticText(panel, label="Codifica"),
+            0,
+            wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
+            6,
+        )
+        self.choice_enc = wx.Choice(panel, choices=[label for _enc, label in ENCODINGS])
+        self.choice_enc.SetName("Codifica")
+        self.choice_enc.SetSelection(0)
+        self.choice_enc.Bind(wx.EVT_CHOICE, self._on_encoding)
+        row_kind.Add(self.choice_enc, 0, wx.RIGHT, 12)
+        row_kind.Add(
+            wx.StaticText(panel, label="Estensione"),
+            0,
+            wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
+            6,
+        )
+        self.choice_ext = wx.Choice(panel, choices=[label for _ext, label in EXT_LABELS])
+        self.choice_ext.SetName("Estensione")
+        self.choice_ext.SetSelection(0)
+        self.choice_ext.Bind(wx.EVT_CHOICE, self._on_extension)
+        row_kind.Add(self.choice_ext, 0)
+        vbox.Add(row_kind, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        self.text = wx.TextCtrl(panel, style=wx.TE_MULTILINE)
+        self.text.SetName("Testo")
+        vbox.Add(self.text, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        if reading_marks is not None:
+            vbox.Add(
+                wx.StaticText(panel, label="Punti di lettura"),
+                0,
+                wx.LEFT | wx.RIGHT,
+                8,
+            )
+            self.lst_marks = wx.ListBox(panel, style=wx.LB_SINGLE)
+            self.lst_marks.SetName("Punti di lettura")
+            self.lst_marks.SetMinSize((-1, 72))
+            self.lst_marks.Bind(wx.EVT_LISTBOX_DCLICK, self.on_mark_go)
+            vbox.Add(self.lst_marks, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        for label, handler in (
+            ("Salva", self.on_save),
+            ("Salva con nome", self.on_save_as),
+            ("Copia testo", self.on_copy),
+            ("Incolla", self.on_paste),
+            ("Stampa", self.on_print),
+            ("Esegui", self.on_run),
+        ):
+            button = wx.Button(panel, label=label)
+            button.Bind(wx.EVT_BUTTON, handler)
+            row.Add(button, 0, wx.ALL, 5)
+        btn_close = wx.Button(panel, label="Chiudi (ESC)")
+        btn_close.Bind(wx.EVT_BUTTON, lambda e: self.Close())
+        row.Add(btn_close, 0, wx.ALL, 5)
+        vbox.Add(row, 0, wx.ALIGN_CENTER | wx.LEFT | wx.RIGHT, 5)
+        row_find = wx.BoxSizer(wx.HORIZONTAL)
+        for label, handler in (
+            ("Cerca", self.on_find),
+            ("Trova successivo", self.on_find_next),
+            ("Trova precedente", self.on_find_prev),
+            ("Segna punto di lettura", self.on_save_mark),
+            ("Riprendi ultimo punto", self.on_resume_mark),
+            ("Elimina punto di lettura", self.on_delete_mark),
+        ):
+            button = wx.Button(panel, label=label)
+            button.Bind(wx.EVT_BUTTON, handler)
+            row_find.Add(button, 0, wx.ALL, 5)
+        vbox.Add(row_find, 0, wx.ALIGN_CENTER | wx.ALL, 5)
+        panel.SetSizer(vbox)
+        self.SetMinSize((1120, 860))
+        self.SetSize((1120, 860))
+        self.Centre()
+        self.text.Bind(wx.EVT_TEXT, self._on_text)
+        self.Bind(wx.EVT_CHAR_HOOK, self._on_char)
+        self.Bind(wx.EVT_CLOSE, self._on_close)
+        self.Bind(wx.EVT_ACTIVATE, self._on_activate)
+        self._load(line_number)
+        self.Show()
+        self.text.SetFocus()
+
+    def _dirty(self) -> bool:
+        try:
+            return self.text.GetValue() != self._saved
+        except Exception:
+            return False
+
+    def _on_text(self, event):
+        event.Skip()
+        if self._dirty():
+            self.status.SetLabel("Testo modificato, non ancora salvato.")
+
+    def _say(self, phrase: str) -> None:
+        phrase = (phrase or "").strip() or "Stato."
+        try:
+            self.status.SetLabel(phrase)
+            self.status.Wrap(1080)
+        except Exception:
+            pass
+        try:
+            self.speaker(phrase)
+        except Exception:
+            pass
+
+    def _status_text(self) -> str:
+        try:
+            return (self.status.GetLabel() or "").strip() or "Stato."
+        except Exception:
+            return "Stato."
+
+    def _on_status_click(self, event):
+        self._status_key(from_key=False)
+        event.Skip()
+
+    def _status_key(self, from_key: bool) -> None:
+        now = time.time()
+        phrase = self._status_text()
+        elapsed = now - self._last_status_at if self._last_status_at else 999.0
+        second = from_key and self._status_armed and elapsed <= 1.2
+        clicked_twice = (
+            not from_key and self._last_status_at and elapsed <= 1.2
+        )
+        if second or clicked_twice:
+            self._copy_status(phrase)
+            return
+        self._last_status_at = now
+        self._status_armed = bool(from_key)
+        self._say(phrase)
+
+    def _copy_status(self, phrase: str) -> None:
+        if wx.TheClipboard.Open():
+            wx.TheClipboard.SetData(wx.TextDataObject(phrase))
+            wx.TheClipboard.Close()
+        self._last_status_at = 0.0
+        self._status_armed = False
+        self._say(phrase + " " + MSG_STATUS_COPIED)
+
+    def _on_char(self, event):
+        key = event.GetKeyCode()
+        if key == ord("S") and event.ControlDown() and not event.AltDown():
+            self.on_save()
+            return
+        if key in (ord("F"), ord("f")) and event.ControlDown() and not event.AltDown():
+            self.on_find()
+            return
+        if key in (ord("P"), ord("p")) and event.ControlDown() and not event.AltDown():
+            self.on_print()
+            return
+        if key in (ord("B"), ord("b")) and event.ControlDown() and not event.AltDown():
+            if event.ShiftDown():
+                self.on_resume_mark()
+            else:
+                self.on_save_mark()
+            return
+        if key == wx.WXK_F3 and not event.ControlDown() and not event.AltDown():
+            if event.ShiftDown():
+                self.on_find_prev()
+            else:
+                self.on_find_next()
+            return
+        if key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            focus = wx.Window.FindFocus()
+            if self.lst_marks is not None and focus is self.lst_marks:
+                self.on_mark_go()
+                return
+        if (
+            key == ord("P")
+            and event.AltDown()
+            and not event.ControlDown()
+            and not event.ShiftDown()
+        ):
+            self._status_key(from_key=True)
+            return
+        event.Skip()
+
+    def _on_activate(self, event):
+        event.Skip()
+        try:
+            active = bool(event.GetActive())
+        except Exception:
+            active = False
+        if not active:
+            return
+
+        def _back():
+            focus = wx.Window.FindFocus()
+            if focus is None or focus is self:
+                self.text.SetFocus()
+
+        wx.CallAfter(_back)
+
+    def _chosen_encoding(self) -> str:
+        try:
+            index = self.choice_enc.GetSelection()
+        except Exception:
+            index = 0
+        if index < 0 or index >= len(ENCODINGS):
+            return "utf-8"
+        return ENCODINGS[index][0]
+
+    def _encoding_label(self, enc: str) -> str:
+        for key, label in ENCODINGS:
+            if key == enc:
+                return label
+        return "UTF-8"
+
+    def _select_encoding(self, enc: str) -> None:
+        for index, (key, _label) in enumerate(ENCODINGS):
+            if key == enc:
+                self.choice_enc.SetSelection(index)
+                return
+        self.choice_enc.SetSelection(0)
+
+    def _select_extension(self, ext: str) -> None:
+        ext = (ext or ".txt").lower()
+        for index, (key, _label) in enumerate(EXT_LABELS):
+            if key == ext:
+                self.choice_ext.SetSelection(index)
+                return
+
+    def _on_encoding(self, event=None):
+        if self._filling:
+            return
+        label = self._encoding_label(self._chosen_encoding())
+        self._say(f"Codifica {label}.")
+
+    def _on_extension(self, event=None):
+        if self._filling:
+            return
+        try:
+            index = self.choice_ext.GetSelection()
+        except Exception:
+            index = 0
+        ext = EXT_LABELS[index][0] if 0 <= index < len(EXT_LABELS) else ".txt"
+        name = self.txt_name.GetValue() or ""
+        stem, got = os.path.splitext(name)
+        if not got or got.lower() in SAVE_EXTS:
+            self.txt_name.ChangeValue((stem or "Senza nome") + ext)
+        if ext in RUN_EXTS:
+            self._say(
+                f"Estensione {ext}. Si salva il testo. "
+                "Invio su Esegui, o un clic, lo lancia. Prima chiede. "
+                "Annulla non lo esegue."
+            )
+        else:
+            self._say(
+                f"Estensione {ext}. Si salva il testo. "
+                "Questa estensione non si esegue."
+            )
+
+    def _fill_place(self, folder: str, name: str, enc: str) -> None:
+        self._filling = True
+        try:
+            self.txt_folder.SetValue(folder or last_folder())
+            self.txt_name.SetValue(name or "Senza nome.txt")
+            self._select_encoding(enc)
+            _stem, ext = os.path.splitext(name or "")
+            self._select_extension(ext or ".txt")
+        finally:
+            self._filling = False
+
+    def on_browse(self, event=None):
+        current = (self.txt_folder.GetValue() or "").strip()
+        if not os.path.isdir(current):
+            current = last_folder()
+        dialog = wx.DirDialog(self, "Scegli la cartella", defaultPath=current)
+        try:
+            if dialog.ShowModal() != wx.ID_OK:
+                return
+            chosen = dialog.GetPath()
+        finally:
+            dialog.Destroy()
+        if not chosen:
+            return
+        self.txt_folder.SetValue(chosen)
+        self._say(f"Cartella: {chosen}.")
+
+    def on_copy(self, event=None):
+        try:
+            selected = self.text.GetStringSelection() or ""
+        except Exception:
+            selected = ""
+        body = selected if selected else (self.text.GetValue() or "")
+        if not body:
+            self._say("Niente da copiare.")
+            return
+        if not wx.TheClipboard.Open():
+            self._say("Impossibile aprire gli appunti.")
+            return
+        wx.TheClipboard.SetData(wx.TextDataObject(body))
+        wx.TheClipboard.Close()
+        if selected:
+            self._say("Copiato il testo selezionato.")
+        else:
+            self._say("Copiato tutto il testo.")
+
+    def on_paste(self, event=None):
+        if not wx.TheClipboard.Open():
+            self._say("Impossibile aprire gli appunti.")
+            return
+        data = wx.TextDataObject()
+        ok = wx.TheClipboard.GetData(data)
+        wx.TheClipboard.Close()
+        if not ok:
+            self._say("Appunti vuoti.")
+            return
+        pasted = data.GetText() or ""
+        if not pasted:
+            self._say("Appunti vuoti.")
+            return
+        self.text.WriteText(pasted)
+        self._say("Incollato.")
+
+    def on_find(self, event=None):
+        dialog = wx.TextEntryDialog(
+            self,
+            "Scrivi la parola da cercare. Invio sul pulsante OK, o un clic.",
+            "Cerca nel testo",
+            self._find_query,
+        )
+        try:
+            self.speaker(
+                "Scrivi la parola da cercare. Invio sul pulsante OK, o un clic."
+            )
+        except Exception:
+            pass
+        try:
+            if dialog.ShowModal() != wx.ID_OK:
+                return
+            self._find_query = dialog.GetValue() or ""
+        finally:
+            dialog.Destroy()
+        if not (self._find_query or "").strip():
+            self._say("Scrivi la parola da cercare.")
+            return
+        self.on_find_next()
+
+    def on_find_next(self, event=None):
+        self._find_from(False)
+
+    def on_find_prev(self, event=None):
+        self._find_from(True)
+
+    def _find_from(self, backward: bool) -> None:
+        query = (self._find_query or "").strip()
+        if not query:
+            self.on_find()
+            return
+        body = self.text.GetValue() or ""
+        try:
+            if self.text.GetStringSelection():
+                begin, end = self.text.GetSelection()
+                start = begin if backward else end
+            else:
+                start = self.text.GetInsertionPoint()
+        except Exception:
+            start = 0
+        found, wrapped, same = find_span(body, query, start, backward)
+        if found < 0:
+            self._say(f"Non c'è «{query}».")
+            return
+        self.text.SetFocus()
+        self.text.SetSelection(found, found + len(query))
+        try:
+            self.text.ShowPosition(found)
+        except Exception:
+            pass
+        if same:
+            side = "prima" if backward else "dopo"
+            self._say(f"Non c'è un'altra {side}. Resta «{query}».")
+            return
+        if wrapped:
+            where = "dalla fine" if backward else "dall'inizio"
+            self._say(f"Trovato «{query}». Si riparte {where}.")
+            return
+        self._say(f"Trovato «{query}».")
+
+    def on_print(self, event=None):
+        text = self.text.GetValue() or ""
+        if not text.strip():
+            self._say("Niente da stampare.")
+            return
+        path = os.path.join(tempfile.gettempdir(), "rtad_stampa_editor.txt")
+        try:
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            notepad = os.path.join(
+                os.environ.get("WINDIR", r"C:\Windows"), "System32", "notepad.exe"
+            )
+            if not os.path.exists(notepad):
+                notepad = "notepad.exe"
+            subprocess.Popen([notepad, "/p", path])
+        except Exception:
+            self._say(
+                "Impossibile stampare. Assicurati di avere una stampante configurata."
+            )
+            return
+        self._say(
+            "Testo inviato alla stampante predefinita. "
+            "Puoi scegliere «Microsoft Print to PDF» se serve un PDF."
+        )
+
+    def on_run(self, event=None):
+        if self._dirty() or not self.path or not os.path.isfile(self.path):
+            self._say(
+                "Prima si salva. Invio su Salva, o un clic, scrive il file. "
+                "Poi Invio su Esegui, o un clic, lo lancia."
+            )
+            return
+        if not is_runnable(self.path):
+            self._say(
+                "Questa estensione non si esegue. "
+                "Si esegue un comando .cmd, .bat, .ps1, oppure uno script .py. "
+                "Invio sul file, in elenco, lo apre qui e non lo lancia."
+            )
+            return
+        name = os.path.basename(self.path)
+        if not self._ask_run(name):
+            self._say("Annullato. Il file resta com'è, non eseguito.")
+            return
+        python_exe = "py" if getattr(sys, "frozen", False) else sys.executable
+        command = run_command(self.path, python_exe)
+        if not command:
+            self._say(
+                "Questa estensione non si esegue. "
+                "Invio sul file, in elenco, lo apre qui e non lo lancia."
+            )
+            return
+        flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010)
+        try:
+            subprocess.Popen(
+                command,
+                cwd=os.path.dirname(self.path) or None,
+                creationflags=flags,
+            )
+        except OSError as exc:
+            self._say(f"Non riesco a eseguire il file: {exc}")
+            return
+        self._say(
+            f"Eseguo {name}. Resta aperta la finestra, così leggi l'esito. "
+            "Invio sul file, in elenco, lo apre qui e non lo lancia."
+        )
+
+    def _ask_run(self, name: str) -> bool:
+        phrase = (
+            f"Eseguo «{name}». Resta aperta la finestra, così leggi l'esito. "
+            "Il pulsante già pronto è Annulla: non lo esegue. "
+            "Tab su Esegui, poi Invio, oppure un clic, lo lancia."
+        )
+        dlg = wx.Dialog(self, title="Esegui")
+        panel = wx.Panel(dlg)
+        box = wx.BoxSizer(wx.VERTICAL)
+        label = wx.StaticText(panel, label=phrase)
+        label.Wrap(480)
+        box.Add(label, 0, wx.ALL | wx.EXPAND, 10)
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        btn_yes = wx.Button(panel, label="Esegui")
+        btn_no = wx.Button(panel, wx.ID_CANCEL, label="Annulla")
+        choice = {"value": False}
+
+        def _yes(_event=None):
+            choice["value"] = True
+            dlg.EndModal(wx.ID_OK)
+
+        def _no(_event=None):
+            choice["value"] = False
+            dlg.EndModal(wx.ID_CANCEL)
+
+        btn_yes.Bind(wx.EVT_BUTTON, _yes)
+        btn_no.Bind(wx.EVT_BUTTON, _no)
+        btn_no.SetDefault()
+        row.Add(btn_yes, 0, wx.ALL, 5)
+        row.Add(btn_no, 0, wx.ALL, 5)
+        box.Add(row, 0, wx.ALIGN_CENTER | wx.BOTTOM, 8)
+        panel.SetSizer(box)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(panel, 1, wx.EXPAND)
+        dlg.SetSizerAndFit(outer)
+        dlg.CentreOnParent()
+        try:
+            self.speaker(phrase)
+        except Exception:
+            pass
+        dlg.ShowModal()
+        dlg.Destroy()
+        return choice["value"]
+
+    def _on_disk(self) -> bool:
+        return bool(self.path) and os.path.isfile(self.path)
+
+    def _mark_group(self) -> dict:
+        if self._on_disk():
+            return reading_marks.get_group(marks_dir(), self.path)
+        return self._draft
+
+    def _reload_marks(self, select_id=None):
+        if self.lst_marks is None or reading_marks is None:
+            self._mark_rows = []
+            return []
+        self.lst_marks.Clear()
+        self._mark_rows = []
+        text = ""
+        try:
+            text = self.text.GetValue() or ""
+        except Exception:
+            text = ""
+        group = self._mark_group()
+        rows = reading_marks.describe_items(text, group)
+        if not rows:
+            self.lst_marks.Append(reading_marks.MSG_NONE)
+            self.lst_marks.SetSelection(0)
+            return []
+        want = str(select_id or group.get("resume_id") or "")
+        selected = 0
+        for index, row in enumerate(rows):
+            self.lst_marks.Append(row["label"])
+            if row["id"] == want:
+                selected = index
+        self._mark_rows = rows
+        self.lst_marks.SetSelection(selected)
+        return rows
+
+    def _resume_on_open(self) -> str:
+        rows = self._reload_marks()
+        chosen = None
+        for row in rows:
+            if row.get("resume"):
+                chosen = row
+                break
+        if chosen is None or chosen.get("kind") == "empty":
+            return ""
+        self._go_to_pos(chosen["pos"])
+        text = self.text.GetValue() or ""
+        return reading_marks.resume_sentence(
+            chosen["kind"], text, chosen["pos"], chosen["index"], chosen["total"]
+        )
+
+    def _go_to_pos(self, pos: int) -> None:
+        try:
+            pos = max(0, int(pos or 0))
+            self.text.SetFocus()
+            self.text.SetInsertionPoint(pos)
+            self.text.SetSelection(pos, pos)
+            self.text.ShowPosition(pos)
+        except Exception:
+            pass
+
+    def _selected_mark(self):
+        rows = self._mark_rows or []
+        if not rows or self.lst_marks is None:
+            return None
+        sel = self.lst_marks.GetSelection()
+        if sel == wx.NOT_FOUND or sel < 0 or sel >= len(rows):
+            return None
+        return rows[sel]
+
+    def _marks_ready(self) -> bool:
+        if reading_marks is None:
+            self._say("Punti di lettura non disponibili.")
+            return False
+        return True
+
+    def _remember_draft(self, group: dict) -> None:
+        if not self._on_disk():
+            self._draft = {
+                "resume_id": str((group or {}).get("resume_id") or ""),
+                "items": list((group or {}).get("items") or []),
+            }
+
+    def on_save_mark(self, event=None):
+        if not self._marks_ready():
+            return
+        text = self.text.GetValue() or ""
+        if not text.strip():
+            self._say(reading_marks.MSG_EMPTY)
+            return
+        try:
+            pos = self.text.GetInsertionPoint()
+        except Exception:
+            pos = 0
+        try:
+            if self._on_disk():
+                result = reading_marks.add_mark(marks_dir(), self.path, text, pos)
+            else:
+                result = reading_marks.add_to_group(self._draft, text, pos)
+                self._remember_draft(result.get("group") or {})
+        except Exception:
+            self._say("Segnalibro di lettura non salvato.")
+            return
+        status = result.get("status")
+        if status == "full":
+            self._say(reading_marks.MSG_FULL)
+            return
+        item = result.get("item") or {}
+        self._reload_marks(select_id=item.get("id"))
+        phrase = reading_marks.saved_sentence(
+            result.get("total") or 0,
+            reading_marks.excerpt_at(text, pos),
+            already=(status == "already"),
+        )
+        if not self._on_disk():
+            phrase += " Si scrive sul file con Salva."
+        self._say(phrase)
+
+    def on_resume_mark(self, event=None):
+        if not self._marks_ready():
+            return
+        text = self.text.GetValue() or ""
+        rows = self._reload_marks()
+        chosen = None
+        for row in rows:
+            if row.get("resume"):
+                chosen = row
+                break
+        if chosen is None:
+            self._say(reading_marks.MSG_NONE)
+            return
+        self._go_to_pos(chosen["pos"])
+        self._say(
+            reading_marks.resume_sentence(
+                chosen["kind"], text, chosen["pos"], chosen["index"], chosen["total"]
+            )
+        )
+
+    def on_mark_go(self, event=None):
+        if not self._marks_ready():
+            return
+        row = self._selected_mark()
+        if row is None:
+            self._say(reading_marks.MSG_NONE)
+            return
+        try:
+            if self._on_disk():
+                reading_marks.touch_resume(marks_dir(), self.path, row["id"])
+            else:
+                self._remember_draft(reading_marks.touch_group(self._draft, row["id"]))
+        except Exception:
+            pass
+        self._go_to_pos(row["pos"])
+        text = self.text.GetValue() or ""
+        self._say(
+            reading_marks.resume_sentence(
+                row["kind"], text, row["pos"], row["index"], row["total"]
+            )
+        )
+
+    def on_delete_mark(self, event=None):
+        if not self._marks_ready():
+            return
+        row = self._selected_mark()
+        if row is None:
+            self._say(reading_marks.MSG_NONE)
+            return
+        try:
+            if self._on_disk():
+                remaining = reading_marks.delete_item(marks_dir(), self.path, row["id"])
+            else:
+                result = reading_marks.delete_from_group(self._draft, row["id"])
+                remaining = result["remaining"]
+                if remaining >= 0:
+                    self._remember_draft(result["group"])
+        except Exception:
+            remaining = -1
+        if remaining < 0:
+            self._say(reading_marks.MSG_NONE)
+            return
+        self._reload_marks()
+        self._say(reading_marks.removed_sentence(remaining, row.get("excerpt") or ""))
+
+    def _destination(self):
+        folder = (self.txt_folder.GetValue() or "").strip()
+        name, shortened = clamp_filename(self.txt_name.GetValue())
+        if name != (self.txt_name.GetValue() or ""):
+            self.txt_name.ChangeValue(name)
+        return folder, name, shortened
+
+    def _load(self, line_number) -> None:
+        if not self.path:
+            self._saved = ""
+            self.text.ChangeValue("")
+            self._fill_place(last_folder(), "Senza nome.txt", "utf-8")
+            self._draft = {"resume_id": "", "items": []}
+            self._reload_marks()
+            self._say(
+                "Nuovo testo, senza nome. "
+                f"Cartella: {last_folder()}. "
+                "Si può scrivere. Invio va a capo. "
+                "I punti di lettura si possono segnare anche prima di salvare. "
+                "Si scrivono sul file con Salva."
+            )
+            return
+        if not os.path.isfile(self.path):
+            self._reload_marks()
+            self._say("File non trovato.")
+            return
+        try:
+            text, enc, newline = load_plain(self.path)
+        except OSError as exc:
+            self._say(f"Non riesco a leggere il file: {exc}")
+            return
+        self.encoding = enc
+        self.newline = newline
+        self._saved = text
+        self._draft = {"resume_id": "", "items": []}
+        self.text.ChangeValue(text)
+        self._fill_place(
+            os.path.dirname(self.path), os.path.basename(self.path), enc
+        )
+        pos = _line_pos(text, line_number)
+        try:
+            jumped = int(line_number) >= 1
+        except (TypeError, ValueError):
+            jumped = False
+        if pos:
+            self.text.SetInsertionPoint(pos)
+            try:
+                self.text.ShowPosition(pos)
+            except Exception:
+                pass
+        resumed = ""
+        if jumped:
+            self._reload_marks()
+        else:
+            resumed = self._resume_on_open()
+        self._say(
+            f"Aperto: {os.path.basename(self.path)}. "
+            f"Codifica {self._encoding_label(enc)}. "
+            f"Cartella: {os.path.dirname(self.path)}. "
+            "Si può scrivere. Invio va a capo."
+            + ((" " + resumed) if resumed else "")
+        )
+
+    def _write(self, path: str, encoding: str, shortened: bool, previous: str) -> bool:
+        try:
+            used, fell_back = save_plain(
+                path, self.text.GetValue(), encoding, self.newline
+            )
+        except OSError as exc:
+            self._say(f"Non riesco a scrivere il file: {exc}")
+            return False
+        self.path = os.path.normpath(path)
+        self.encoding = used
+        self._saved = self.text.GetValue()
+        self._select_encoding(used)
+        remember_folder(self.path)
+        self.SetTitle(f"Editor di testo — {os.path.basename(self.path)}")
+        bits = [f"Salvato in {self.path}."]
+        bits.append(f"Codifica {self._encoding_label(used)}.")
+        if shortened:
+            bits.append("Il nome resta entro 255 caratteri.")
+        if fell_back:
+            bits.append(
+                "Questa codifica non tiene tutti i caratteri. Salvato in UTF-8."
+            )
+        if previous and os.path.normcase(previous) != os.path.normcase(self.path):
+            bits.append("Il file di prima resta com'è.")
+        kept = self._keep_marks(path, previous)
+        self._reload_marks()
+        if kept:
+            bits.append(
+                f"I punti di lettura segnati prima sono su questo file. Sono {kept}."
+            )
+        self._say(" ".join(bits))
+        return True
+
+    def _keep_marks(self, path: str, previous: str) -> int:
+        """I punti del testo senza nome, o della copia, seguono il file appena scritto."""
+        if reading_marks is None:
+            return 0
+        text = ""
+        try:
+            text = self.text.GetValue() or ""
+        except Exception:
+            text = ""
+        group = None
+        if self._draft.get("items"):
+            group = self._draft
+        elif (
+            previous
+            and os.path.isfile(previous)
+            and os.path.normcase(previous) != os.path.normcase(path)
+        ):
+            group = reading_marks.get_group(marks_dir(), previous)
+        self._draft = {"resume_id": "", "items": []}
+        items = (group or {}).get("items") or []
+        if not items:
+            return 0
+        try:
+            return reading_marks.write_group_marks(marks_dir(), path, group, text)
+        except Exception:
+            return 0
+
+    def _ask_overwrite(self, name: str) -> bool:
+        phrase = (
+            f"«{name}» c'è già. "
+            "Sovrascrivi scrive sopra. Annulla resta qui. "
+            "Invio sul pulsante, o un clic."
+        )
+        dlg = wx.Dialog(self, title="File già presente")
+        panel = wx.Panel(dlg)
+        box = wx.BoxSizer(wx.VERTICAL)
+        label = wx.StaticText(panel, label=phrase)
+        label.Wrap(460)
+        box.Add(label, 0, wx.ALL | wx.EXPAND, 10)
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        btn_yes = wx.Button(panel, label="Sovrascrivi")
+        btn_no = wx.Button(panel, wx.ID_CANCEL, label="Annulla")
+        choice = {"value": False}
+
+        def _yes(_event=None):
+            choice["value"] = True
+            dlg.EndModal(wx.ID_OK)
+
+        def _no(_event=None):
+            choice["value"] = False
+            dlg.EndModal(wx.ID_CANCEL)
+
+        btn_yes.Bind(wx.EVT_BUTTON, _yes)
+        btn_no.Bind(wx.EVT_BUTTON, _no)
+        btn_no.SetDefault()
+        row.Add(btn_yes, 0, wx.ALL, 5)
+        row.Add(btn_no, 0, wx.ALL, 5)
+        box.Add(row, 0, wx.ALIGN_CENTER | wx.BOTTOM, 8)
+        panel.SetSizer(box)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(panel, 1, wx.EXPAND)
+        dlg.SetSizerAndFit(outer)
+        dlg.CentreOnParent()
+        try:
+            self.speaker(phrase)
+        except Exception:
+            pass
+        dlg.ShowModal()
+        dlg.Destroy()
+        return choice["value"]
+
+    def on_save(self, event=None) -> bool:
+        folder, name, shortened = self._destination()
+        if not folder or not os.path.isdir(folder):
+            self._say(
+                "La cartella non c'è. Invio su Sfoglia, o un clic, ne sceglie una."
+            )
+            return False
+        path = os.path.normpath(os.path.join(folder, name))
+        encoding = self._chosen_encoding()
+        same = bool(
+            self.path and os.path.normcase(path) == os.path.normcase(self.path)
+        )
+        if (
+            same
+            and not self._dirty()
+            and encoding == self.encoding
+            and not shortened
+        ):
+            self._say("Niente da salvare. Il file resta com'è.")
+            return True
+        if os.path.isfile(path) and not same:
+            if not self._ask_overwrite(name):
+                self._say("Annullato. Il file resta com'è.")
+                return False
+        return self._write(path, encoding, shortened, self.path)
+
+    def on_save_as(self, event=None) -> bool:
+        self.txt_name.SetFocus()
+        try:
+            self.txt_name.SetInsertionPointEnd()
+        except Exception:
+            pass
+        self._say(
+            "Scrivi il nome nuovo. La cartella è sopra. "
+            "Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+            "Poi Invio su Salva, o un clic, scrive la copia. "
+            "Il file di prima resta com'è."
+        )
+        return False
+
+    def _ask_close(self) -> str:
+        phrase = _ASK
+        if self._draft.get("items"):
+            phrase += (
+                " I punti di lettura segnati adesso si scrivono con il file. "
+                "Non salvare li lascia andare."
+            )
+        dlg = wx.Dialog(self, title="Testo modificato")
+        panel = wx.Panel(dlg)
+        box = wx.BoxSizer(wx.VERTICAL)
+        label = wx.StaticText(panel, label=phrase)
+        label.Wrap(460)
+        box.Add(label, 0, wx.ALL | wx.EXPAND, 10)
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        btn_save = wx.Button(panel, label="Salva e chiudi")
+        btn_drop = wx.Button(panel, label="Non salvare")
+        btn_cancel = wx.Button(panel, wx.ID_CANCEL, label="Annulla")
+        choice = {"value": "cancel"}
+
+        def _pick(value):
+            def _do(_event=None):
+                choice["value"] = value
+                dlg.EndModal(wx.ID_OK if value != "cancel" else wx.ID_CANCEL)
+
+            return _do
+
+        btn_save.Bind(wx.EVT_BUTTON, _pick("save"))
+        btn_drop.Bind(wx.EVT_BUTTON, _pick("drop"))
+        btn_cancel.Bind(wx.EVT_BUTTON, _pick("cancel"))
+        btn_save.SetDefault()
+        row.Add(btn_save, 0, wx.ALL, 5)
+        row.Add(btn_drop, 0, wx.ALL, 5)
+        row.Add(btn_cancel, 0, wx.ALL, 5)
+        box.Add(row, 0, wx.ALIGN_CENTER | wx.BOTTOM, 8)
+        panel.SetSizer(box)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(panel, 1, wx.EXPAND)
+        dlg.SetSizerAndFit(outer)
+        dlg.CentreOnParent()
+        btn_save.SetFocus()
+        try:
+            self.speaker(phrase)
+        except Exception:
+            pass
+        dlg.ShowModal()
+        dlg.Destroy()
+        return choice["value"]
+
+    def _on_close(self, event):
+        if self._asking:
+            event.Skip()
+            return
+        if self._dirty():
+            self._asking = True
+            try:
+                choice = self._ask_close()
+            finally:
+                self._asking = False
+            if choice == "cancel":
+                event.Veto()
+                return
+            if choice == "save" and not self.on_save():
+                event.Veto()
+                return
+        event.Skip()
+
+
+def open_editor(parent, speak, path="", line_number=None):
+    """Apre l'editor. Se quel file è già aperto, lo riporta davanti."""
+    target = os.path.normpath(path) if path else ""
+    alive = []
+    for frame in list(_frames):
+        try:
+            if not frame:
+                continue
+        except Exception:
+            continue
+        alive.append(frame)
+        if target and getattr(frame, "path", "") == target:
+            frame.Show()
+            frame.Raise()
+            try:
+                frame.text.SetFocus()
+            except Exception:
+                pass
+            _frames[:] = alive
+            return frame
+    _frames[:] = alive
+    frame = TextEditorFrame(speak, path=target, line_number=line_number)
+    _frames.append(frame)
+
+    def _drop(evt, held=frame):
+        try:
+            _frames.remove(held)
+        except ValueError:
+            pass
+        evt.Skip()
+
+    frame.Bind(wx.EVT_WINDOW_DESTROY, _drop)
+    try:
+        parent._text_editors = _frames
+    except Exception:
+        pass
+    return frame

@@ -305,48 +305,48 @@ def _write_group(config_dir: str, file_path: str, group: dict) -> None:
     _save(config_dir, data)
 
 
-def add_mark(config_dir: str, file_path: str, text: str, pos: int) -> dict:
-    key = mark_key(file_path)
-    if not key:
-        raise ValueError("Percorso vuoto")
+def _copy_group(group: dict) -> dict:
+    base = _as_group(group)
+    return {
+        "resume_id": str(base.get("resume_id") or ""),
+        "items": [dict(item) for item in base.get("items") or []],
+    }
+
+
+def add_to_group(group: dict, text: str, pos: int) -> dict:
+    """Come add_mark, sul gruppo in memoria. Non scrive il file dei punti."""
+    group = _copy_group(group)
     text = text or ""
     pos = max(0, min(int(pos or 0), len(text)))
-    group = get_group(config_dir, file_path)
-    items = list(group.get("items") or [])
+    items = group["items"]
     for item in items:
         if _same_spot(text, pos, item):
             group["resume_id"] = str(item.get("id") or "")
-            _write_group(config_dir, file_path, group)
-            return {"status": "already", "item": item, "total": len(items)}
+            return {
+                "status": "already",
+                "item": item,
+                "total": len(items),
+                "group": group,
+            }
     if len(items) >= MAX_PER_FILE:
-        return {"status": "full", "item": None, "total": len(items)}
-    excerpt = excerpt_at(text, pos)
+        return {"status": "full", "item": None, "total": len(items), "group": group}
     record = {
         "id": _next_id(items),
         "pos": pos,
         "anchor": text[pos : pos + ANCHOR_LEN],
         "prefix": text[max(0, pos - PREFIX_LEN) : pos],
         "saved": datetime.now().isoformat(timespec="seconds"),
-        "excerpt": excerpt,
+        "excerpt": excerpt_at(text, pos),
     }
     items.append(record)
-    group["items"] = items
     group["resume_id"] = record["id"]
-    _write_group(config_dir, file_path, group)
-    return {"status": "added", "item": record, "total": len(items)}
+    return {"status": "added", "item": record, "total": len(items), "group": group}
 
 
-def put_mark(config_dir: str, file_path: str, text: str, pos: int) -> dict:
-    result = add_mark(config_dir, file_path, text, pos)
-    if result.get("item"):
-        return result["item"]
-    raise ValueError(result.get("status") or "full")
-
-
-def delete_item(config_dir: str, file_path: str, item_id: str) -> int:
-    """Toglie un punto. Ritorna quanti ne restano, oppure -1 se non c'era."""
-    group = get_group(config_dir, file_path)
-    items = list(group.get("items") or [])
+def delete_from_group(group: dict, item_id: str) -> dict:
+    """Toglie un punto dal gruppo in memoria. remaining -1 se non c'era."""
+    group = _copy_group(group)
+    items = group["items"]
     target = None
     kept = []
     for item in items:
@@ -355,7 +355,7 @@ def delete_item(config_dir: str, file_path: str, item_id: str) -> int:
         else:
             kept.append(item)
     if target is None:
-        return -1
+        return {"remaining": -1, "group": group, "excerpt": ""}
     resume = str(group.get("resume_id") or "")
     if resume == str(item_id or "") or resume not in {
         str(item.get("id") or "") for item in kept
@@ -373,8 +373,67 @@ def delete_item(config_dir: str, file_path: str, item_id: str) -> int:
             resume = str(nearest.get("id") or "")
     group["items"] = kept
     group["resume_id"] = resume
-    _write_group(config_dir, file_path, group)
-    return len(kept)
+    return {
+        "remaining": len(kept),
+        "group": group,
+        "excerpt": str(target.get("excerpt") or ""),
+    }
+
+
+def touch_group(group: dict, item_id: str) -> dict:
+    group = _copy_group(group)
+    wanted = str(item_id or "")
+    if any(str(item.get("id") or "") == wanted for item in group["items"]):
+        group["resume_id"] = wanted
+    return group
+
+
+def add_mark(config_dir: str, file_path: str, text: str, pos: int) -> dict:
+    key = mark_key(file_path)
+    if not key:
+        raise ValueError("Percorso vuoto")
+    result = add_to_group(get_group(config_dir, file_path), text, pos)
+    if result.get("status") != "full":
+        _write_group(config_dir, file_path, result["group"])
+    return {
+        "status": result.get("status"),
+        "item": result.get("item"),
+        "total": result.get("total"),
+    }
+
+
+def write_group_marks(config_dir: str, file_path: str, group: dict, text: str) -> int:
+    """Scrive sul file i punti tenuti in memoria. Ritorna quanti ce ne sono dopo."""
+    base = _as_group(group)
+    resume = str(base.get("resume_id") or "")
+    mapped = {}
+    for item in base.get("items") or []:
+        pos, _kind = resolve_mark(text or "", item)
+        result = add_mark(config_dir, file_path, text or "", pos)
+        if result.get("status") == "full":
+            break
+        got = result.get("item") or {}
+        mapped[str(item.get("id") or "")] = str(got.get("id") or "")
+    new_resume = mapped.get(resume) or ""
+    if new_resume:
+        touch_resume(config_dir, file_path, new_resume)
+    return len(get_group(config_dir, file_path).get("items") or [])
+
+
+def put_mark(config_dir: str, file_path: str, text: str, pos: int) -> dict:
+    result = add_mark(config_dir, file_path, text, pos)
+    if result.get("item"):
+        return result["item"]
+    raise ValueError(result.get("status") or "full")
+
+
+def delete_item(config_dir: str, file_path: str, item_id: str) -> int:
+    """Toglie un punto. Ritorna quanti ne restano, oppure -1 se non c'era."""
+    result = delete_from_group(get_group(config_dir, file_path), item_id)
+    if result["remaining"] < 0:
+        return -1
+    _write_group(config_dir, file_path, result["group"])
+    return result["remaining"]
 
 
 def delete_mark(config_dir: str, file_path: str) -> bool:
@@ -396,8 +455,7 @@ def touch_resume(config_dir: str, file_path: str, item_id: str) -> bool:
     wanted = str(item_id or "")
     if not any(str(item.get("id") or "") == wanted for item in group.get("items") or []):
         return False
-    group["resume_id"] = wanted
-    _write_group(config_dir, file_path, group)
+    _write_group(config_dir, file_path, touch_group(group, item_id))
     return True
 
 

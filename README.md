@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.22)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.23)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,12 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.23
+
+- Ctrl+T apre un editor vuoto, dalla finestra principale, da un editor già aperto e dal lettore del documento. Quello in cui stai resta com'è. Il nuovo dice «Nuovo testo, senza nome.» Invio sulla voce Editor di testo in Strumenti, o un clic, fa la stessa cosa. Alt+T resta Tutto il PC. Ctrl+T non è Alt+T. Esc chiude solo la finestra che ha il focus: se il testo non è cambiato, il file resta com'è; se è cambiato, resta la domanda Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. L'applicazione resta aperta. Vale per la Standalone e per l'Add-on.
+- Un doppio clic su un file .rtad.txt, o su un file .chat.txt, apre il resoconto, con la trascrizione. A schermo e a voce: «Apro il resoconto, con la trascrizione. Il file sul disco resta com'è.» Il file sul disco resta intero. Vale per la Standalone e per l'Add-on.
+- Nel resoconto, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio su Salva, o un clic, scrive il file. Se annulli, il file resta com'è. Il resoconto che stai leggendo resta com'è finché non lo riapri. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. I due pulsanti non hanno una lettera Alt. Se chiudi il programma e un editor ha il testo cambiato, la domanda è la stessa di Esc: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. Il nome del file è nella domanda. Salva e chiudi apre nome e cartella, anche se il file c'è già. Il nome si può lasciare o cambiare. Invio su Sfoglia, o un clic, cambia la cartella. Poi Invio, oppure Invio su Salva, o un clic, scrive il file. Annulla resta nel programma. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.22
 
@@ -492,6 +498,12 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.23
+
+- Ctrl+T opens an empty editor, from the main window, from an editor already open, and from the document reader. The one you are in stays as it is. The new one says «Nuovo testo, senza nome.» Enter on Editor di testo in Strumenti, or a click, does the same. Alt+T stays Tutto il PC. Ctrl+T is not Alt+T. Esc closes only the window that has the focus: if the text has not changed, the file stays as it is; if it has changed, the question stays, Salva e chiudi, Non salvare, or Annulla. Enter on the button, or a click. The application stays open. Standalone and Add-on.
+- A double-click on a .rtad.txt file, or on a .chat.txt file, opens the report, with the transcription. On screen and spoken: «Apro il resoconto, con la trascrizione. Il file sul disco resta com'è.» The file on disk stays whole. Standalone and Add-on.
+- In the report, Enter on the button Modifica testo, or a click, opens that text in the editor. You do not type in the report. Enter on Salva, or a click, writes the file. If you cancel, the file stays as it is. The report you are reading stays as it is until you open it again. Enter on the button Glossario, or a click, opens Glossario trascrizioni, the same as Strumenti. The two buttons have no Alt letter. If you close the program and an editor has changed text, the question is the same as Esc: Salva e chiudi, Non salvare, or Annulla. Enter on the button, or a click. The file name is in the question. Salva e chiudi opens the name and the folder, even when the file is already there. The name can be left or changed. Enter on Sfoglia, or a click, changes the folder. Then Enter, or Enter on Salva, or a click, writes the file. Annulla stays in the program. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.22
 

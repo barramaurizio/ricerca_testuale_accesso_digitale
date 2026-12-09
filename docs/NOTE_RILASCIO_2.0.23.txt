@@ -1,0 +1,95 @@
+🌟 Novità della Versione 2.0.23
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 09/12/2026. GitHub `v2.0.23` / `app-v2.0.23`. Il commit corto entra prima del push. Sulla 2.0.22, pubblicata il 08/12/2026: GitHub `v2.0.22` / `app-v2.0.22`, commit `7b22475`. L'aggiornamento è `c538da6`. DataStore #13615 via #13616 accettato. Non si sostituisce `7b22475` con `466dfd5`.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.23
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.23
+
+Descrizione:
+
+\\markdown
+## 🇮🇹 Italiano
+
+- Ctrl+T apre un editor vuoto, dalla finestra principale, da un editor già aperto e dal lettore del documento. Quello in cui stai resta com'è. Il nuovo dice «Nuovo testo, senza nome.» Invio sulla voce Editor di testo in Strumenti, o un clic, fa la stessa cosa. Alt+T resta Tutto il PC. Ctrl+T non è Alt+T. Esc chiude solo la finestra che ha il focus: se il testo non è cambiato, il file resta com'è; se è cambiato, resta la domanda Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. L'applicazione resta aperta. Vale per la Standalone e per l'Add-on.
+- Un doppio clic su un file .rtad.txt, o su un file .chat.txt, apre il resoconto, con la trascrizione. A schermo e a voce: «Apro il resoconto, con la trascrizione. Il file sul disco resta com'è.» Il file sul disco resta intero. Vale per la Standalone e per l'Add-on.
+- Nel resoconto, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio su Salva, o un clic, scrive il file. Se annulli, il file resta com'è. Il resoconto che stai leggendo resta com'è finché non lo riapri. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. I due pulsanti non hanno una lettera Alt. Se chiudi il programma e un editor ha il testo cambiato, la domanda è la stessa di Esc: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. Il nome del file è nella domanda. Salva e chiudi apre nome e cartella, anche se il file c'è già. Il nome si può lasciare o cambiare. Invio su Sfoglia, o un clic, cambia la cartella. Poi Invio, oppure Invio su Salva, o un clic, scrive il file. Annulla resta nel programma. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- Ctrl+T opens an empty editor, from the main window, from an editor already open, and from the document reader. The one you are in stays as it is. The new one says «Nuovo testo, senza nome.» Enter on Editor di testo in Strumenti, or a click, does the same. Alt+T stays Tutto il PC. Ctrl+T is not Alt+T. Esc closes only the window that has the focus: if the text has not changed, the file stays as it is; if it has changed, the question stays, Salva e chiudi, Non salvare, or Annulla. Enter on the button, or a click. The application stays open. Standalone and Add-on.
+- A double-click on a .rtad.txt file, or on a .chat.txt file, opens the report, with the transcription. On screen and spoken: «Apro il resoconto, con la trascrizione. Il file sul disco resta com'è.» The file on disk stays whole. Standalone and Add-on.
+- In the report, Enter on the button Modifica testo, or a click, opens that text in the editor. You do not type in the report. Enter on Salva, or a click, writes the file. If you cancel, the file stays as it is. The report you are reading stays as it is until you open it again. Enter on the button Glossario, or a click, opens Glossario trascrizioni, the same as Strumenti. The two buttons have no Alt letter. If you close the program and an editor has changed text, the question is the same as Esc: Salva e chiudi, Non salvare, or Annulla. Enter on the button, or a click. The file name is in the question. Salva e chiudi opens the name and the folder, even when the file is already there. The name can be left or changed. Enter on Sfoglia, or a click, changes the folder. Then Enter, or Enter on Salva, or a click, writes the file. Annulla stays in the program. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+\
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.23.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.23
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.23
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.23.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.23.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Ctrl+T apre un editor vuoto anche dal lettore. Nel resoconto, Modifica testo apre quel file nell'editor. Se chiudi il programma e il testo è cambiato, chiede se salvare. Salva e chiudi apre nome e cartella, anche se il file c'è già.
+
+Summary EN:
+Ctrl+T opens an empty editor from the reader too. In the report, Modifica testo opens that file in the editor. If you close the program and the text has changed, it asks whether to save. Salva e chiudi opens the name and the folder, even when the file is already there.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.23/ricerca_testuale_accesso_digitale-2.0.23.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.23
+
+Description:
+Ctrl+T apre un editor vuoto, dalla finestra principale, da un editor già aperto e dal lettore del documento. Quello in cui stai resta com'è. Alt+T resta Tutto il PC. Un doppio clic su un .rtad.txt, o su un .chat.txt, apre il resoconto, con la trascrizione: il file sul disco resta com'è. Nel resoconto, Modifica testo apre quel file nell'editor. Se chiudi il programma e un editor ha il testo cambiato, chiede se salvare. Salva e chiudi apre nome e cartella, anche se il file c'è già.
+Word, RTF e simili restano come nella 2.0.22, in sola lettura col Setup. Modificarli come Word viene dopo.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

@@ -62,6 +62,11 @@ RUN_EXTS = (".cmd", ".bat", ".ps1", ".py")
 
 HINT = (
     "Editor di testo, come il Blocco note. "
+    "Ctrl+T apre un altro editor vuoto, anche da qui. "
+    "Quello in cui stai resta com'è. "
+    "Alt+T, sulla finestra principale, resta Tutto il PC. Ctrl+T non è Alt+T. "
+    "Esc chiude solo questa finestra: se il testo non è cambiato, il file resta com'è; "
+    "se è cambiato, resta la domanda. "
     "Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. "
     "La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. "
     "Il nome del file resta entro 255 caratteri. "
@@ -91,6 +96,8 @@ HINT = (
     "Non è il Segnalibro Ctrl+D, che salva un percorso. "
     "Chiudi, se il testo è cambiato, chiede: Salva e chiudi, Non salvare, oppure Annulla. "
     "Invio sul pulsante, o un clic. "
+    "Se chiudi il programma e questo testo è cambiato, resta la stessa domanda. "
+    "Salva e chiudi apre nome e cartella: si possono lasciare o cambiare. "
     "Alt+P legge lo Stato. Due volte di seguito lo copia. "
     "Un clic sull'etichetta Stato fa la stessa cosa."
 )
@@ -123,10 +130,40 @@ _ASK = (
 _frames = []
 
 
+def is_kept_report(path: str) -> bool:
+    """Resoconto o conversazione. Finisce in .txt, e resta nel lettore."""
+    name = os.path.basename(path or "").lower()
+    return name.endswith(".rtad.txt") or name.endswith(".chat.txt")
+
+
+MSG_EDIT_REPORT = (
+    "Modifica il testo nell'editor. "
+    "Questo resoconto resta com'è finché non lo riapri. "
+    "Invio su Salva, o un clic, scrive il file. "
+    "Se annulli, il file resta com'è. "
+    "Il glossario è il pulsante Glossario, lo stesso di Strumenti."
+)
+
+MSG_REPORT_KEYS = (
+    "Ctrl+T apre un editor vuoto. Questo resoconto resta com'è. "
+    "Invio sul pulsante Modifica testo, o un clic, apre il testo nell'editor. "
+    "Invio sul pulsante Glossario, o un clic, apre il glossario, lo stesso di Strumenti. "
+    "Qui non si scrive: il file resta com'è finché non salvi nell'editor."
+)
+
+
+def report_open_sentence() -> str:
+    """Stessa frase a voce e a schermo. Il file sul disco non si riscrive qui."""
+    return (
+        "Apro il resoconto, con la trascrizione. "
+        "Il file sul disco resta com'è."
+    )
+
+
 def is_plain_editable(path: str) -> bool:
     """Testo semplice da scrivere. I resoconti e la pagina HTML restano nel lettore."""
     name = os.path.basename(path or "").lower()
-    if name.endswith(".rtad.txt") or name.endswith(".chat.txt"):
+    if is_kept_report(name):
         return False
     return os.path.splitext(name)[1] in SAVE_EXTS
 
@@ -630,6 +667,14 @@ class TextEditorFrame(wx.Frame):
                 self.on_resume_mark()
             else:
                 self.on_save_mark()
+            return
+        if (
+            key in (ord("T"), ord("t"))
+            and event.ControlDown()
+            and not event.AltDown()
+            and not event.ShiftDown()
+        ):
+            open_editor(self, self.speaker, "")
             return
         if key == wx.WXK_F3 and not event.ControlDown() and not event.AltDown():
             if event.ShiftDown():
@@ -1160,9 +1205,13 @@ class TextEditorFrame(wx.Frame):
             self._fill_place(last_folder(), "Senza nome.txt", "utf-8")
             self._draft = {"resume_id": "", "items": []}
             self._reload_marks()
+            stayed = ""
+            if _frames:
+                stayed = " Quello in cui stavi resta com'è."
             self._say(
-                "Nuovo testo, senza nome. "
-                f"Cartella: {last_folder()}. "
+                "Nuovo testo, senza nome."
+                + stayed
+                + f" Cartella: {last_folder()}. "
                 "Si può scrivere. Invio va a capo. "
                 "I punti di lettura si possono segnare anche prima di salvare. "
                 "Si scrivono sul file con Salva."
@@ -1201,13 +1250,16 @@ class TextEditorFrame(wx.Frame):
             self._reload_marks()
         else:
             resumed = self._resume_on_open()
-        self._say(
+        opened = (
             f"Aperto: {os.path.basename(self.path)}. "
             f"Codifica {self._encoding_label(enc)}. "
             f"Cartella: {os.path.dirname(self.path)}. "
             "Si può scrivere. Invio va a capo."
             + ((" " + resumed) if resumed else "")
         )
+        if is_kept_report(self.path):
+            opened += " " + MSG_EDIT_REPORT
+        self._say(opened)
 
     def _write(self, path: str, encoding: str, shortened: bool, previous: str) -> bool:
         try:
@@ -1339,6 +1391,113 @@ class TextEditorFrame(wx.Frame):
                 return False
         return self._write(path, encoding, shortened, self.path)
 
+    def _ask_save_place(self) -> bool:
+        """Nome e cartella, prima di scrivere in chiusura."""
+        folder, name, _shortened = self._destination()
+        if self.path:
+            shown = os.path.basename(self.path)
+            lead = f"Il file è «{shown}». "
+        else:
+            lead = "Il file non è ancora stato salvato. "
+        phrase = (
+            lead
+            + "Il nome si può lasciare o cambiare. "
+            "Invio su Sfoglia, o un clic, cambia la cartella. "
+            "Poi Invio, oppure Invio su Salva, o un clic, scrive il file e chiude. "
+            "Annulla resta nel programma."
+        )
+        dlg = wx.Dialog(
+            self,
+            title="Salva il testo",
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        panel = wx.Panel(dlg)
+        box = wx.BoxSizer(wx.VERTICAL)
+        label = wx.StaticText(panel, label=phrase)
+        label.Wrap(480)
+        box.Add(label, 0, wx.ALL | wx.EXPAND, 10)
+        grid = wx.FlexGridSizer(2, 2, 6, 8)
+        grid.AddGrowableCol(1, 1)
+        grid.Add(wx.StaticText(panel, label="Nome"), 0, wx.ALIGN_CENTER_VERTICAL)
+        txt_name = wx.TextCtrl(panel, value=name)
+        txt_name.SetName("Nome")
+        grid.Add(txt_name, 1, wx.EXPAND)
+        grid.Add(wx.StaticText(panel, label="Cartella"), 0, wx.ALIGN_CENTER_VERTICAL)
+        txt_folder = wx.TextCtrl(panel, value=folder)
+        txt_folder.SetName("Cartella")
+        grid.Add(txt_folder, 1, wx.EXPAND)
+        box.Add(grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        btn_browse = wx.Button(panel, label="Sfoglia")
+        btn_save = wx.Button(panel, label="Salva")
+        btn_cancel = wx.Button(panel, wx.ID_CANCEL, label="Annulla")
+
+        def _browse(_event=None):
+            current = (txt_folder.GetValue() or "").strip()
+            if not os.path.isdir(current):
+                current = last_folder()
+            pick = wx.DirDialog(dlg, "Scegli la cartella", defaultPath=current)
+            try:
+                if pick.ShowModal() != wx.ID_OK:
+                    return
+                chosen = pick.GetPath()
+            finally:
+                pick.Destroy()
+            if not chosen:
+                return
+            txt_folder.SetValue(chosen)
+            try:
+                self.speaker(f"Cartella: {chosen}.")
+            except Exception:
+                pass
+
+        def _save(_event=None):
+            dest = (txt_folder.GetValue() or "").strip()
+            if not dest or not os.path.isdir(dest):
+                missing = (
+                    "La cartella non c'è. "
+                    "Invio su Sfoglia, o un clic, ne sceglie una."
+                )
+                label.SetLabel(missing)
+                label.Wrap(480)
+                try:
+                    self.speaker(missing)
+                except Exception:
+                    pass
+                return
+            self.txt_folder.SetValue(dest)
+            self.txt_name.SetValue(txt_name.GetValue() or "")
+            dlg.EndModal(wx.ID_OK)
+
+        btn_browse.Bind(wx.EVT_BUTTON, _browse)
+        btn_save.Bind(wx.EVT_BUTTON, _save)
+        btn_cancel.Bind(wx.EVT_BUTTON, lambda e: dlg.EndModal(wx.ID_CANCEL))
+        btn_save.SetDefault()
+        row.Add(btn_browse, 0, wx.ALL, 5)
+        row.Add(btn_save, 0, wx.ALL, 5)
+        row.Add(btn_cancel, 0, wx.ALL, 5)
+        box.Add(row, 0, wx.ALIGN_CENTER | wx.BOTTOM, 8)
+        panel.SetSizer(box)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        outer.Add(panel, 1, wx.EXPAND)
+        dlg.SetSizerAndFit(outer)
+        dlg.SetMinSize((480, 220))
+        dlg.CentreOnParent()
+        txt_name.SetFocus()
+        try:
+            txt_name.SetInsertionPointEnd()
+        except Exception:
+            pass
+        try:
+            self.speaker(phrase)
+        except Exception:
+            pass
+        ok = dlg.ShowModal() == wx.ID_OK
+        dlg.Destroy()
+        if not ok:
+            self._say("Annullato. Il testo resta qui.")
+        return ok
+
     def on_save_as(self, event=None) -> bool:
         self.txt_name.SetFocus()
         try:
@@ -1354,7 +1513,8 @@ class TextEditorFrame(wx.Frame):
         return False
 
     def _ask_close(self) -> str:
-        phrase = _ASK
+        name = os.path.basename(self.path) if self.path else "Senza nome"
+        phrase = f"«{name}» è ancora aperto. " + _ASK
         if self._draft.get("items"):
             phrase += (
                 " I punti di lettura segnati adesso si scrivono con il file. "
@@ -1414,10 +1574,61 @@ class TextEditorFrame(wx.Frame):
             if choice == "cancel":
                 event.Veto()
                 return
-            if choice == "save" and not self.on_save():
-                event.Veto()
-                return
+            if choice == "save":
+                if not self._ask_save_place():
+                    event.Veto()
+                    return
+                if not self.on_save():
+                    event.Veto()
+                    return
         event.Skip()
+
+
+def confirm_quit() -> bool:
+    """Prima di chiudere il programma. False se si resta qui."""
+    for frame in list(_frames):
+        try:
+            if not frame or not frame._dirty():
+                continue
+        except Exception:
+            continue
+        choice = frame._ask_close()
+        if choice == "cancel":
+            try:
+                frame.Raise()
+                frame.text.SetFocus()
+            except Exception:
+                pass
+            return False
+        if choice == "save":
+            if not frame._ask_save_place():
+                try:
+                    frame.Raise()
+                    frame.text.SetFocus()
+                except Exception:
+                    pass
+                return False
+            if not frame.on_save():
+                try:
+                    frame.Raise()
+                except Exception:
+                    pass
+                return False
+        else:
+            try:
+                frame._saved = frame.text.GetValue()
+            except Exception:
+                pass
+    for frame in list(_frames):
+        try:
+            if not frame:
+                continue
+            frame._asking = True
+            frame._saved = frame.text.GetValue()
+            frame.Close()
+        except Exception:
+            pass
+    return True
 
 
 def open_editor(parent, speak, path="", line_number=None):

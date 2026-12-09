@@ -159,7 +159,7 @@ except ImportError:
 addonHandler.initTranslation()
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.22"
+APP_VERSION = "2.0.23"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -10864,6 +10864,18 @@ class DocumentStructureFrame(wx.Frame):
         self.lbl_passage.SetName("Selezione")
         vbox.Add(self.lbl_passage, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
 
+        self._report_file = (
+            rtad_textedit is not None
+            and rtad_textedit.is_kept_report(self.file_path)
+        )
+        if self._report_file:
+            self.lbl_report_keys = wx.StaticText(
+                panel, label=rtad_textedit.MSG_REPORT_KEYS
+            )
+            self.lbl_report_keys.SetName("Resoconto")
+            self.lbl_report_keys.Wrap(720)
+            vbox.Add(self.lbl_report_keys, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
+
         hbox = wx.BoxSizer(wx.HORIZONTAL)
         if self.links:
             btn_open_link = wx.Button(panel, label="Apri &link selezionato")
@@ -10908,6 +10920,13 @@ class DocumentStructureFrame(wx.Frame):
             btn_ext = wx.Button(panel, label=ext_label)
             btn_ext.Bind(wx.EVT_BUTTON, self.on_open_external)
             hbox.Add(btn_ext, 0, wx.ALL, 5)
+        if self._report_file:
+            btn_edit = wx.Button(panel, label="Modifica testo")
+            btn_edit.Bind(wx.EVT_BUTTON, self.on_edit_report)
+            hbox.Add(btn_edit, 0, wx.ALL, 5)
+            btn_gloss = wx.Button(panel, label="Glossario")
+            btn_gloss.Bind(wx.EVT_BUTTON, self.on_open_glossary)
+            hbox.Add(btn_gloss, 0, wx.ALL, 5)
         btn_close = wx.Button(panel, label="Chiudi (ESC)")
         btn_close.Bind(wx.EVT_BUTTON, lambda e: self.Close())
         hbox.Add(btn_close, 0, wx.ALL, 5)
@@ -10962,6 +10981,11 @@ class DocumentStructureFrame(wx.Frame):
             "Salva la selezione scrive solo il testo selezionato nel riquadro. "
             "La figura della pagina si apre con Invio sul pulsante Figura di questa pagina, o un clic."
             + (" Alt+U: traduci." if rtad_translate is not None else "")
+            + (
+                " " + rtad_textedit.MSG_REPORT_KEYS
+                if self._report_file
+                else ""
+            )
         )
 
     def _outline_text_needles(self, title, level=1):
@@ -12152,10 +12176,76 @@ class DocumentStructureFrame(wx.Frame):
             rtad_reading_mark.removed_sentence(remaining, row.get("excerpt") or "")
         )
 
+    def on_edit_report(self, event=None):
+        path = self.file_path or ""
+        if rtad_textedit is None or not path or not os.path.isfile(path):
+            phrase = "File non trovato. Il resoconto resta com'è."
+            try:
+                self.lbl_summary.SetLabel(phrase)
+                self.lbl_summary.Wrap(720)
+            except Exception:
+                pass
+            rtad_speak(phrase)
+            return
+        phrase = rtad_textedit.MSG_EDIT_REPORT
+        try:
+            self.lbl_summary.SetLabel(phrase)
+            self.lbl_summary.Wrap(720)
+        except Exception:
+            pass
+        target = os.path.normpath(path)
+        existed = False
+        for frame in list(rtad_textedit._frames):
+            try:
+                if frame and getattr(frame, "path", "") == target:
+                    existed = True
+                    break
+            except Exception:
+                continue
+        frame = rtad_textedit.open_editor(
+            self, lambda m: speak_accessible(m, force=True), path
+        )
+        if existed and frame is not None:
+            frame._say(phrase)
+
+    def on_open_glossary(self, event=None):
+        phrase = ""
+        for win in wx.GetTopLevelWindows():
+            fn = getattr(win, "on_transcript_glossary", None)
+            if not callable(fn) or win is self:
+                continue
+            phrase = fn(parent=self) or ""
+            break
+        else:
+            phrase = (
+                "Glossario non disponibile. "
+                "Resta in Strumenti, voce Glossario trascrizioni."
+            )
+            rtad_speak(phrase)
+        phrase = (phrase or "").strip()
+        if not phrase:
+            return
+        try:
+            self.lbl_summary.SetLabel(phrase)
+            self.lbl_summary.Wrap(720)
+        except Exception:
+            pass
+
     def on_char_hook(self, event):
         key = event.GetKeyCode()
         if key == wx.WXK_ESCAPE:
             self.Close()
+            return
+        if (
+            event.ControlDown()
+            and not event.AltDown()
+            and not event.ShiftDown()
+            and key in (ord("T"), ord("t"))
+            and rtad_textedit is not None
+        ):
+            rtad_textedit.open_editor(
+                self, lambda m: speak_accessible(m, force=True), ""
+            )
             return
         if event.ControlDown() and not event.AltDown():
             if key in (ord("b"), ord("B")):
@@ -12217,7 +12307,10 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION} dell'Add-on per NVDA!\n\n"
             "Ecco le principali novità di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• In Strumenti, Invio sulla voce Editor di testo, o un clic, apre l'editor, come il Blocco note. La finestra principale resta utilizzabile. Puoi tenere aperti due testi. Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome del file resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella, con la codifica e l'estensione scelte. Codifica: UTF-8, UTF-8 con BOM, ANSI (Windows), UTF-16. Se ANSI non tiene un carattere, lo Stato lo dice e il file si salva in UTF-8. Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py. Il .html resta il lettore di pagina. I resoconti .rtad.txt e .chat.txt restano nel lettore. Invio sul file, in elenco, lo apre qui e non lo lancia. Invio su Esegui, o un clic, lancia un comando .cmd, .bat, .ps1, oppure uno script .py. Prima chiede. Il pulsante già pronto è Annulla. Tab su Esegui, poi Invio, oppure un clic, lo lancia. Resta aperta la finestra, così leggi l'esito. Invio su Salva con nome, o un clic, porta sul nome: si può cambiare, poi Salva. Il file di prima resta com'è. I punti di lettura sono quelli del lettore, nella cartella comune. Si possono segnare anche prima di salvare: Ctrl+B, oppure Invio su Segna punto di lettura, o un clic. Si scrivono sul file con Salva. Alla riapertura riprendi dall'ultimo. Ctrl+Maiusc+B torna all'ultimo. Nell'elenco, frecce e Invio, oppure un doppio clic, vanno a quel punto. Un clic solo seleziona. Se il nome del file cambia in Windows, i punti restano sul nome di prima. Salva con nome li porta sul nome nuovo. Invio su Copia testo, o un clic, copia il testo. Se c'è una selezione, copia quella. Invio su Incolla, o un clic, incolla gli appunti. Invio su Cerca, o un clic, oppure Ctrl+F, cerca nel testo. F3, oppure Invio su Trova successivo, o un clic, trova la parola dopo. Maiusc+F3, oppure Invio su Trova precedente, o un clic, trova la parola prima. Invio su Stampa, o un clic, oppure Ctrl+P, manda il testo alla stampante predefinita. Puoi scegliere «Microsoft Print to PDF» se serve un PDF. Ctrl+P sulla finestra principale resta la stampa dei risultati. Alt+P legge lo Stato. Due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Chiudi, se il testo è cambiato, chiede: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. In Strumenti, Imposta RTAD predefinito per i testi e i documenti… apre le app predefinite di Windows: con il Setup installato RTAD compare per i .txt e per i documenti Word e RTF. Il .txt si modifica qui. Word, RTF e simili si aprono in sola lettura: Invio sul pulsante Apri in sola lettura, o un clic, apre una copia con l'app predefinita. Il file di partenza resta com'è. Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano. Modificarli come Word viene dopo. Vale per la Standalone e per l'Add-on.\n"
+            "• Ctrl+T apre un editor vuoto, dalla finestra principale, da un editor già aperto e dal lettore del documento. Quello in cui stai resta com'è. Il nuovo dice «Nuovo testo, senza nome.» Invio sulla voce Editor di testo in Strumenti, o un clic, fa la stessa cosa. Alt+T resta Tutto il PC. Ctrl+T non è Alt+T. Esc chiude solo la finestra che ha il focus: se il testo non è cambiato, il file resta com'è; se è cambiato, resta la domanda Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. L'applicazione resta aperta. Vale per la Standalone e per l'Add-on.\n"
+            "• Un doppio clic su un file .rtad.txt, o su un file .chat.txt, apre il resoconto, con la trascrizione. A schermo e a voce: «Apro il resoconto, con la trascrizione. Il file sul disco resta com'è.» Il file sul disco resta intero. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel resoconto, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio su Salva, o un clic, scrive il file. Se annulli, il file resta com'è. Il resoconto che stai leggendo resta com'è finché non lo riapri. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. I due pulsanti non hanno una lettera Alt. Se chiudi il programma e un editor ha il testo cambiato, la domanda è la stessa di Esc: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. Il nome del file è nella domanda. Salva e chiudi apre nome e cartella, anche se il file c'è già. Il nome si può lasciare o cambiare. Invio su Sfoglia, o un clic, cambia la cartella. Poi Invio, oppure Invio su Salva, o un clic, scrive il file. Annulla resta nel programma. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Resta dalla 2.0.22: In Strumenti, Invio sulla voce Editor di testo, o un clic, apre l'editor, come il Blocco note. La finestra principale resta utilizzabile. Puoi tenere aperti due testi. Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome del file resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella, con la codifica e l'estensione scelte. Codifica: UTF-8, UTF-8 con BOM, ANSI (Windows), UTF-16. Se ANSI non tiene un carattere, lo Stato lo dice e il file si salva in UTF-8. Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py. Il .html resta il lettore di pagina. I resoconti .rtad.txt e .chat.txt restano nel lettore. Invio sul file, in elenco, lo apre qui e non lo lancia. Invio su Esegui, o un clic, lancia un comando .cmd, .bat, .ps1, oppure uno script .py. Prima chiede. Il pulsante già pronto è Annulla. Tab su Esegui, poi Invio, oppure un clic, lo lancia. Resta aperta la finestra, così leggi l'esito. Invio su Salva con nome, o un clic, porta sul nome: si può cambiare, poi Salva. Il file di prima resta com'è. I punti di lettura sono quelli del lettore, nella cartella comune. Si possono segnare anche prima di salvare: Ctrl+B, oppure Invio su Segna punto di lettura, o un clic. Si scrivono sul file con Salva. Alla riapertura riprendi dall'ultimo. Ctrl+Maiusc+B torna all'ultimo. Nell'elenco, frecce e Invio, oppure un doppio clic, vanno a quel punto. Un clic solo seleziona. Se il nome del file cambia in Windows, i punti restano sul nome di prima. Salva con nome li porta sul nome nuovo. Invio su Copia testo, o un clic, copia il testo. Se c'è una selezione, copia quella. Invio su Incolla, o un clic, incolla gli appunti. Invio su Cerca, o un clic, oppure Ctrl+F, cerca nel testo. F3, oppure Invio su Trova successivo, o un clic, trova la parola dopo. Maiusc+F3, oppure Invio su Trova precedente, o un clic, trova la parola prima. Invio su Stampa, o un clic, oppure Ctrl+P, manda il testo alla stampante predefinita. Puoi scegliere «Microsoft Print to PDF» se serve un PDF. Ctrl+P sulla finestra principale resta la stampa dei risultati. Alt+P legge lo Stato. Due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Chiudi, se il testo è cambiato, chiede: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. In Strumenti, Imposta RTAD predefinito per i testi e i documenti… apre le app predefinite di Windows: con il Setup installato RTAD compare per i .txt e per i documenti Word e RTF. Il .txt si modifica qui. Word, RTF e simili si aprono in sola lettura: Invio sul pulsante Apri in sola lettura, o un clic, apre una copia con l'app predefinita. Il file di partenza resta com'è. Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano. Modificarli come Word viene dopo. Vale per la Standalone e per l'Add-on.\n"
             "• Un corso si scarica con Firefox aperto, dalla lezione che stai guardando. Ctrl+Alt+V, oppure incolla, oppure trascina l'indirizzo: «L'indirizzo è in elenco» e lo scarico non parte. Invio sulla voce Audio/video da questo URL, o un clic, apre Tutto sull'audio/video. Lo scarico parte con Invio su Avvia analisi, o un clic. Se il corso ha più lezioni: «Il corso ha più lezioni. In Firefox apri la lezione da scaricare, poi Avvia di nuovo.» Se Firefox non consegna il video: «Il corso non ha consegnato il video. In Firefox la pagina del corso deve essere aperta, poi Autorizza di nuovo.» Chrome, Edge, Brave, Opera e Vivaldi non usano questo metodo. «Contenuto protetto (DRM). Resta non scaricabile.» Annulla resta sulla finestra anche mentre Gemini sale. Nella dettatura, dopo Alt+Tab il focus torna sul controllo dov'eri. Con Pause e punteggiatura, una pausa chiude la frase e una pausa lunga va a capo. Se un tratto non è stato letto, lo Stato lo dice: «Un tratto non è stato letto.» Alt+P lo ridice. A testo finito: «Il testo è arrivato in fondo. L'audio resta finché non salvi.» Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.21: Nel lettore PDF, sotto il pulsante Figura di questa pagina, l'elenco Figure del PDF elenca le figure disegnate nel file, nell'ordine delle pagine. Dopo qualche secondo senti quante ce ne sono, per esempio Figure: 98. Invio o doppio clic sulla riga apre Tutto sull'immagine. Un clic solo seleziona. Salva immagine è il primo pulsante dopo il report, quando arrivi dall'elenco: Invio, con Salva immagine attivo, e un clic salvano la copia accanto al PDF, con nome PDF-pagina-N-figura-M. Salva testo propone lo stesso nome con .rtad.txt. La riga Esito salvataggio e la voce, nella Standalone dopo quattro decimi di secondo, dicono «salvato in» con tutto il percorso. Nell'Add-on la frase è detta subito. Alt+Tab dal lettore torna sull'elenco figure, sul campo Pagina o su Figura di questa pagina, non sul riquadro del testo. Figura di questa pagina resta com'era dalla 2.0.10: pagina intera, Salva testo e Salva immagine accanto al PDF, con Salva testo prima di Salva immagine in quella finestra. Anche la copertina a tavolozza entra nell'elenco, in grigio o a colori. I segni più piccoli di 48 pixel restano fuori: per quelli, e per la pagina intera, resta Figura di questa pagina. Nella finestra Salva della Standalone, l'etichetta Tipo di file sta prima della casella, e Maiusc+Tab dal tipo di file torna sul nome del file. In Strumenti, Imposta RTAD predefinito per i PDF… apre le app predefinite di Windows: con il Setup installato RTAD compare tra le app PDF; Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano il programma. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.20: In Strumenti, Invio sulla voce Dettatura vocale, o un clic, apre la finestra e la lascia aperta, come il riproduttore e i documenti. La finestra principale resta utilizzabile: mentre il testo finisce di scriversi puoi cercare, leggere e scaricare. Invio sulla voce un'altra volta, o un clic, riporta sulla dettatura già aperta. Ctrl+F porta al campo Cerca nel testo. Invio, o Alt+Y, oppure Invio sul pulsante Trova ancora, o un clic, trova la parola dopo. Alt+Maiusc+Y, oppure Invio sul pulsante Trova precedente, o un clic, trova la parola prima. Alt+Y resta Trova ancora. Alt+Maiusc+Y non è Alt+Y. Ciò che senti prende il Missaggio stereo degli altoparlanti, non le cuffie. La lezione resta sugli altoparlanti. In NVDA imposti l'uscita audio sulle cuffie: i comandi li senti tu, e non entrano nel testo. Non c'è un secondo mixer. Dopo Ferma la registrazione è già chiusa: anche con NVDA sugli altoparlanti, quello che dici da lì in poi non entra. I minuti di attesa sono solo la scrittura del testo, e con la finestra libera li usi per il resto. Salva video ricorda la cartella dei video. Salva audio ricorda la cartella degli audio. Salva immagine ricorda la cartella delle immagini. La dettatura ricorda la sua, e non cambia le altre. Un documento già sul PC propone la cartella del file. Un allegato PDF ricorda la sua. Una conversazione ricorda la sua. Nell'Add-on il microfono si apre senza gli effetti di Windows: la voce di NVDA non prende il posto del parlato. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
@@ -13336,7 +13429,7 @@ class SearchFrame(wx.Frame):
             wx.ID_ANY, "Imposta RTAD predefinito per i PDF…"
         )
         self.Bind(wx.EVT_MENU, self.on_pdf_windows_default, item_pdf_default)
-        item_text_edit = tools_menu.Append(wx.ID_ANY, "Editor di testo…")
+        item_text_edit = tools_menu.Append(wx.ID_ANY, "Editor di testo…\tCtrl+T")
         self.Bind(wx.EVT_MENU, self.on_text_editor, item_text_edit)
         item_doc_default = tools_menu.Append(
             wx.ID_ANY, "Imposta RTAD predefinito per i testi e i documenti…"
@@ -13711,36 +13804,39 @@ class SearchFrame(wx.Frame):
         if phrase:
             rtad_speak(phrase, force=True)
 
-    def on_transcript_glossary(self, event=None):
+    def on_transcript_glossary(self, event=None, parent=None):
         """Strumenti → Glossario trascrizioni (correzioni post-Gemini)."""
         if rtad_media is None:
-            rtad_speak("Modulo media non disponibile.")
-            return
-        dlg = TranscriptGlossaryDialog(self)
+            phrase = "Modulo media non disponibile."
+            rtad_speak(phrase)
+            return phrase
+        dlg = TranscriptGlossaryDialog(parent or self)
         try:
             if dlg.ShowModal() != wx.ID_OK:
-                rtad_speak("Glossario non modificato.")
-                return
+                phrase = "Glossario non modificato."
+                rtad_speak(phrase)
+                return phrase
             enabled, rules = dlg.result()
         finally:
             dlg.Destroy()
         try:
             save_transcript_glossary(enabled, rules)
         except Exception as e:
-            rtad_speak(f"Impossibile salvare il glossario: {e}", force=True)
-            return
+            phrase = f"Impossibile salvare il glossario: {e}"
+            rtad_speak(phrase, force=True)
+            return phrase
         n = len(rules or [])
         if enabled and n:
-            rtad_speak(
+            phrase = (
                 f"Glossario attivo: {n} regole. "
                 "Si applicherà alle prossime analisi audio/video."
             )
         elif enabled:
-            rtad_speak(
-                "Glossario attivo ma senza regole. Aggiungine almeno una."
-            )
+            phrase = "Glossario attivo ma senza regole. Aggiungine almeno una."
         else:
-            rtad_speak("Glossario disattivato.")
+            phrase = "Glossario disattivato."
+        rtad_speak(phrase)
+        return phrase
 
     def on_ocr_engine_choice(self, event=None):
         eng = ocr_engine_from_choice_index(self.choice_ocr_engine.GetSelection())
@@ -15022,6 +15118,14 @@ class SearchFrame(wx.Frame):
         elif alt and key in (ord("T"), ord("t")):
             self.on_search_all_pc(None)
             return
+        elif (
+            ctrl
+            and not alt
+            and not event.ShiftDown()
+            and key in (ord("T"), ord("t"))
+        ):
+            self.on_text_editor()
+            return
         elif ctrl and alt and key in (ord("V"), ord("v")):
             self.on_paste_path_from_clipboard(None)
             return
@@ -15053,8 +15157,7 @@ class SearchFrame(wx.Frame):
                 self.on_cancel_search(None)
                 return
             if load_escape_closes_preference():
-                self._stop_search = True
-                self.Destroy()
+                self.Close()
                 return
             rtad_speak(
                 "Esc non chiude l'applicazione. Usa Alt+F4, Ctrl+Q oppure Chiudi. "
@@ -15063,6 +15166,8 @@ class SearchFrame(wx.Frame):
             )
             return
         elif alt and key == wx.WXK_F4:
+            if rtad_textedit is not None and not rtad_textedit.confirm_quit():
+                return
             self._stop_search = True
             try:
                 if rtad_dictate is not None:
@@ -15075,6 +15180,9 @@ class SearchFrame(wx.Frame):
             event.Skip()
 
     def on_close(self, event):
+        if rtad_textedit is not None and not rtad_textedit.confirm_quit():
+            event.Veto()
+            return
         self._stop_search = True
         if rtad_dictate is not None:
             try:
@@ -18080,6 +18188,8 @@ class SearchFrame(wx.Frame):
     def on_list_char_hook(self, event):
         key = event.GetKeyCode()
         if event.AltDown() and key == wx.WXK_F4:
+            if rtad_textedit is not None and not rtad_textedit.confirm_quit():
+                return
             self._stop_search = True
             try:
                 if rtad_dictate is not None:
@@ -18101,8 +18211,7 @@ class SearchFrame(wx.Frame):
             if not self.btn_search.IsEnabled():
                 self.on_cancel_search(None)
             elif load_escape_closes_preference():
-                self._stop_search = True
-                self.Destroy()
+                self.Close()
             else:
                 rtad_speak(
                     "Esc non chiude l'applicazione. Usa Alt+F4, Ctrl+Q oppure Chiudi.",
@@ -19180,7 +19289,7 @@ class SearchFrame(wx.Frame):
                 "Usa Strumenti → Descrivi immagine da PDF."
             )
 
-    def read_document_file(self, file_path, line_number=None):
+    def read_document_file(self, file_path, line_number=None, quiet=False):
         """Apre lettore strutturato (DOCX/EPUB/PDF) o testo piano (altro)."""
         if not file_path or not os.path.isfile(file_path):
             rtad_speak("File non trovato.")
@@ -19194,7 +19303,11 @@ class SearchFrame(wx.Frame):
             )
             return
         name = os.path.basename(file_path)
-        rtad_speak(f"Lettura di «{name}» in corso…")
+        if not quiet:
+            if rtad_textedit is not None and rtad_textedit.is_kept_report(file_path):
+                rtad_speak(rtad_textedit.report_open_sentence())
+            else:
+                rtad_speak(f"Lettura di «{name}» in corso…")
 
         def _work():
             if file_path.lower().endswith(".rtad.txt"):
@@ -19285,7 +19398,12 @@ class SearchFrame(wx.Frame):
                         "links": [],
                         "body": text,
                         "plain": text,
-                        "message": "Testo del documento.",
+                        "message": (
+                            rtad_textedit.report_open_sentence()
+                            if rtad_textedit is not None
+                            and rtad_textedit.is_kept_report(file_path)
+                            else "Testo del documento."
+                        ),
                     },
                 )
 
@@ -20121,6 +20239,14 @@ class SearchFrame(wx.Frame):
             self._show_status("Editor di testo non disponibile.")
             return
         target = path or ""
+        if not target:
+            now = time.monotonic()
+            if now - getattr(self, "_blank_editor_at", 0.0) < 0.05:
+                return
+            self._blank_editor_at = now
+        if target and rtad_textedit.is_kept_report(target):
+            self._open_kept_report(target)
+            return
         if target and not rtad_textedit.is_plain_editable(target):
             target = ""
         if target and os.path.isfile(target):
@@ -20129,6 +20255,16 @@ class SearchFrame(wx.Frame):
             except Exception:
                 pass
         rtad_textedit.open_editor(self, lambda m: speak_accessible(m, force=True), target)
+
+    def _open_kept_report(self, path):
+        """Un .rtad.txt o .chat.txt arriva come .txt. Si apre il resoconto."""
+        phrase = rtad_textedit.report_open_sentence()
+        try:
+            self.show_shell_target_in_list(path, announce=False)
+        except Exception:
+            pass
+        self._show_status(phrase)
+        self.read_document_file(path, quiet=True)
 
     def on_text_windows_default(self, event=None):
         """Strumenti → app predefinite, per i .txt e per i documenti."""

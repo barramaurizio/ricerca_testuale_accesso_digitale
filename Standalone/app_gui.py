@@ -155,7 +155,7 @@ except ImportError:
     rtad_picker = None
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.23"
+APP_VERSION = "2.0.24"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_REPO_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -12204,9 +12204,22 @@ class GeminiChatFrame(wx.Frame):
         self._gen = 0
         self._live = None
         self._conflict_said = ""
+        self._chat_had_deactivate = False
+        self._chat_restoring_focus = False
+        self._chat_icon_pending = False
+        self._chat_icon_tries = 0
+        self._saved_q_insert = 0
+        self._chat_q_live = False
+        self._chat_q_at_icon = False
+        self._chat_watch_riquadro = False
+        self._chat_bounced = False
+        self._chat_focus_gen = 0
         self.Bind(wx.EVT_ACTIVATE, self._on_chat_activate)
+        self.Bind(wx.EVT_ICONIZE, self._on_chat_iconize)
+        self.Bind(wx.EVT_CHILD_FOCUS, self._on_chat_child_focus)
 
         panel = wx.Panel(self)
+        self._chat_panel = panel
         vbox = wx.BoxSizer(wx.VERTICAL)
         hit = ((session or {}).get("hit_notice") or "").strip()
         report_note = ((session or {}).get("report_notice") or "").strip()
@@ -12546,7 +12559,201 @@ class GeminiChatFrame(wx.Frame):
         if note:
             self._show_notice(note)
 
+    def _remember_chat_q_pos(self):
+        try:
+            self._saved_q_insert = self.txt_q.GetInsertionPoint()
+        except Exception:
+            pass
+
+    def _kick_chat_caret(self, pos):
+        """Secondo passaggio, come nel lettore: solo il campo, non il riquadro."""
+        try:
+            if self.IsIconized() or not self.IsShown():
+                return
+            self.txt_q.SetFocus()
+            end = self.txt_q.GetLastPosition()
+            pos = max(0, min(int(pos or 0), end))
+            self.txt_q.SetInsertionPoint(pos)
+            self.txt_q.SetSelection(pos, pos)
+            try:
+                self.txt_q.ShowPosition(pos)
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def _focus_chat_field(self):
+        """Solo il campo della domanda, poi il punto di inserimento. Mai il riquadro."""
+        try:
+            if not self.IsShown() or self.IsIconized():
+                return False
+            pos = max(0, int(getattr(self, "_saved_q_insert", 0) or 0))
+            end = self.txt_q.GetLastPosition()
+            pos = min(pos, end)
+            self.txt_q.SetFocus()
+            self.txt_q.SetInsertionPoint(pos)
+            self.txt_q.SetSelection(pos, pos)
+            wx.CallLater(80, self._kick_chat_caret, pos)
+            wx.CallLater(260, self._kick_chat_caret, pos)
+            return True
+        except Exception:
+            return False
+
+    def _restore_chat_focus(self):
+        """Alt+Tab con la finestra già visibile: un passaggio sul campo."""
+        if getattr(self, "_chat_icon_pending", False):
+            return
+        if getattr(self, "_chat_restoring_focus", False):
+            return
+        try:
+            if not self.IsShown() or self.IsIconized():
+                return
+        except Exception:
+            return
+        self._chat_restoring_focus = True
+        self._focus_chat_field()
+
+        def _clear():
+            self._chat_restoring_focus = False
+
+        try:
+            wx.CallLater(300, _clear)
+        except Exception:
+            self._chat_restoring_focus = False
+
+    def _restore_chat_from_icon(self, last=False):
+        """Dopo l'icona, più tentativi. Se è ancora iconizzata non si segna fatto."""
+        if not getattr(self, "_chat_icon_pending", False):
+            return
+        try:
+            ready = bool(self.IsShown()) and not bool(self.IsIconized())
+        except Exception:
+            ready = False
+        if not ready:
+            if last:
+                self._chat_icon_tries = int(getattr(self, "_chat_icon_tries", 0) or 0) + 1
+                if self._chat_icon_tries < 4:
+                    wx.CallLater(400, self._restore_chat_from_icon, True)
+            return
+        self._focus_chat_field()
+        if last:
+            self._chat_icon_pending = False
+
+    def _chat_focus_is_riquadro(self, win) -> bool:
+        """Il riquadro è il pannello o la finestra, non il campo della domanda."""
+        if win is None:
+            return False
+        if win is self:
+            return True
+        panel = getattr(self, "_chat_panel", None)
+        if panel is not None and win is panel:
+            return True
+        try:
+            return isinstance(win, wx.Panel) and win.GetParent() is self
+        except Exception:
+            return False
+
+    def _place_chat_caret(self, gen=None):
+        """Solo txt_q, col punto salvato. Non alza la finestra."""
+        if gen is not None and gen != getattr(self, "_chat_focus_gen", None):
+            return False
+        try:
+            if not self.IsShown() or self.IsIconized():
+                return False
+            pos = max(0, int(getattr(self, "_saved_q_insert", 0) or 0))
+            end = self.txt_q.GetLastPosition()
+            pos = min(pos, end)
+            self.txt_q.SetFocus()
+            self.txt_q.SetInsertionPoint(pos)
+            self.txt_q.SetSelection(pos, pos)
+            try:
+                self.txt_q.ShowPosition(pos)
+            except Exception:
+                pass
+            return True
+        except Exception:
+            return False
+
+    def _stop_chat_riquadro_watch(self, gen=None):
+        if gen is not None and gen != getattr(self, "_chat_focus_gen", None):
+            return
+        self._chat_watch_riquadro = False
+        self._chat_icon_pending = False
+        self._chat_had_deactivate = False
+
+    def _on_chat_child_focus(self, event):
+        win = None
+        try:
+            win = event.GetWindow()
+        except Exception:
+            win = None
+        self._chat_q_live = win is getattr(self, "txt_q", None)
+        if (
+            getattr(self, "_chat_watch_riquadro", False)
+            and not getattr(self, "_chat_bounced", False)
+            and self._chat_focus_is_riquadro(win)
+        ):
+            self._chat_bounced = True
+            gen = getattr(self, "_chat_focus_gen", 0)
+            wx.CallAfter(self._place_chat_caret, gen)
+        event.Skip()
+
+    def _on_chat_iconize(self, event):
+        if event.IsIconized():
+            focused = None
+            try:
+                focused = wx.Window.FindFocus()
+            except Exception:
+                focused = None
+            self._chat_q_at_icon = bool(
+                focused is self.txt_q or getattr(self, "_chat_q_live", False)
+            )
+            self._remember_chat_q_pos()
+            self._chat_icon_pending = True
+            self._chat_icon_tries = 0
+            self._chat_watch_riquadro = False
+            self._chat_bounced = False
+        else:
+            self._chat_icon_pending = True
+            self._chat_icon_tries = 0
+            if getattr(self, "_chat_q_at_icon", False):
+                self._chat_focus_gen = int(getattr(self, "_chat_focus_gen", 0) or 0) + 1
+                gen = self._chat_focus_gen
+                self._chat_watch_riquadro = True
+                self._chat_bounced = False
+                wx.CallLater(100, self._place_chat_caret, gen)
+                wx.CallLater(400, self._place_chat_caret, gen)
+                wx.CallLater(800, self._place_chat_caret, gen)
+                wx.CallLater(1100, self._stop_chat_riquadro_watch, gen)
+            else:
+                wx.CallLater(280, self._restore_chat_from_icon, False)
+                wx.CallLater(560, self._restore_chat_from_icon, False)
+                wx.CallLater(900, self._restore_chat_from_icon, True)
+        event.Skip()
+
     def _on_chat_activate(self, event):
+        if event.GetActive():
+            try:
+                iconic = bool(self.IsIconized())
+            except Exception:
+                iconic = False
+            if iconic or getattr(self, "_chat_icon_pending", False):
+                event.Skip()
+                return
+            if getattr(self, "_chat_restoring_focus", False):
+                event.Skip()
+                return
+            if getattr(self, "_chat_had_deactivate", False):
+                self._chat_had_deactivate = False
+                wx.CallLater(100, self._restore_chat_focus)
+        else:
+            self._chat_had_deactivate = True
+            self._remember_chat_q_pos()
+            try:
+                if wx.Window.FindFocus() is self.txt_q:
+                    self._chat_q_live = True
+            except Exception:
+                pass
         event.Skip()
         if self._busy or rtad_chat is None:
             return
@@ -13143,6 +13350,8 @@ class DocumentStructureFrame(wx.Frame):
 
         self.txt_page_figure = None
         self.btn_page_figure = None
+        self.btn_print_pdf = None
+        self.btn_print_choice = None
         self._figure_busy = False
         self._figure_page_auto = ""
         self.lst_pdf_figures = None
@@ -13181,8 +13390,30 @@ class DocumentStructureFrame(wx.Frame):
             self.btn_page_figure = wx.Button(panel, label="&Figura di questa pagina")
             btn_fig = self.btn_page_figure
             btn_fig.Bind(wx.EVT_BUTTON, self.on_page_figure)
-            row_fig.Add(btn_fig, 0, wx.ALIGN_CENTER_VERTICAL)
+            row_fig.Add(btn_fig, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+            self.btn_print_pdf = wx.Button(panel, label="Stampa il PDF (&Y)")
+            self.btn_print_pdf.Bind(wx.EVT_BUTTON, self.on_print_pdf)
+            row_fig.Add(self.btn_print_pdf, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+            self.btn_print_choice = wx.Button(panel, label="Stampa una scelta (&J)")
+            self.btn_print_choice.Bind(wx.EVT_BUTTON, self.on_print_pdf_choice)
+            row_fig.Add(self.btn_print_choice, 0, wx.ALIGN_CENTER_VERTICAL)
             vbox.Add(row_fig, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+            hint_print = wx.StaticText(
+                panel,
+                label=(
+                    "Invio sul pulsante Stampa il PDF, o un clic, oppure Alt+Y, "
+                    "stampa tutto il file. "
+                    "Invio sul pulsante Stampa una scelta, o un clic, oppure Alt+J, "
+                    "apre pagine e sezioni. "
+                    "Il file di partenza resta com'è."
+                ),
+            )
+            try:
+                hint_print.SetName("Stampa")
+                hint_print.Wrap(720)
+            except Exception:
+                pass
+            vbox.Add(hint_print, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 8)
             hint_pdf_fig = wx.StaticText(
                 panel,
                 label=(
@@ -13400,8 +13631,12 @@ class DocumentStructureFrame(wx.Frame):
         )
         if office_ro:
             self.lbl_ext_status = wx.StaticText(panel, label=rtad_textedit.OFFICE_HINT)
-            self.lbl_ext_status.SetName("Sola lettura")
+            self.lbl_ext_status.SetName("Documento")
             self.lbl_ext_status.Wrap(720)
+        if office_ro and rtad_textedit is not None:
+            btn_edit_office = wx.Button(panel, label="Apri e modifica testo")
+            btn_edit_office.Bind(wx.EVT_BUTTON, self.on_edit_office)
+            hbox.Add(btn_edit_office, 0, wx.ALL, 5)
         if self.file_path and os.path.isfile(self.file_path):
             ext_label = (
                 "Apri in sola lettura (&E)" if office_ro else "Apri file &esterno"
@@ -13860,6 +14095,39 @@ class DocumentStructureFrame(wx.Frame):
                 f"{sentence} Tutto sull'immagine non è in questa finestra."
             )
 
+    def on_print_pdf(self, event=None):
+        """Tutto il PDF, com'è l'originale. Nessuna scelta di pagina."""
+        if rtad_docstruct is None or not self.file_path:
+            self._show_section_result(
+                "Impossibile stampare. Assicurati di avere una stampante configurata."
+            )
+            return
+        def _wait(phrase):
+            self._show_section_result(phrase)
+            try:
+                self.Update()
+            except Exception:
+                pass
+
+        _ok, msg = rtad_docstruct.print_pdf_file(
+            self.file_path, parent=self, on_wait=_wait
+        )
+        self._show_section_result(msg)
+
+    def on_print_pdf_choice(self, event=None):
+        """Pagine, sezioni o capitoli che questo file ha davvero."""
+        if rtad_docstruct is None or not self.file_path:
+            self._show_section_result(
+                "Impossibile stampare. Assicurati di avere una stampante configurata."
+            )
+            return
+        rtad_docstruct.open_pdf_print_choice(
+            self,
+            self.file_path,
+            self.outline,
+            lambda phrase: self._show_section_result(phrase),
+        )
+
     def on_page_figure(self, event=None):
         if getattr(self, "_figure_busy", False):
             self._show_section_result("Disegno la pagina. Attendere prego.")
@@ -14093,6 +14361,7 @@ class DocumentStructureFrame(wx.Frame):
             self.lst_pdf_figures,
             self.txt_page_figure,
             getattr(self, "btn_page_figure", None),
+            getattr(self, "btn_print_pdf", None),
         ):
             if c is not None:
                 known.add(c)
@@ -14333,10 +14602,18 @@ class DocumentStructureFrame(wx.Frame):
             announce=f"Titolo livello {level}: {title}",
         )
 
+    def on_edit_office(self, event=None):
+        """Apre Word, RTF, DOC o ODT nell'editor. Il file resta com'è finché non salvi."""
+        if not self.file_path or not os.path.isfile(self.file_path) or rtad_textedit is None:
+            speak_accessible("File non disponibile.")
+            return
+        rtad_textedit.open_editor(self, speak_accessible, self.file_path)
+
     def on_open_external(self, event=None):
         """Apre il file con l'app predefinita Windows (azione secondaria).
 
         Word, RTF e simili: una copia in sola lettura. Il file di partenza resta.
+        La modifica del testo è Apri e modifica testo.
         """
         if not self.file_path or not os.path.isfile(self.file_path):
             speak_accessible("File non disponibile.")
@@ -14775,6 +15052,27 @@ class DocumentStructureFrame(wx.Frame):
             if self.lst_pdf_figures is not None and focused is self.lst_pdf_figures:
                 self.on_pdf_figure()
                 return
+            if getattr(self, "btn_print_pdf", None) is not None and focused is self.btn_print_pdf:
+                self.on_print_pdf()
+                return
+            if (
+                getattr(self, "btn_print_choice", None) is not None
+                and focused is self.btn_print_choice
+            ):
+                self.on_print_pdf_choice()
+                return
+        if (
+            event.AltDown()
+            and not event.ControlDown()
+            and not event.ShiftDown()
+            and getattr(self, "btn_print_pdf", None) is not None
+        ):
+            if key in (ord("Y"), ord("y")):
+                self.on_print_pdf()
+                return
+            if key in (ord("J"), ord("j")):
+                self.on_print_pdf_choice()
+                return
         event.Skip()
 
 
@@ -14794,7 +15092,11 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION}!\n\n"
             "Ecco le novità principali di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Ctrl+T apre un editor vuoto, dalla finestra principale, da un editor già aperto e dal lettore del documento. Quello in cui stai resta com'è. Il nuovo dice «Nuovo testo, senza nome.» Invio sulla voce Editor di testo in Strumenti, o un clic, fa la stessa cosa. Alt+T resta Tutto il PC. Ctrl+T non è Alt+T. Esc chiude solo la finestra che ha il focus: se il testo non è cambiato, il file resta com'è; se è cambiato, resta la domanda Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. L'applicazione resta aperta. Vale per la Standalone e per l'Add-on.\n"
+            "• Modifica Word, RTF, DOC e ODT nell'editor, come i file di testo. Invio sul file, o un doppio clic con RTAD predefinito, li apre qui. Nel menu del risultato, Invio sulla voce Apri e modifica testo, o un clic, fa la stessa cosa. La cartella è in vista e ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella. Se il file c'è già, si può salvare lì. Invio su Salva con nome, o un clic, cambia nome e cartella e scrive una copia. La codifica non si sceglie. Il file di partenza resta com'è finché non salvi su quel percorso. Un vecchio .doc si salva come .docx accanto; il .doc resta com'è. Se chiudi il programma e un testo è cambiato, anche uno solo, la domanda chiede: Salva e chiudi, Non salvare, oppure Annulla. Se sono più di uno, li elenca tutti, poi si chiede uno per uno. Invio sul pulsante, o un clic. Stili, link, allineamento e giustificazione non sono il Word completo: al salvataggio i paragrafi si riscrivono. L'operatore integrato viene dopo. La voce Apri in sola lettura con l'app predefinita resta a parte: Invio, o un clic, apre una copia e non scrive qui. Vale per la Standalone e per l'Add-on.\n"
+            "• Al ritorno sulla chat, dopo Alt+Tab o dopo l'icona, il cursore torna nel campo «La tua domanda», nel punto in cui stavi scrivendo. Le lettere si scrivono subito. Il lettore e la dettatura restano come sono. Se tornando sulla chat NVDA dice riquadro, o le lettere non si scrivono, Tab e poi Maiusc+Tab, oppure prima Maiusc+Tab e poi Tab, rimettono il cursore nel campo della domanda. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel lettore PDF, Invio sul pulsante Stampa il PDF, o un clic, oppure Alt+Y, stampa tutto il file, com'è l'originale, con il giro che il PDF ha già. Non si sceglie una pagina. Anche dal menu del risultato, su un PDF, Invio sulla voce Stampa il PDF, o un clic, stampa tutto il file. Nella Standalone installata, in Esplora file, tasto destro o tasto Applicazioni, Cerca con Accesso Digitale, su un PDF c'è Stampa il PDF. Invio sulla voce, o un clic, stampa tutto il file. Portable e Add-on: niente menu di Esplora file. Il menu dentro RTAD, sull'elenco, resta. Invio sul pulsante Stampa una scelta, o un clic, oppure Alt+J, apre la finestra: si scelgono pagine, sezioni o capitoli, ciò che il file ha davvero. Invio sul pulsante Stampa questa scelta, o un clic, stampa solo quella scelta, dal file originale. Se si chiede qualcosa che non c'è, a voce e a schermo si dice che cosa c'è e che cosa non c'è. Stampa immagine resta la figura, dalla 2.0.10. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel riproduttore, un file di sole parole, lungo e senza titolo né autore nel file, non viene cercato come brano a ogni pausa. Se il servizio non lo conosce, lo dice una volta. Poi la lettera S, oppure un clic sullo Stato, dice solo il punto in cui sei. Alt+P, o Invio sul pulsante Pausa, o un clic, mette in pausa o riprende: in questa finestra non è lo Stato della finestra principale. In pausa il pulsante diventa Riprendi. La lettera B, oppure un clic sulla scheda, cerca ancora il brano per la musica. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.23: Ctrl+T apre un editor vuoto, dalla finestra principale, da un editor già aperto e dal lettore del documento. Quello in cui stai resta com'è. Il nuovo dice «Nuovo testo, senza nome.» Invio sulla voce Editor di testo in Strumenti, o un clic, fa la stessa cosa. Alt+T resta Tutto il PC. Ctrl+T non è Alt+T. Esc chiude solo la finestra che ha il focus: se il testo non è cambiato, il file resta com'è; se è cambiato, resta la domanda Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. L'applicazione resta aperta. Vale per la Standalone e per l'Add-on.\n"
             "• Un doppio clic su un file .rtad.txt, o su un file .chat.txt, apre il resoconto, con la trascrizione. A schermo e a voce: «Apro il resoconto, con la trascrizione. Il file sul disco resta com'è.» Il file sul disco resta intero. Vale per la Standalone e per l'Add-on.\n"
             "• Nel resoconto, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio su Salva, o un clic, scrive il file. Se annulli, il file resta com'è. Il resoconto che stai leggendo resta com'è finché non lo riapri. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. I due pulsanti non hanno una lettera Alt. Se chiudi il programma e un editor ha il testo cambiato, la domanda è la stessa di Esc: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. Il nome del file è nella domanda. Salva e chiudi apre nome e cartella, anche se il file c'è già. Il nome si può lasciare o cambiare. Invio su Sfoglia, o un clic, cambia la cartella. Poi Invio, oppure Invio su Salva, o un clic, scrive il file. Annulla resta nel programma. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.22: In Strumenti, Invio sulla voce Editor di testo, o un clic, apre l'editor, come il Blocco note. La finestra principale resta utilizzabile. Puoi tenere aperti due testi. Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome del file resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella, con la codifica e l'estensione scelte. Codifica: UTF-8, UTF-8 con BOM, ANSI (Windows), UTF-16. Se ANSI non tiene un carattere, lo Stato lo dice e il file si salva in UTF-8. Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py. Il .html resta il lettore di pagina. I resoconti .rtad.txt e .chat.txt restano nel lettore. Invio sul file, in elenco, lo apre qui e non lo lancia. Invio su Esegui, o un clic, lancia un comando .cmd, .bat, .ps1, oppure uno script .py. Prima chiede. Il pulsante già pronto è Annulla. Tab su Esegui, poi Invio, oppure un clic, lo lancia. Resta aperta la finestra, così leggi l'esito. Invio su Salva con nome, o un clic, porta sul nome: si può cambiare, poi Salva. Il file di prima resta com'è. I punti di lettura sono quelli del lettore, nella cartella comune. Si possono segnare anche prima di salvare: Ctrl+B, oppure Invio su Segna punto di lettura, o un clic. Si scrivono sul file con Salva. Alla riapertura riprendi dall'ultimo. Ctrl+Maiusc+B torna all'ultimo. Nell'elenco, frecce e Invio, oppure un doppio clic, vanno a quel punto. Un clic solo seleziona. Se il nome del file cambia in Windows, i punti restano sul nome di prima. Salva con nome li porta sul nome nuovo. Invio su Copia testo, o un clic, copia il testo. Se c'è una selezione, copia quella. Invio su Incolla, o un clic, incolla gli appunti. Invio su Cerca, o un clic, oppure Ctrl+F, cerca nel testo. F3, oppure Invio su Trova successivo, o un clic, trova la parola dopo. Maiusc+F3, oppure Invio su Trova precedente, o un clic, trova la parola prima. Invio su Stampa, o un clic, oppure Ctrl+P, manda il testo alla stampante predefinita. Puoi scegliere «Microsoft Print to PDF» se serve un PDF. Ctrl+P sulla finestra principale resta la stampa dei risultati. Alt+P legge lo Stato. Due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Chiudi, se il testo è cambiato, chiede: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. In Strumenti, Imposta RTAD predefinito per i testi e i documenti… apre le app predefinite di Windows: con il Setup installato RTAD compare per i .txt e per i documenti Word e RTF. Il .txt si modifica qui. Word, RTF e simili si aprono in sola lettura: Invio sul pulsante Apri in sola lettura, o un clic, apre una copia con l'app predefinita. Il file di partenza resta com'è. Sempre lo scegli tu. Portable e Add-on aprono le impostazioni e non registrano. Modificarli come Word viene dopo. Vale per la Standalone e per l'Add-on.\n"
@@ -15034,11 +15336,126 @@ class WhatsNewFrame(wx.Frame):
 
         vbox.Add(hbox_btns, 0, wx.ALIGN_CENTER | wx.ALL, 5)
         panel.SetSizer(vbox)
+        self._saved_insert = 0
+        self._had_deactivate = False
+        self._restoring_focus = False
+        self._icon_pending = False
+        self._icon_tries = 0
         self.Centre()
         self.txt_display.SetFocus()
         self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
-        
+        self.Bind(wx.EVT_ACTIVATE, self._on_activate)
+        self.Bind(wx.EVT_ICONIZE, self._on_iconize)
+
         speak_accessible("Finestra delle novità aperta. Usa le frecce per leggere.")
+
+    def _remember_pos(self):
+        try:
+            self._saved_insert = self.txt_display.GetInsertionPoint()
+        except Exception:
+            pass
+
+    def _kick_caret(self, pos):
+        """Secondo passaggio sul testo delle novità. Non sul riquadro."""
+        try:
+            if self.IsIconized() or not self.IsShown():
+                return
+            self.txt_display.SetFocus()
+            end = self.txt_display.GetLastPosition()
+            pos = max(0, min(int(pos or 0), end))
+            self.txt_display.SetInsertionPoint(pos)
+            self.txt_display.SetSelection(pos, pos)
+            try:
+                self.txt_display.ShowPosition(pos)
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def _focus_news_field(self):
+        """Solo il testo delle novità, poi il punto di inserimento. Mai il riquadro."""
+        try:
+            if not self.IsShown() or self.IsIconized():
+                return False
+            pos = max(0, int(getattr(self, "_saved_insert", 0) or 0))
+            end = self.txt_display.GetLastPosition()
+            pos = min(pos, end)
+            self.txt_display.SetFocus()
+            self.txt_display.SetInsertionPoint(pos)
+            self.txt_display.SetSelection(pos, pos)
+            wx.CallLater(80, self._kick_caret, pos)
+            wx.CallLater(260, self._kick_caret, pos)
+            return True
+        except Exception:
+            return False
+
+    def _restore_focus(self):
+        """Alt+Tab con la finestra già visibile."""
+        if getattr(self, "_icon_pending", False):
+            return
+        if getattr(self, "_restoring_focus", False):
+            return
+        try:
+            if not self.IsShown() or self.IsIconized():
+                return
+        except Exception:
+            return
+        self._restoring_focus = True
+        self._focus_news_field()
+        try:
+            wx.CallLater(300, lambda: setattr(self, "_restoring_focus", False))
+        except Exception:
+            self._restoring_focus = False
+
+    def _restore_from_icon(self, last=False):
+        if not getattr(self, "_icon_pending", False):
+            return
+        try:
+            ready = bool(self.IsShown()) and not bool(self.IsIconized())
+        except Exception:
+            ready = False
+        if not ready:
+            if last:
+                self._icon_tries = int(getattr(self, "_icon_tries", 0) or 0) + 1
+                if self._icon_tries < 4:
+                    wx.CallLater(400, self._restore_from_icon, True)
+            return
+        self._focus_news_field()
+        if last:
+            self._icon_pending = False
+
+    def _on_activate(self, event):
+        if event.GetActive():
+            try:
+                iconic = bool(self.IsIconized())
+            except Exception:
+                iconic = False
+            if iconic or getattr(self, "_icon_pending", False):
+                event.Skip()
+                return
+            if getattr(self, "_restoring_focus", False):
+                event.Skip()
+                return
+            if getattr(self, "_had_deactivate", False):
+                self._had_deactivate = False
+                wx.CallLater(100, self._restore_focus)
+        else:
+            self._had_deactivate = True
+            self._remember_pos()
+        event.Skip()
+
+    def _on_iconize(self, event):
+        if event.IsIconized():
+            self._remember_pos()
+            self._icon_pending = True
+            self._icon_tries = 0
+        else:
+            self._icon_pending = True
+            self._icon_tries = 0
+            wx.CallLater(280, self._restore_from_icon, False)
+            wx.CallLater(560, self._restore_from_icon, False)
+            wx.CallLater(900, self._restore_from_icon, True)
+        event.Skip()
 
     def on_char_hook(self, event):
         if event.GetKeyCode() == wx.WXK_ESCAPE:
@@ -15094,12 +15511,114 @@ class PracticalGuideFrame(wx.Frame):
         vbox.Add(hbox_btns, 0, wx.ALIGN_CENTER | wx.ALL, 5)
 
         panel.SetSizer(vbox)
+        self._saved_insert = 0
+        self._had_deactivate = False
+        self._restoring_focus = False
+        self._icon_pending = False
+        self._icon_tries = 0
         self.Centre()
         self.txt_display.SetFocus()
         self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
+        self.Bind(wx.EVT_ACTIVATE, self._on_activate)
+        self.Bind(wx.EVT_ICONIZE, self._on_iconize)
         speak_accessible(
             "Guida pratica aperta. Usa le frecce per leggere. Esc per chiudere."
         )
+
+    def _remember_pos(self):
+        try:
+            self._saved_insert = self.txt_display.GetInsertionPoint()
+        except Exception:
+            pass
+
+    def _kick_caret(self, pos):
+        try:
+            if self.IsIconized() or not self.IsShown():
+                return
+            self.txt_display.SetFocus()
+            end = self.txt_display.GetLastPosition()
+            pos = max(0, min(int(pos or 0), end))
+            self.txt_display.SetInsertionPoint(pos)
+            self.txt_display.SetSelection(pos, pos)
+        except Exception:
+            pass
+
+    def _focus_guide_field(self):
+        try:
+            if not self.IsShown() or self.IsIconized():
+                return False
+            pos = max(0, int(getattr(self, "_saved_insert", 0) or 0))
+            end = self.txt_display.GetLastPosition()
+            pos = min(pos, end)
+            self.txt_display.SetFocus()
+            self.txt_display.SetInsertionPoint(pos)
+            self.txt_display.SetSelection(pos, pos)
+            wx.CallLater(80, self._kick_caret, pos)
+            wx.CallLater(260, self._kick_caret, pos)
+            return True
+        except Exception:
+            return False
+
+    def _restore_focus(self):
+        if getattr(self, "_icon_pending", False) or getattr(self, "_restoring_focus", False):
+            return
+        try:
+            if not self.IsShown() or self.IsIconized():
+                return
+        except Exception:
+            return
+        self._restoring_focus = True
+        self._focus_guide_field()
+        try:
+            wx.CallLater(300, lambda: setattr(self, "_restoring_focus", False))
+        except Exception:
+            self._restoring_focus = False
+
+    def _restore_from_icon(self, last=False):
+        if not getattr(self, "_icon_pending", False):
+            return
+        try:
+            ready = bool(self.IsShown()) and not bool(self.IsIconized())
+        except Exception:
+            ready = False
+        if not ready:
+            if last and int(getattr(self, "_icon_tries", 0) or 0) < 4:
+                self._icon_tries = int(getattr(self, "_icon_tries", 0) or 0) + 1
+                wx.CallLater(400, self._restore_from_icon, True)
+            return
+        self._focus_guide_field()
+        if last:
+            self._icon_pending = False
+
+    def _on_activate(self, event):
+        if event.GetActive():
+            try:
+                iconic = bool(self.IsIconized())
+            except Exception:
+                iconic = False
+            if iconic or getattr(self, "_icon_pending", False):
+                event.Skip()
+                return
+            if getattr(self, "_had_deactivate", False):
+                self._had_deactivate = False
+                wx.CallLater(100, self._restore_focus)
+        else:
+            self._had_deactivate = True
+            self._remember_pos()
+        event.Skip()
+
+    def _on_iconize(self, event):
+        if event.IsIconized():
+            self._remember_pos()
+            self._icon_pending = True
+            self._icon_tries = 0
+        else:
+            self._icon_pending = True
+            self._icon_tries = 0
+            wx.CallLater(280, self._restore_from_icon, False)
+            wx.CallLater(560, self._restore_from_icon, False)
+            wx.CallLater(900, self._restore_from_icon, True)
+        event.Skip()
 
     def on_char_hook(self, event):
         if event.GetKeyCode() == wx.WXK_ESCAPE:
@@ -15541,6 +16060,8 @@ class MainWindow(wx.Frame):
         panel.SetSizer(vbox)
         self.Centre()
         self.Bind(wx.EVT_CHAR_HOOK, self.on_global_char_hook)
+        self.Bind(wx.EVT_CLOSE, self.on_close)
+        self._quitting = False
         # 1.7.5: drop sui figli (Panel), non solo sul Frame — altrimenti Windows
         # rilascia i file sul pannello e l’evento non arriva mai.
         self._enable_file_drop_targets()
@@ -17456,15 +17977,7 @@ class MainWindow(wx.Frame):
             self.on_show_info(None)
             return
         elif alt and key == wx.WXK_F4:
-            # Alt+F4 = chiusura Windows standard (non confondere con F4 anteprima).
-            if rtad_textedit is not None and not rtad_textedit.confirm_quit():
-                return
-            self._stop_search = True
-            try:
-                if rtad_dictate is not None:
-                    rtad_dictate.force_close_dialogs()
-            except Exception:
-                pass
+            # Alt+F4 arriva anche come chiusura della finestra: la domanda è lì.
             self.Close()
             return
         elif key in (wx.WXK_F3, wx.WXK_F4):
@@ -17790,9 +18303,28 @@ class MainWindow(wx.Frame):
         dlg.Destroy()
 
     def on_close(self, event):
-        if rtad_textedit is not None and not rtad_textedit.confirm_quit():
-            event.Veto()
+        if getattr(self, "_quitting", False):
+            event.Skip()
             return
+        if getattr(self, "_asking_quit", False):
+            try:
+                event.Veto()
+            except Exception:
+                pass
+            return
+        self._asking_quit = True
+        stay = True
+        try:
+            stay = rtad_textedit is not None and not rtad_textedit.confirm_quit()
+        finally:
+            self._asking_quit = False
+        if stay:
+            try:
+                event.Veto()
+            except Exception:
+                pass
+            return
+        self._quitting = True
         self._stop_search = True
         if rtad_dictate is not None:
             try:
@@ -19098,14 +19630,6 @@ class MainWindow(wx.Frame):
     def on_list_key_down(self, event):
         key = event.GetKeyCode()
         if event.AltDown() and key == wx.WXK_F4:
-            if rtad_textedit is not None and not rtad_textedit.confirm_quit():
-                return
-            self._stop_search = True
-            try:
-                if rtad_dictate is not None:
-                    rtad_dictate.force_close_dialogs()
-            except Exception:
-                pass
             self.Close()
             return
         if key in (wx.WXK_SPACE, wx.WXK_F3, wx.WXK_F4):
@@ -21094,6 +21618,11 @@ class MainWindow(wx.Frame):
         if not file_path or not os.path.isfile(file_path):
             speak_accessible("File non trovato.")
             return True
+        if rtad_textedit is not None and rtad_textedit.is_office_editable(file_path):
+            rtad_textedit.open_editor(
+                self, speak_accessible, file_path, line_number=line_number
+            )
+            return True
         if rtad_textedit is not None and rtad_textedit.is_plain_editable(file_path):
             rtad_textedit.open_editor(
                 self, speak_accessible, file_path, line_number=line_number
@@ -21321,6 +21850,26 @@ class MainWindow(wx.Frame):
             config_dir=CONFIG_DIR,
         )
 
+    def _print_result_pdf(self, path):
+        """Tutto il PDF, come il pulsante del lettore. Il file di partenza resta com'è."""
+        if rtad_docstruct is None or not path:
+            self._say_status(
+                "Impossibile stampare. Assicurati di avere una stampante configurata."
+            )
+            return
+
+        def _wait(phrase):
+            self._say_status(phrase)
+            try:
+                self.Update()
+            except Exception:
+                pass
+
+        _ok, msg = rtad_docstruct.print_pdf_file(
+            path, parent=self, on_wait=_wait
+        )
+        self._say_status(msg)
+
     def on_context_menu(self, event):
         sel = self.lst_results.GetSelection()
         if sel == wx.NOT_FOUND or sel not in self.file_map:
@@ -21481,6 +22030,7 @@ class MainWindow(wx.Frame):
         item_hand_video = None
         item_pdfdoc = None
         item_pdfedit = None
+        item_print_pdf = None
         item_media_tech = None
         item_media_desc = None
         media_for_actions = (
@@ -21529,6 +22079,7 @@ class MainWindow(wx.Frame):
             )
             item_pdfdoc = menu.Append(wx.ID_ANY, "PDF e testo…")
             item_pdfedit = menu.Append(wx.ID_ANY, "Scrivi nel PDF…")
+            item_print_pdf = menu.Append(wx.ID_ANY, "Stampa il PDF (&Y)")
         item_read_doc = None
         item_copy_doc = None
         item_office_ro = None
@@ -21537,11 +22088,17 @@ class MainWindow(wx.Frame):
             rtad_textedit is not None
             and rtad_textedit.is_plain_editable(file_path)
         )
+        office_edit = (
+            rtad_textedit is not None
+            and rtad_textedit.is_office_editable(file_path)
+        )
         if is_shell_doc and not is_img_result:
             if not is_pdf_result:
                 menu.AppendSeparator()
             if plain_edit:
                 item_read_doc = menu.Append(wx.ID_ANY, "Modifica questo testo")
+            elif office_edit:
+                item_read_doc = menu.Append(wx.ID_ANY, "Apri e modifica testo")
             else:
                 item_read_doc = menu.Append(
                     wx.ID_ANY, "Leggi documento (struttura e testo)"
@@ -21743,6 +22300,12 @@ class MainWindow(wx.Frame):
                 wx.EVT_MENU,
                 lambda e, p=file_path: self.on_pdfedit_dialog(path=p),
                 item_pdfedit,
+            )
+        if item_print_pdf is not None:
+            menu.Bind(
+                wx.EVT_MENU,
+                lambda e, p=file_path: wx.CallAfter(self._print_result_pdf, p),
+                item_print_pdf,
             )
         if item_read_doc is not None:
             self.Bind(
@@ -22399,7 +22962,11 @@ class MainWindow(wx.Frame):
         if target and rtad_textedit.is_kept_report(target):
             self._open_kept_report(target)
             return
-        if target and not rtad_textedit.is_plain_editable(target):
+        if (
+            target
+            and not rtad_textedit.is_plain_editable(target)
+            and not rtad_textedit.is_office_editable(target)
+        ):
             target = ""
         if target and os.path.isfile(target):
             try:
@@ -24144,7 +24711,10 @@ class MainWindow(wx.Frame):
             speak_accessible("File non trovato.")
             return False
         file_path = os.path.normpath(file_path)
-        if rtad_textedit is not None and rtad_textedit.is_plain_editable(file_path):
+        if rtad_textedit is not None and (
+            rtad_textedit.is_office_editable(file_path)
+            or rtad_textedit.is_plain_editable(file_path)
+        ):
             self.show_shell_target_in_list(file_path, announce=False)
             rtad_textedit.open_editor(self, speak_accessible, file_path)
             return True
@@ -24355,6 +24925,11 @@ class MainWindow(wx.Frame):
         """Apre lettore strutturato (DOCX/EPUB/PDF) o testo piano (altro)."""
         if not file_path or not os.path.isfile(file_path):
             speak_accessible("File non trovato.")
+            return
+        if rtad_textedit is not None and rtad_textedit.is_office_editable(file_path):
+            rtad_textedit.open_editor(
+                self, speak_accessible, file_path, line_number=line_number
+            )
             return
         if rtad_textedit is not None and rtad_textedit.is_plain_editable(file_path):
             rtad_textedit.open_editor(
@@ -25254,6 +25829,7 @@ def _parse_cli_image_action(argv):
         "--image-pdf": "image-pdf",
         "--pdf-text": "pdf-text",
         "--pdf-write": "pdf-write",
+        "--print-pdf": "print-pdf",
         "--clip": "clip",
         "--convert": "convert",
         "--play": "play",
@@ -25400,7 +25976,7 @@ def _dispatch_cli_action(
         target = path_for_search
     if target and cli_mode not in ("describe-url", "media-url"):
         frame.show_shell_target_in_list(
-            target, announce=(cli_mode not in ("open-doc", "edit-text"))
+            target, announce=(cli_mode not in ("open-doc", "edit-text", "print-pdf"))
         )
 
     def _later(fn):
@@ -25508,6 +26084,30 @@ def _dispatch_cli_action(
         _later(lambda paths=list(pdf_paths): frame.on_pdfdoc_dialog(paths=paths))
     elif cli_mode == "pdf-write" and cli_path and os.path.exists(cli_path):
         _later(lambda: frame.on_pdfedit_dialog(path=cli_path))
+    elif cli_mode == "print-pdf":
+        def _print_shell_pdf(path=cli_path):
+            if rtad_docstruct is None:
+                frame._say_status(
+                    "Impossibile stampare. Assicurati di avere una stampante configurata."
+                )
+                return
+            if not path or not os.path.isfile(path):
+                frame._say_status("File non trovato.")
+                return
+            if os.path.splitext(path)[1].lower() != ".pdf":
+                frame._say_status(
+                    "Si stampa un PDF. Il file di partenza resta com'è."
+                )
+                return
+            frame._say_status(rtad_docstruct.MSG_PRINT_WAIT)
+            try:
+                frame.Update()
+            except Exception:
+                pass
+            _ok, msg = rtad_docstruct.print_pdf_file(path, parent=frame)
+            frame._say_status(msg)
+
+        _later(_print_shell_pdf)
     elif cli_mode == "clip" and cli_path and os.path.isfile(cli_path):
         _later(lambda: frame.on_clip_dialog(path=cli_path))
     elif cli_mode == "play" and cli_path and os.path.isfile(cli_path):

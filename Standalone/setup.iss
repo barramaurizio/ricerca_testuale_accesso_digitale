@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F24C28D-4D3A-421A-93B4-855584C1C400}}
 AppName=Ricerca Testuale Accesso Digitale
-AppVersion=2.0.23
+AppVersion=2.0.24
 AppPublisher=Maurizio Barra (Accesso Digitale)
 AppPublisherURL=https://paypal.me/AccessoDigitale
 AppSupportURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
@@ -9,7 +9,7 @@ AppUpdatesURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
 DefaultDirName={autopf}\Ricerca Testuale Accesso Digitale
 DefaultGroupName=Ricerca Testuale Accesso Digitale
 DisableProgramGroupPage=yes
-OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.23
+OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.24
 OutputDir=InstallerOutput
 Compression=lzma
 SolidCompression=yes
@@ -294,6 +294,9 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\RicercaT
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\RicercaTestualeAccessoDigitalePdf\shell\05pdftext\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --pdf-text ""%1"""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\RicercaTestualeAccessoDigitalePdf\shell\06scrivi"; ValueType: string; ValueData: "Scrivi nel PDF"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\RicercaTestualeAccessoDigitalePdf\shell\06scrivi\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --pdf-write ""%1"""
+; Stampa tutto il PDF (2.0.24). Solo .pdf, solo Setup. Portable e Add-on non registrano.
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\RicercaTestualeAccessoDigitalePdf\shell\07stampa"; ValueType: string; ValueData: "Stampa il PDF"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\RicercaTestualeAccessoDigitalePdf\shell\07stampa\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --print-pdf ""%1"""
 
 ; --- SOTTOMENÙ DOCUMENTI (Apri / Leggi testo / Copia testo) ---
 
@@ -303,7 +306,7 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\Ricerca
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc"; ValueName: "SubCommands"; ValueType: string; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc\shell\01apri"; ValueType: string; ValueData: "Apri questo documento"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc\shell\01apri\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --open-doc ""%1"""
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi"; ValueType: string; ValueData: "Leggi testo del documento"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi"; ValueType: string; ValueData: "Apri e modifica testo"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --read-doc ""%1"""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc\shell\03copia"; ValueType: string; ValueData: "Copia testo del documento"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.docx\shell\RicercaTestualeAccessoDigitaleDoc\shell\03copia\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --copy-doc-text ""%1"""
@@ -326,7 +329,7 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaT
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc"; ValueName: "SubCommands"; ValueType: string; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc\shell\01apri"; ValueType: string; ValueData: "Apri questo documento"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc\shell\01apri\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --open-doc ""%1"""
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi"; ValueType: string; ValueData: "Leggi testo del documento"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi"; ValueType: string; ValueData: "Apri e modifica testo"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --read-doc ""%1"""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc\shell\03copia"; ValueType: string; ValueData: "Copia testo del documento"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.odt\shell\RicercaTestualeAccessoDigitaleDoc\shell\03copia\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --copy-doc-text ""%1"""
@@ -391,7 +394,7 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaT
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc"; ValueName: "SubCommands"; ValueType: string; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc\shell\01apri"; ValueType: string; ValueData: "Apri questo documento"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc\shell\01apri\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --open-doc ""%1"""
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi"; ValueType: string; ValueData: "Leggi testo del documento"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi"; ValueType: string; ValueData: "Apri e modifica testo"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc\shell\02leggi\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --read-doc ""%1"""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc\shell\03copia"; ValueType: string; ValueData: "Copia testo del documento"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.rtf\shell\RicercaTestualeAccessoDigitaleDoc\shell\03copia\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --copy-doc-text ""%1"""
@@ -752,8 +755,9 @@ Root: HKCU; Subkey: "Software\RTADText\Capabilities"; ValueType: string; ValueNa
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD Testo"; ValueData: "Software\RTADText\Capabilities"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\RTADText\Capabilities\FileAssociations"; ValueType: string; ValueName: ".txt"; ValueData: "RTAD.Text"
 
-; --- DOCUMENTI: ProgID in sola lettura. Non diventa il predefinito da solo. ---
-; Word, RTF e simili si aprono nel lettore. Modificarli come Word viene dopo.
+; --- DOCUMENTI: ProgID. Non diventa il predefinito da solo. ---
+; Word, RTF, DOC e ODT si aprono nell'editor. Il file resta com'è finché non salvi.
+; Al salvataggio i paragrafi si riscrivono. Non è il Word completo. L'operatore integrato viene dopo.
 Root: HKCU; Subkey: "Software\Classes\RTAD.Document"; ValueType: string; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\RTAD.Document\DefaultIcon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"",0"
 Root: HKCU; Subkey: "Software\Classes\RTAD.Document\shell\open"; ValueType: string; ValueData: "Apri con RTAD"
@@ -763,7 +767,7 @@ Root: HKCU; Subkey: "Software\Classes\.doc\OpenWithProgids"; ValueType: string; 
 Root: HKCU; Subkey: "Software\Classes\.rtf\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\.odt\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\RTADDocument\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\RTADDocument\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Lettura documenti di Ricerca Testuale Accesso Digitale"
+Root: HKCU; Subkey: "Software\RTADDocument\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Modifica il testo dei documenti Word, RTF e ODT"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD Documenti"; ValueData: "Software\RTADDocument\Capabilities"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\RTADDocument\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "RTAD.Document"
 Root: HKCU; Subkey: "Software\RTADDocument\Capabilities\FileAssociations"; ValueType: string; ValueName: ".doc"; ValueData: "RTAD.Document"

@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Prove dell'editor di testo: .txt sì, Word e RTF in sola lettura."""
+"""Prove dell'editor: testi semplici, e Word, RTF, DOC, ODT come testi."""
 import os
 import stat
 import sys
 import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "Standalone"))
 
@@ -21,9 +22,10 @@ class KindTests(unittest.TestCase):
         self.assertFalse(t.is_plain_editable(r"C:\note\lezione.rtad.txt"))
         self.assertFalse(t.is_plain_editable(r"C:\note\chat.chat.txt"))
 
-    def test_office_is_readonly(self):
+    def test_office_is_editable(self):
         for name in ("a.docx", "a.doc", "a.rtf", "a.odt"):
             self.assertTrue(t.is_office_readonly(name))
+            self.assertTrue(t.is_office_editable(name))
             self.assertFalse(t.is_plain_editable(name))
 
     def test_pdf_is_neither(self):
@@ -160,6 +162,182 @@ class ReadonlyCopyTests(unittest.TestCase):
         self.assertIn("in sola lettura", sentence)
         self.assertIn("Il file di partenza resta com'è.", sentence)
         self.assertIn(dest, sentence)
+
+
+class QuitListTests(unittest.TestCase):
+    def test_lists_every_changed_file(self):
+        sentence = t.quit_files_sentence(["Alice.docx", "nota.txt"])
+        self.assertIn("Alice.docx", sentence)
+        self.assertIn("nota.txt", sentence)
+        self.assertIn("2", sentence)
+        self.assertIn("Invio sul pulsante, o un clic.", sentence)
+        self.assertEqual(t.quit_files_sentence(["solo.txt"]), "")
+
+
+class OfficeRoundtripTests(unittest.TestCase):
+    def test_docx_rewrites_paragraphs_and_keeps_other_parts(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "nota.docx")
+        document = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body>"
+            "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Vecchio</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Secondo</w:t></w:r></w:p>"
+            "</w:body></w:document>"
+        )
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("word/document.xml", document)
+            archive.writestr("word/media/extra.bin", b"figura")
+        target, _note = t.save_office(path, "Riga uno\nRiga due")
+        self.assertEqual(os.path.normcase(target), os.path.normcase(path))
+        text, _enc, _nl = t.load_office(path)
+        self.assertIn("Riga uno", text)
+        self.assertIn("Riga due", text)
+        with zipfile.ZipFile(path) as archive:
+            self.assertEqual(archive.read("word/media/extra.bin"), b"figura")
+
+    def test_rtf_roundtrip(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "nota.rtf")
+        with open(path, "w", encoding="cp1252") as handle:
+            handle.write(r"{\rtf1\ansi Vecchio\par}")
+        t.save_office(path, "Riga uno\nRiga due")
+        text, _enc, _nl = t.load_office(path)
+        self.assertIn("Riga uno", text)
+        self.assertIn("Riga due", text)
+
+    def test_odt_rewrites_body_and_keeps_other_parts(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "nota.odt")
+        content = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<office:document-content'
+            ' xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"'
+            ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+            "<office:body><office:text>"
+            "<text:p>Vecchio</text:p>"
+            "</office:text></office:body>"
+            "</office:document-content>"
+        )
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("content.xml", content)
+            archive.writestr("styles.xml", b"<styles/>")
+        t.save_office(path, "Riga uno\nRiga due")
+        text, _enc, _nl = t.load_office(path)
+        self.assertIn("Riga uno", text)
+        self.assertIn("Riga due", text)
+        with zipfile.ZipFile(path) as archive:
+            self.assertEqual(archive.read("styles.xml"), b"<styles/>")
+
+    def test_doc_writes_docx_beside_and_leaves_the_original(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "vecchio.doc")
+        original = b"\xD0\xCF\x11\xE0" + b"\x00" * 64
+        with open(path, "wb") as handle:
+            handle.write(original)
+        target, note = t.save_office(path, "Riga uno\nRiga due")
+        self.assertTrue(target.lower().endswith(".docx"))
+        self.assertNotEqual(os.path.normcase(target), os.path.normcase(path))
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), original)
+        text, _enc, _nl = t.load_office(target)
+        self.assertIn("Riga uno", text)
+        self.assertIn("Riga due", text)
+        self.assertIn(".doc", note)
+
+
+class DirtyAndQuitTests(unittest.TestCase):
+    def test_newlines_alone_are_not_a_change(self):
+        self.assertFalse(t.text_is_dirty("a\n", "a\r\n"))
+        self.assertFalse(t.text_is_dirty("a\r\nb", "a\nb"))
+        self.assertTrue(t.text_is_dirty("a", "ab"))
+
+    def test_long_docx_name_keeps_the_extension(self):
+        name, shortened = t.clamp_filename("a" * 400 + ".docx", ".docx")
+        self.assertTrue(shortened)
+        self.assertLessEqual(len(name), 255)
+        self.assertTrue(name.endswith(".docx"))
+
+    def test_one_changed_file_is_asked_without_a_list(self):
+        self.assertEqual(t.quit_files_sentence(["ricetta.docx"]), "")
+
+    def test_two_changed_files_are_listed(self):
+        phrase = t.quit_files_sentence(["uno.docx", "due.txt"])
+        self.assertIn("2 file da salvare", phrase)
+        self.assertIn("uno.docx", phrase)
+        self.assertIn("due.txt", phrase)
+        self.assertIn("Invio sul pulsante, o un clic.", phrase)
+
+    def test_frames_to_ask_keeps_only_changed_editors(self):
+        class _Frame:
+            def __init__(self, dirty):
+                self.dirty = dirty
+
+            def _dirty(self):
+                return self.dirty
+
+        dirty = _Frame(True)
+        clean = _Frame(False)
+        found = t.frames_to_ask([dirty, clean, dirty])
+        self.assertEqual(found, [dirty])
+
+
+class PdfChoiceTests(unittest.TestCase):
+    def test_missing_page_says_what_the_file_has(self):
+        import rtad_docstruct as doc
+
+        pages, ok, phrase = doc.resolve_pdf_print_choice(
+            "9", [], [], [], 2
+        )
+        self.assertEqual(pages, [])
+        self.assertFalse(ok)
+        self.assertIn("non c'è", phrase)
+        self.assertIn("dalla 1 alla 2", phrase)
+
+    def test_extract_does_not_change_the_original(self):
+        import rtad_docstruct as doc
+        from pypdf import PdfWriter
+
+        folder = tempfile.mkdtemp()
+        src = os.path.join(folder, "prova.pdf")
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        writer.add_blank_page(width=200, height=200)
+        with open(src, "wb") as handle:
+            writer.write(handle)
+        with open(src, "rb") as handle:
+            before = handle.read()
+        dest = os.path.join(folder, "scelta.pdf")
+        ok, err = doc.write_pdf_pages(src, dest, [2])
+        self.assertTrue(ok, err)
+        with open(src, "rb") as handle:
+            self.assertEqual(handle.read(), before)
+        from pypdf import PdfReader
+
+        self.assertEqual(len(PdfReader(dest).pages), 1)
+        self.assertEqual(len(PdfReader(src).pages), 2)
+
+
+class CloseHookTests(unittest.TestCase):
+    def test_program_close_goes_through_confirm(self):
+        root = os.path.join(os.path.dirname(__file__), "..")
+        paths = [
+            os.path.join(root, "Standalone", "app_gui.py"),
+            os.path.join(
+                root,
+                "addon",
+                "globalPlugins",
+                "ricerca_testuale",
+                "__init__.py",
+            ),
+        ]
+        for path in paths:
+            with open(path, "r", encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("self.Bind(wx.EVT_CLOSE, self.on_close)", text)
+            self.assertIn("rtad_textedit.confirm_quit()", text)
+            self.assertIn("self.Close()", text)
 
 
 if __name__ == "__main__":

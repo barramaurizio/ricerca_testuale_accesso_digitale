@@ -1,0 +1,98 @@
+🌟 Novità della Versione 2.0.24
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 10/12/2026. GitHub `v2.0.24` / `app-v2.0.24`. Il commit corto entra prima del push. Sulla 2.0.23, pubblicata il 09/12/2026: GitHub `v2.0.23` / `app-v2.0.23`, commit `2362ed6`. DataStore #13644 via #13645 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.24
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.24
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Modifica Word, RTF, DOC e ODT nell'editor, come i file di testo. Invio sul file, o un doppio clic con RTAD predefinito, li apre qui. Nel menu del risultato, Invio sulla voce Apri e modifica testo, o un clic, fa la stessa cosa. La cartella è in vista e ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella. Se il file c'è già, si può salvare lì. Invio su Salva con nome, o un clic, cambia nome e cartella e scrive una copia. La codifica non si sceglie. Il file di partenza resta com'è finché non salvi su quel percorso. Un vecchio .doc si salva come .docx accanto; il .doc resta com'è. Se chiudi il programma e un testo è cambiato, anche uno solo, la domanda chiede: Salva e chiudi, Non salvare, oppure Annulla. Se sono più di uno, li elenca tutti, poi si chiede uno per uno. Invio sul pulsante, o un clic. Stili, link, allineamento e giustificazione non sono il Word completo: al salvataggio i paragrafi si riscrivono. L'operatore integrato viene dopo. La voce Apri in sola lettura con l'app predefinita resta a parte: Invio, o un clic, apre una copia e non scrive qui. Vale per la Standalone e per l'Add-on.
+- Al ritorno sulla chat, dopo Alt+Tab o dopo l'icona, il cursore torna nel campo «La tua domanda», nel punto in cui stavi scrivendo. Le lettere si scrivono subito. Il lettore e la dettatura restano come sono. Se tornando sulla chat NVDA dice riquadro, o le lettere non si scrivono, Tab e poi Maiusc+Tab, oppure prima Maiusc+Tab e poi Tab, rimettono il cursore nel campo della domanda. Vale per la Standalone e per l'Add-on.
+- Nel lettore PDF, Invio sul pulsante Stampa il PDF, o un clic, oppure Alt+Y, stampa tutto il file, com'è l'originale, con il giro che il PDF ha già. Non si sceglie una pagina. Anche dal menu del risultato, su un PDF, Invio sulla voce Stampa il PDF, o un clic, stampa tutto il file. Nella Standalone installata, in Esplora file, tasto destro o tasto Applicazioni, Cerca con Accesso Digitale, su un PDF c'è Stampa il PDF. Invio sulla voce, o un clic, stampa tutto il file. Portable e Add-on: niente menu di Esplora file. Il menu dentro RTAD, sull'elenco, resta. Invio sul pulsante Stampa una scelta, o un clic, oppure Alt+J, apre la finestra: si scelgono pagine, sezioni o capitoli, ciò che il file ha davvero. Invio sul pulsante Stampa questa scelta, o un clic, stampa solo quella scelta, dal file originale. Se si chiede qualcosa che non c'è, a voce e a schermo si dice che cosa c'è e che cosa non c'è. Stampa immagine resta la figura, dalla 2.0.10. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.
+- Nel riproduttore, un file di sole parole, lungo e senza titolo né autore nel file, non viene cercato come brano a ogni pausa. Se il servizio non lo conosce, lo dice una volta. Poi la lettera S, oppure un clic sullo Stato, dice solo il punto in cui sei. Alt+P, o Invio sul pulsante Pausa, o un clic, mette in pausa o riprende: in questa finestra non è lo Stato della finestra principale. In pausa il pulsante diventa Riprendi. La lettera B, oppure un clic sulla scheda, cerca ancora il brano per la musica. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- Edit Word, RTF, DOC and ODT in the editor, like the text files. Enter on the file, or a double-click with RTAD as default, opens them here. In the result menu, Enter on Apri e modifica testo, or a click, does the same. The folder is on screen and remembers the last one used. Enter on Sfoglia, or a click, picks another. The name stays within 255 characters: if it is longer, Stato says «Il nome resta entro 255 caratteri.» Enter on Salva, or a click, or Ctrl+S, writes in that folder. If the file is already there, you can save over it. Enter on Salva con nome, or a click, changes the name and the folder and writes a copy. Encoding is not chosen. The original file stays as it is until you save onto that path. An old .doc saves as a .docx next to it; the .doc stays as it is. If you close the program and a text has changed, even just one, the question asks: Salva e chiudi, Non salvare, or Annulla. If there is more than one, it lists them all, then asks one by one. Enter on the button, or a click. Styles, links, alignment and justification are not the full Word processor: on save the paragraphs are rewritten. The built-in operator comes later. Apri in sola lettura con l'app predefinita stays a separate item: Enter, or a click, opens a copy and does not write here. Standalone and Add-on.
+- When you return to the chat, after Alt+Tab or the taskbar icon, the cursor returns in «La tua domanda» where you were typing. Letters type at once. The reader and dictation stay as they are. If, coming back to the chat, NVDA says riquadro, or the letters do not type, Tab and then Shift+Tab, or Shift+Tab and then Tab, put the cursor back in the question field. Standalone and Add-on.
+- In the PDF reader, Enter on Stampa il PDF, or a click, or Alt+Y, prints the whole file, as the original, with the rotation the PDF already has. You do not pick a page. From the result menu too, on a PDF, Enter on Stampa il PDF, or a click, prints the whole file. In the installed Standalone, in File Explorer, right-click or the Applications key, Cerca con Accesso Digitale, on a PDF there is Stampa il PDF. Enter on that item, or a click, prints the whole file. Portable and the Add-on have no File Explorer menu. The menu inside RTAD, on the list, stays. Enter on Stampa una scelta, or a click, or Alt+J, opens the window: you choose pages, sections or chapters, whatever the file actually has. Enter on Stampa questa scelta, or a click, prints only that choice, from the original file. If you ask for something that is not there, voice and screen say what is there and what is not. Print image stays the figure tool, from 2.0.10. The original file stays as it is. Standalone and Add-on.
+- In the player, a long speech-only file without title or artist in the file is not looked up as a track on every pause. If the service does not know it, it says so once. Then S, or a click on Stato, says only where you are. Alt+P, or Enter on Pausa, or a click, pauses or resumes: in this window it is not the main window Stato. While paused the button becomes Riprendi. B, or a click on the track line, still looks up music. The original file stays as it is. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.24.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.24
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.24
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.24.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.24.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Word, RTF, DOC e ODT: si modifica il testo nell'editor, non il layout di Word. Nel menu: Apri e modifica testo. Al ritorno sulla chat il cursore torna nella domanda. Stampa il PDF (Alt+Y) stampa tutto il file; anche dal menu del risultato, su un PDF, Invio sulla voce Stampa il PDF, o un clic. Nella Standalone installata, in Esplora file, Cerca con Accesso Digitale, Stampa il PDF. Portable e Add-on: niente menu di Esplora file. Stampa una scelta (Alt+J) stampa pagine o sezioni. Nel riproduttore, file di sole parole: S dice il punto, Alt+P è Pausa.
+
+Summary EN:
+Word, RTF, DOC and ODT: the editor changes the text, not the Word layout. Result menu: Apri e modifica testo. Chat focus returns to the question field. Print the PDF (Alt+Y) prints the whole file; from the result menu too, on a PDF, Enter on Stampa il PDF, or a click. In the installed Standalone, in File Explorer, Cerca con Accesso Digitale, Stampa il PDF. Portable and the Add-on have no File Explorer menu. Stampa una scelta (Alt+J) prints pages or sections. Player: speech-only, S is position, Alt+P is Pause.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.24/ricerca_testuale_accesso_digitale-2.0.24.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.24
+
+Description:
+Modifica Word, RTF, DOC e ODT nell'editor, come i file di testo. La cartella è in vista e ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome resta entro 255 caratteri. Il file di partenza resta com'è finché non salvi su quel percorso. Se chiudi il programma e un testo è cambiato, anche uno solo, la domanda chiede. Un vecchio .doc si salva come .docx accanto. Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. L'operatore integrato viene dopo. Al ritorno sulla chat, dopo Alt+Tab o dopo l'icona, il cursore torna nel campo «La tua domanda». Nel lettore PDF, Alt+Y Stampa il PDF stampa tutto il file. Anche dal menu del risultato, su un PDF, Invio sulla voce Stampa il PDF, o un clic. Nella Standalone installata, in Esplora file, tasto destro o tasto Applicazioni, Cerca con Accesso Digitale, su un PDF c'è Stampa il PDF. Invio sulla voce, o un clic, stampa tutto il file. Portable e Add-on: niente menu di Esplora file. Il menu dentro RTAD, sull'elenco, resta. Alt+J Stampa una scelta stampa pagine o sezioni. Il file di partenza resta com'è. Nel riproduttore, un file di sole parole non viene cercato come brano a ogni pausa: S dice solo il punto; Alt+P è Pausa in questa finestra.
+Resta dalla 2.0.23: Ctrl+T apre un editor vuoto; doppio clic su .rtad.txt e .chat.txt apre il resoconto; Modifica testo apre l'editor.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

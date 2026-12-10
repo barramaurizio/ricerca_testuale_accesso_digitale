@@ -77,7 +77,9 @@ HINT = (
     "(stessa cosa del trascinamento), oppure Invio su Incolla, o un clic. "
     "Invio su Sfoglia, o un clic, apre la finestra di Windows. "
     "In riproduzione il pulsante è Pausa; in pausa diventa Riprendi "
-    "(Ferma resta Ferma). Il focus resta sul pulsante usato: "
+    "(Ferma resta Ferma). Alt+P, o Invio sul pulsante Pausa, o un clic, "
+    "mette in pausa o riprende: in questa finestra non è lo Stato. "
+    "Il focus resta sul pulsante usato: "
     "dopo Pausa resta su Riprendi; dopo Ferma resta su Ferma. "
     "Con Tab si passa al controllo dopo e si arriva all'elenco Segnalibri; "
     "Maiusc+Tab torna a quello prima. "
@@ -126,6 +128,19 @@ MSG_STATUS_COPIED = "Stato copiato negli appunti."
 MSG_TRACK_COPIED = "Brano copiato negli appunti."
 MSG_COPY_FAIL = "Impossibile copiare negli appunti."
 _DOUBLE_SEC = 0.6
+_SPEECH_ONLY_SEC = 120.0
+
+
+def speech_only_file(card: dict, duration: float) -> bool:
+    """Parlato lungo senza titolo né autore: non si ripete la ricerca brano."""
+    info = card or {}
+    if str(info.get("title") or "").strip() or str(info.get("artist") or "").strip():
+        return False
+    try:
+        dur = float(duration or 0)
+    except (TypeError, ValueError):
+        dur = 0.0
+    return dur >= _SPEECH_ONLY_SEC
 
 
 def _clean_tag(value) -> str:
@@ -858,6 +873,7 @@ def _build_player():
             self._acoust_token = 0
             self._acoust_busy = False
             self._acoust_retry_after = 0.0
+            self._speech_only = False
 
             self._panel = wx.Panel(self)
             root = wx.BoxSizer(wx.VERTICAL)
@@ -1063,6 +1079,11 @@ def _build_player():
                 else:
                     sentence = "Fermo. " + sentence
             short = track_short(self._card or {}, self._path or "", pos)
+            if (
+                getattr(self, "_speech_only", False)
+                and (self._card or {}).get("heard") is not None
+            ):
+                short = ""
             if short:
                 sentence = sentence + " " + short
             self._say(sentence)
@@ -1105,6 +1126,15 @@ def _build_player():
                 and not in_text
             ):
                 self._on_track_click()
+                return
+            if (
+                key in (ord("P"), ord("p"))
+                and event.AltDown()
+                and not event.ControlDown()
+                and not event.ShiftDown()
+                and not in_text
+            ):
+                self._on_pause_from_button()
                 return
             if key == wx.WXK_TAB and not event.ControlDown() and not event.AltDown():
                 target = focused or self.FindFocus()
@@ -1667,6 +1697,15 @@ def _build_player():
                 return
             if self._acoust_busy:
                 return
+            if (
+                getattr(self, "_speech_only", False)
+                and (self._card or {}).get("heard") is not None
+            ):
+                phrase = track_phrase(self._card, self._path, self._position())
+                if phrase != self._card_spoken:
+                    self._card_spoken = phrase
+                    self._set_track_label(phrase, speak=speak)
+                return
             phrase = track_phrase(self._card, self._path, self._position())
             retry_note = phrase.startswith((MSG_TRACK_OFFLINE, MSG_TRACK_BUSY)) and (
                 time.time() >= float(self._acoust_retry_after or 0)
@@ -1710,6 +1749,12 @@ def _build_player():
             except Exception:
                 return False
             if not rtad_acoustid.can_lookup() or not self._path or self._piece is None:
+                return False
+            if (
+                getattr(self, "_speech_only", False)
+                and not force
+                and (self._card or {}).get("heard") is not None
+            ):
                 return False
             phrase = track_phrase(self._card or {}, self._path, self._position())
             if phrase.startswith(("Adesso:", "Titolo:", MSG_SERVICE_SAYS)):
@@ -1799,7 +1844,15 @@ def _build_player():
             if not self._open or path != self._path:
                 return
             self._card = info or {}
+            dur = 0.0
+            try:
+                dur = float(getattr(self._piece, "duration", 0) or 0)
+            except Exception:
+                dur = 0.0
+            self._speech_only = speech_only_file(self._card, dur)
             self._refresh_track_line(speak=True)
+            if self._speech_only and (self._card or {}).get("heard") is None:
+                self._maybe_acoustid(False)
 
         def _read_card_async(self, path: str) -> None:
             def work():
@@ -1815,6 +1868,7 @@ def _build_player():
         def _load_path(self, path: str, ask_resume: bool = False):
             self._acoust_token += 1
             self._acoust_busy = False
+            self._speech_only = False
             self._halt(clear_preview=True)
             piece, err = clip.load_piece(path)
             if piece is None:

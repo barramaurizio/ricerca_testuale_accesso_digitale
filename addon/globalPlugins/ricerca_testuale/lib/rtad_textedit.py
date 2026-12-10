@@ -1,10 +1,15 @@
 # -*- coding: utf-8 -*-
 """Editor di testi semplici, come il Blocco note.
 
-Word, RTF e simili restano in sola lettura: una copia va all'app
-predefinita, il file di partenza resta com'è. Modificarli come Word
-viene dopo. L'Installer registra RTAD tra le app; Sempre lo sceglie
-la persona. Portable e Add-on non registrano.
+Anche Word, RTF, DOC e ODT si modificano in questa stessa finestra:
+Sfoglia, cartella ricordata, Salva con nome e la domanda in chiusura.
+La codifica non si sceglie: resta quella del documento.
+Il file di partenza resta com'è finché non salvi.
+Al salvataggio il corpo si riscrive in paragrafi semplici:
+stili, link, allineamento e giustificazione non restano.
+Non è il Word completo. L'operatore integrato viene dopo.
+L'Installer registra RTAD tra le app; Sempre lo sceglie la persona.
+Portable e Add-on non registrano.
 
 Invio su un file lo apre qui. Un comando si lancia solo con Esegui,
 dopo la conferma: così un .cmd non parte da solo aprendo l'elenco.
@@ -18,6 +23,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape
 
 import wx
 
@@ -98,15 +106,33 @@ HINT = (
     "Invio sul pulsante, o un clic. "
     "Se chiudi il programma e questo testo è cambiato, resta la stessa domanda. "
     "Salva e chiudi apre nome e cartella: si possono lasciare o cambiare. "
+    "Word, RTF, DOC e ODT si modificano qui, come i file di testo. "
+    "La cartella è in vista e ricorda l'ultima usata. "
+    "Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+    "Il nome resta entro 255 caratteri. "
+    "La codifica non si sceglie. "
+    "Il file di partenza resta com'è finché non salvi su quel percorso. "
+    "Un vecchio .doc si salva come .docx accanto; il .doc resta com'è. "
+    "Se chiudi il programma e un testo è cambiato, anche uno solo, la domanda chiede. "
+    "Se sono più di uno, li elenca tutti, poi si chiede uno per uno. "
+    "Invio sul pulsante, o un clic. "
+    "Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. "
+    "L'operatore integrato viene dopo. "
     "Alt+P legge lo Stato. Due volte di seguito lo copia. "
     "Un clic sull'etichetta Stato fa la stessa cosa."
 )
 OFFICE_HINT = (
-    "Word, RTF e simili restano in sola lettura. "
+    "Word, RTF, DOC e ODT si modificano nell'editor, come i file di testo. "
+    "La cartella è in vista e ricorda l'ultima usata. "
+    "Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+    "Il nome resta entro 255 caratteri. "
+    "La codifica non si sceglie. "
+    "Il file di partenza resta com'è finché non salvi su quel percorso. "
+    "Invio sul pulsante Apri e modifica testo, o un clic, apre l'editor. "
     "Invio sul pulsante Apri in sola lettura, o un clic, "
-    "apre una copia con l'app predefinita. "
-    "Il file di partenza resta com'è. "
-    "Modificarli come Word viene dopo."
+    "apre una copia con l'app predefinita, senza scrivere qui. "
+    "Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. "
+    "Non è il Word completo. L'operatore integrato viene dopo."
 )
 DEFAULT_APPS_MSG = (
     "Apro le impostazioni di Windows per le app predefinite. "
@@ -114,8 +140,9 @@ DEFAULT_APPS_MSG = (
     "e per i documenti Word e RTF: "
     "Sempre, oppure Solo una volta da Apri con. "
     "Il .txt si modifica qui, come nel Blocco note. "
-    "Word, RTF e simili si aprono in sola lettura: il file di partenza resta com'è. "
-    "Modificarli come Word viene dopo. "
+    "Word, RTF, DOC e ODT si modificano nell'editor. "
+    "Il file di partenza resta com'è finché non salvi. "
+    "In sola lettura con l'app predefinita: voce dedicata nel menu. "
     "Vale per la Standalone installata. Portable e Add-on non registrano l'associazione."
 )
 MSG_STATUS_COPIED = "Stato copiato."
@@ -233,16 +260,31 @@ def marks_dir() -> str:
     return root
 
 
-def clamp_filename(name: str) -> tuple:
+def text_is_dirty(saved: str, current: str) -> bool:
+    """Vero se il testo è cambiato. Gli a capo di Windows non contano da soli."""
+
+    def _norm(value: str) -> str:
+        return (value or "").replace("\r\n", "\n").replace("\r", "\n")
+
+    return _norm(saved) != _norm(current)
+
+
+def clamp_filename(name: str, keep_ext: str = "") -> tuple:
     """Nome di Windows, estensione compresa, entro 255. (nome, accorciato)."""
     raw = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", (name or "").strip())
     raw = re.sub(r"\s+", " ", raw).strip(" .")
     if not raw:
         raw = "Senza nome.txt"
     stem, ext = os.path.splitext(raw)
+    kept = (keep_ext or "").lower()
+    if kept and not kept.startswith("."):
+        kept = "." + kept
+    allowed = set(SAVE_EXTS) | set(OFFICE_READONLY_EXTS)
+    if kept in allowed and (not ext or ext.lower() not in allowed):
+        ext = kept
     if not ext or len(ext) > 12 or not re.fullmatch(r"\.[A-Za-z0-9]+", ext):
         stem = raw
-        ext = ".txt"
+        ext = kept if kept in allowed else ".txt"
     ext = ext.lower()
     stem = stem.strip(" .") or "Senza nome"
     if stem.upper() in _RESERVED:
@@ -300,6 +342,314 @@ def remember_folder(path: str) -> None:
 def is_office_readonly(path: str) -> bool:
     ext = os.path.splitext(path or "")[1].lower()
     return ext in OFFICE_READONLY_EXTS
+
+
+def is_office_editable(path: str) -> bool:
+    """Word, RTF, DOC e ODT nell'editor. Il file di partenza resta finché non salvi."""
+    return is_office_readonly(path)
+
+
+_OLE_MAGIC = b"\xD0\xCF\x11\xE0"
+_ZIP_MAGIC = b"PK\x03\x04"
+_MAX_OFFICE_XML = 50 * 1024 * 1024
+_CONTENT_TYPES = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    '<Default Extension="xml" ContentType="application/xml"/>'
+    '<Override PartName="/word/document.xml" '
+    'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+    "</Types>"
+)
+_ROOT_RELS = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rId1" '
+    'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+    'Target="word/document.xml"/>'
+    "</Relationships>"
+)
+_DOC_RELS = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'
+)
+
+
+def _xml_local(tag: str) -> str:
+    return (tag or "").rsplit("}", 1)[-1]
+
+
+def _read_head(path: str, size: int = 4) -> bytes:
+    with open(path, "rb") as handle:
+        return handle.read(size)
+
+
+def _load_docx_text(path: str) -> str:
+    if _read_head(path) != _ZIP_MAGIC:
+        return ""
+    with zipfile.ZipFile(path) as archive:
+        try:
+            info = archive.getinfo("word/document.xml")
+        except KeyError:
+            return ""
+        if info.file_size > _MAX_OFFICE_XML:
+            return ""
+        raw = archive.read("word/document.xml")
+    if len(raw) > _MAX_OFFICE_XML:
+        raw = raw[:_MAX_OFFICE_XML]
+    tree = ET.fromstring(raw)
+    parts = []
+    for node in tree.iter():
+        if _xml_local(node.tag) == "p":
+            bits = []
+            for bit in node.iter():
+                if _xml_local(bit.tag) == "t" and bit.text:
+                    bits.append(bit.text)
+            line = "".join(bits).strip()
+            if line:
+                parts.append(line)
+    return "\n".join(parts)
+
+
+def _load_odt_text(path: str) -> str:
+    if _read_head(path) != _ZIP_MAGIC:
+        return ""
+    with zipfile.ZipFile(path) as archive:
+        try:
+            raw = archive.read("content.xml")
+        except KeyError:
+            return ""
+    if len(raw) > _MAX_OFFICE_XML:
+        raw = raw[:_MAX_OFFICE_XML]
+    tree = ET.fromstring(raw)
+    parts = []
+    for node in tree.iter():
+        if _xml_local(node.tag) in ("h", "p"):
+            line = "".join(node.itertext()).strip()
+            if line:
+                parts.append(line)
+    return "\n".join(parts)
+
+
+def _load_rtf_text(path: str) -> str:
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    for enc in ("utf-8", "cp1252", "latin1"):
+        try:
+            text = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            text = ""
+    else:
+        text = raw.decode("latin1", errors="replace")
+    text = text.replace("\\par", "\n").replace("\\line", "\n")
+    text = re.sub(r"\\[a-z]+-?\d*\s?", "", text, flags=re.I)
+    text = text.replace("{", "").replace("}", "")
+    return _normalize_newlines(text)
+
+
+def _load_doc_text(path: str) -> str:
+    with open(path, "rb") as handle:
+        data = handle.read(25_000_000)
+    if not data.startswith(_OLE_MAGIC):
+        return ""
+    chunks = []
+    buf = []
+    i = 0
+    size = len(data)
+    while i < size - 1:
+        lo, hi = data[i], data[i + 1]
+        if hi == 0 and 32 <= lo < 127:
+            buf.append(chr(lo))
+            i += 2
+            continue
+        if hi == 0 and lo in (10, 13):
+            if buf:
+                chunks.append("".join(buf))
+                buf = []
+            i += 2
+            continue
+        if len(buf) >= 6:
+            chunks.append("".join(buf))
+        buf = []
+        i += 1
+    if len(buf) >= 6:
+        chunks.append("".join(buf))
+    seen = set()
+    lines = []
+    for chunk in chunks:
+        chunk = " ".join(chunk.split())
+        if len(chunk) < 4 or chunk in seen:
+            continue
+        seen.add(chunk)
+        lines.append(chunk)
+    return "\n".join(lines)
+
+
+def load_office(path: str):
+    """Testo estratto, codifica fittizia, a capo del file."""
+    ext = os.path.splitext(path or "")[1].lower()
+    if ext == ".docx":
+        text = _load_docx_text(path)
+    elif ext == ".odt":
+        text = _load_odt_text(path)
+    elif ext == ".rtf":
+        text = _load_rtf_text(path)
+    elif ext == ".doc":
+        text = _load_doc_text(path)
+    else:
+        text = ""
+    return _normalize_newlines(text or ""), "utf-8", "\r\n"
+
+
+def _docx_xml(text: str) -> bytes:
+    paras = []
+    for line in (text or "").split("\n"):
+        esc = escape(line)
+        if esc:
+            paras.append(
+                f'<w:p><w:r><w:t xml:space="preserve">{esc}</w:t></w:r></w:p>'
+            )
+        else:
+            paras.append("<w:p/>")
+    body = "".join(paras)
+    payload = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f"<w:body>{body}</w:body></w:document>"
+    )
+    return payload.encode("utf-8")
+
+
+def _write_min_docx(path: str, document_xml: bytes) -> None:
+    folder = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("[Content_Types].xml", _CONTENT_TYPES)
+            archive.writestr("_rels/.rels", _ROOT_RELS)
+            archive.writestr("word/_rels/document.xml.rels", _DOC_RELS)
+            archive.writestr("word/document.xml", document_xml)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _save_docx(path: str, text: str) -> None:
+    """Riscrive il corpo in paragrafi semplici.
+
+    Le altre parti dello zip, se ci sono, restano.
+    Grassetto, link, allineamento e giustificazione del corpo non restano:
+    non è il Word completo. L'operatore integrato viene dopo.
+    """
+    xml = _docx_xml(text)
+    if zipfile.is_zipfile(path):
+        folder = os.path.dirname(path) or "."
+        fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+        os.close(fd)
+        try:
+            with zipfile.ZipFile(path, "r") as src, zipfile.ZipFile(
+                tmp, "w", zipfile.ZIP_DEFLATED
+            ) as dst:
+                for item in src.infolist():
+                    if item.filename == "word/document.xml":
+                        dst.writestr(item, xml)
+                    else:
+                        dst.writestr(item, src.read(item.filename))
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+    else:
+        _write_min_docx(path, xml)
+
+
+def _save_odt(path: str, text: str) -> None:
+    """Riscrive i paragrafi del corpo. Gli stili del testo non restano."""
+    if not zipfile.is_zipfile(path):
+        raise OSError("Formato ODT non riconosciuto.")
+    with zipfile.ZipFile(path, "r") as src:
+        try:
+            content = src.read("content.xml")
+        except KeyError as exc:
+            raise OSError("Manca content.xml.") from exc
+        other = [
+            (item.filename, src.read(item.filename))
+            for item in src.infolist()
+            if item.filename != "content.xml"
+        ]
+    if len(content) > _MAX_OFFICE_XML:
+        content = content[:_MAX_OFFICE_XML]
+    tree = ET.fromstring(content)
+    body = None
+    for node in tree.iter():
+        if _xml_local(node.tag) == "body":
+            body = node
+            break
+    if body is None:
+        raise OSError("Corpo ODT non trovato.")
+    for child in list(body):
+        body.remove(child)
+    ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+    for line in (text or "").split("\n"):
+        el = ET.SubElement(
+            body,
+            f"{{{ns}}}p",
+        )
+        el.text = line
+    new_xml = ET.tostring(tree, encoding="utf-8", xml_declaration=True)
+    folder = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+            dst.writestr("content.xml", new_xml)
+            for name, data in other:
+                dst.writestr(name, data)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _save_rtf(path: str, text: str) -> None:
+    """Riscrive un RTF semplice. Il grassetto e l'allineamento di prima non restano."""
+    escaped = (text or "").replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+    body = escaped.replace("\n", "\\par\n")
+    payload = "{\\rtf1\\ansi\\deff0 " + body + "}"
+    with open(path, "wb") as handle:
+        handle.write(payload.encode("cp1252", errors="replace"))
+
+
+def save_office(path: str, text: str) -> tuple:
+    """Scrive il file. Ritorna (percorso scritto, nota extra)."""
+    ext = os.path.splitext(path or "")[1].lower()
+    extra = ""
+    target = path
+    if ext == ".doc":
+        target = os.path.splitext(path)[0] + ".docx"
+        extra = "Il file .doc di partenza resta com'è. Scritto il .docx accanto."
+        _save_docx(target, text)
+    elif ext == ".docx":
+        _save_docx(path, text)
+    elif ext == ".odt":
+        _save_odt(path, text)
+    elif ext == ".rtf":
+        _save_rtf(path, text)
+    else:
+        raise OSError("Formato non supportato.")
+    return os.path.normpath(target), extra
 
 
 def _normalize_newlines(text: str) -> str:
@@ -500,12 +850,14 @@ class TextEditorFrame(wx.Frame):
         )
         self.txt_name = wx.TextCtrl(panel, value="Senza nome.txt")
         self.txt_name.SetName("Nome del file")
+        self.txt_name.Bind(wx.EVT_KILL_FOCUS, self._on_name_leave)
         row_name.Add(self.txt_name, 1, wx.EXPAND)
         vbox.Add(row_name, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         row_kind = wx.BoxSizer(wx.HORIZONTAL)
+        self.lbl_enc = wx.StaticText(panel, label="Codifica")
         row_kind.Add(
-            wx.StaticText(panel, label="Codifica"),
+            self.lbl_enc,
             0,
             wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
             6,
@@ -515,8 +867,9 @@ class TextEditorFrame(wx.Frame):
         self.choice_enc.SetSelection(0)
         self.choice_enc.Bind(wx.EVT_CHOICE, self._on_encoding)
         row_kind.Add(self.choice_enc, 0, wx.RIGHT, 12)
+        self.lbl_ext = wx.StaticText(panel, label="Estensione")
         row_kind.Add(
-            wx.StaticText(panel, label="Estensione"),
+            self.lbl_ext,
             0,
             wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
             6,
@@ -580,18 +933,63 @@ class TextEditorFrame(wx.Frame):
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char)
         self.Bind(wx.EVT_CLOSE, self._on_close)
         self.Bind(wx.EVT_ACTIVATE, self._on_activate)
+        self._loading = False
+        if self not in _frames:
+            _frames.append(self)
         self._load(line_number)
         self.Show()
         self.text.SetFocus()
 
+    def _office_open(self) -> bool:
+        path = self.path or ""
+        try:
+            named = self.txt_name.GetValue() or ""
+        except Exception:
+            named = ""
+        return is_office_editable(path) or is_office_editable(named)
+
+    def _show_plain_kind(self, show: bool) -> None:
+        """Word, RTF, DOC e ODT non chiedono la codifica."""
+        for widget in (
+            getattr(self, "lbl_enc", None),
+            getattr(self, "choice_enc", None),
+            getattr(self, "lbl_ext", None),
+            getattr(self, "choice_ext", None),
+        ):
+            if widget is None:
+                continue
+            try:
+                widget.Show(bool(show))
+            except Exception:
+                pass
+        try:
+            self.Layout()
+        except Exception:
+            pass
+
+    def _on_name_leave(self, event):
+        event.Skip()
+        if getattr(self, "_filling", False):
+            return
+        keep = ""
+        if self._office_open():
+            keep = os.path.splitext(self.path or "")[1]
+        name, shortened = clamp_filename(self.txt_name.GetValue(), keep)
+        if name != (self.txt_name.GetValue() or ""):
+            self.txt_name.ChangeValue(name)
+        if shortened:
+            self._say("Il nome resta entro 255 caratteri.")
+
     def _dirty(self) -> bool:
         try:
-            return self.text.GetValue() != self._saved
+            return text_is_dirty(self._saved, self.text.GetValue())
         except Exception:
             return False
 
     def _on_text(self, event):
         event.Skip()
+        if getattr(self, "_loading", False):
+            return
         if self._dirty():
             self.status.SetLabel("Testo modificato, non ancora salvato.")
 
@@ -1193,7 +1591,10 @@ class TextEditorFrame(wx.Frame):
 
     def _destination(self):
         folder = (self.txt_folder.GetValue() or "").strip()
-        name, shortened = clamp_filename(self.txt_name.GetValue())
+        keep = ""
+        if self._office_open():
+            keep = os.path.splitext(self.path or "")[1]
+        name, shortened = clamp_filename(self.txt_name.GetValue(), keep)
         if name != (self.txt_name.GetValue() or ""):
             self.txt_name.ChangeValue(name)
         return folder, name, shortened
@@ -1221,8 +1622,12 @@ class TextEditorFrame(wx.Frame):
             self._reload_marks()
             self._say("File non trovato.")
             return
+        office = is_office_editable(self.path)
         try:
-            text, enc, newline = load_plain(self.path)
+            if office:
+                text, enc, newline = load_office(self.path)
+            else:
+                text, enc, newline = load_plain(self.path)
         except OSError as exc:
             self._say(f"Non riesco a leggere il file: {exc}")
             return
@@ -1230,10 +1635,14 @@ class TextEditorFrame(wx.Frame):
         self.newline = newline
         self._saved = text
         self._draft = {"resume_id": "", "items": []}
-        self.text.ChangeValue(text)
-        self._fill_place(
-            os.path.dirname(self.path), os.path.basename(self.path), enc
-        )
+        self._loading = True
+        try:
+            self.text.ChangeValue(text)
+        finally:
+            self._loading = False
+        self._show_plain_kind(not office)
+        shown_folder = last_folder() if office else os.path.dirname(self.path)
+        self._fill_place(shown_folder, os.path.basename(self.path), enc)
         pos = _line_pos(text, line_number)
         try:
             jumped = int(line_number) >= 1
@@ -1252,8 +1661,17 @@ class TextEditorFrame(wx.Frame):
             resumed = self._resume_on_open()
         opened = (
             f"Aperto: {os.path.basename(self.path)}. "
-            f"Codifica {self._encoding_label(enc)}. "
-            f"Cartella: {os.path.dirname(self.path)}. "
+            + (
+                "Documento Word o simile: si modifica qui, come l'editor di testo. "
+                "La cartella è in vista e ricorda l'ultima usata. "
+                "Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+                "La codifica non si sceglie. "
+                "Il file di partenza resta com'è finché non salvi su quel percorso. "
+                "Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. "
+                if office
+                else f"Codifica {self._encoding_label(enc)}. "
+            )
+            + f"Cartella: {shown_folder}. "
             "Si può scrivere. Invio va a capo."
             + ((" " + resumed) if resumed else "")
         )
@@ -1262,21 +1680,33 @@ class TextEditorFrame(wx.Frame):
         self._say(opened)
 
     def _write(self, path: str, encoding: str, shortened: bool, previous: str) -> bool:
+        office = is_office_editable(path)
         try:
-            used, fell_back = save_plain(
-                path, self.text.GetValue(), encoding, self.newline
-            )
+            if office:
+                path, office_note = save_office(path, self.text.GetValue())
+                used, fell_back = "utf-8", False
+            else:
+                office_note = ""
+                used, fell_back = save_plain(
+                    path, self.text.GetValue(), encoding, self.newline
+                )
         except OSError as exc:
             self._say(f"Non riesco a scrivere il file: {exc}")
             return False
         self.path = os.path.normpath(path)
         self.encoding = used
         self._saved = self.text.GetValue()
-        self._select_encoding(used)
+        if not office:
+            self._select_encoding(used)
         remember_folder(self.path)
         self.SetTitle(f"Editor di testo — {os.path.basename(self.path)}")
+        self.txt_name.SetValue(os.path.basename(self.path))
         bits = [f"Salvato in {self.path}."]
-        bits.append(f"Codifica {self._encoding_label(used)}.")
+        if office:
+            if office_note:
+                bits.append(office_note)
+        else:
+            bits.append(f"Codifica {self._encoding_label(used)}.")
         if shortened:
             bits.append("Il nome resta entro 255 caratteri.")
         if fell_back:
@@ -1377,10 +1807,11 @@ class TextEditorFrame(wx.Frame):
         same = bool(
             self.path and os.path.normcase(path) == os.path.normcase(self.path)
         )
+        office = is_office_editable(self.path or path)
         if (
             same
             and not self._dirty()
-            and encoding == self.encoding
+            and (office or encoding == self.encoding)
             and not shortened
         ):
             self._say("Niente da salvare. Il file resta com'è.")
@@ -1499,6 +1930,10 @@ class TextEditorFrame(wx.Frame):
         return ok
 
     def on_save_as(self, event=None) -> bool:
+        if self._office_open():
+            if not self._ask_save_place():
+                return False
+            return self.on_save()
         self.txt_name.SetFocus()
         try:
             self.txt_name.SetInsertionPointEnd()
@@ -1512,9 +1947,12 @@ class TextEditorFrame(wx.Frame):
         )
         return False
 
-    def _ask_close(self) -> str:
+    def _ask_close(self, lead: str = "") -> str:
         name = os.path.basename(self.path) if self.path else "Senza nome"
-        phrase = f"«{name}» è ancora aperto. " + _ASK
+        if lead:
+            phrase = lead + f" Adesso: «{name}». " + _ASK
+        else:
+            phrase = f"«{name}» è ancora aperto. " + _ASK
         if self._draft.get("items"):
             phrase += (
                 " I punti di lettura segnati adesso si scrivono con il file. "
@@ -1584,15 +2022,78 @@ class TextEditorFrame(wx.Frame):
         event.Skip()
 
 
-def confirm_quit() -> bool:
-    """Prima di chiudere il programma. False se si resta qui."""
-    for frame in list(_frames):
+def _frame_title(frame) -> str:
+    path = getattr(frame, "path", "") or ""
+    if path:
+        return os.path.basename(path)
+    try:
+        name = (frame.txt_name.GetValue() or "").strip()
+    except Exception:
+        name = ""
+    return name or "Senza nome"
+
+
+def quit_files_sentence(names) -> str:
+    """Elenco, a schermo e a voce, quando in chiusura i testi cambiati sono più di uno."""
+    clean = []
+    for name in names or []:
+        shown = (name or "").strip() or "Senza nome"
+        if shown not in clean:
+            clean.append(shown)
+    if len(clean) < 2:
+        return ""
+    if len(clean) == 2:
+        listed = f"«{clean[0]}» e «{clean[1]}»"
+    else:
+        head = "», «".join(clean[:-1])
+        listed = f"«{head}» e «{clean[-1]}»"
+    return (
+        f"Ci sono {len(clean)} file da salvare: {listed}. "
+        "Poi si chiede uno per uno. "
+        "Invio sul pulsante, o un clic."
+    )
+
+
+def frames_to_ask(frames):
+    """Editor con il testo cambiato, senza doppioni."""
+    found = []
+    seen = set()
+    for frame in frames or []:
+        ident = id(frame)
+        if ident in seen:
+            continue
+        seen.add(ident)
         try:
-            if not frame or not frame._dirty():
-                continue
+            if frame and frame._dirty():
+                found.append(frame)
         except Exception:
             continue
-        choice = frame._ask_close()
+    return found
+
+
+def _dirty_frames():
+    pool = list(_frames)
+    try:
+        app = wx.GetApp()
+        if app is not None:
+            pool.extend(wx.GetTopLevelWindows())
+    except Exception:
+        pass
+    return frames_to_ask(pool)
+
+
+def confirm_quit() -> bool:
+    """Prima di chiudere il programma. False se si resta qui.
+
+    Testo e Word usano la stessa finestra. Se i testi cambiati sono più di uno,
+    la prima domanda li elenca tutti. Poi si chiede uno per uno.
+    """
+    dirty = _dirty_frames()
+    lead = quit_files_sentence([_frame_title(frame) for frame in dirty])
+    first = True
+    for frame in dirty:
+        choice = frame._ask_close(lead if first else "")
+        first = False
         if choice == "cancel":
             try:
                 frame.Raise()
@@ -1653,7 +2154,8 @@ def open_editor(parent, speak, path="", line_number=None):
             return frame
     _frames[:] = alive
     frame = TextEditorFrame(speak, path=target, line_number=line_number)
-    _frames.append(frame)
+    if frame not in _frames:
+        _frames.append(frame)
 
     def _drop(evt, held=frame):
         try:

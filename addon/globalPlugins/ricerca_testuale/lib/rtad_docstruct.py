@@ -11,6 +11,8 @@ from __future__ import annotations
 import html
 import logging
 import os
+import shutil
+import threading
 import pathlib
 import re
 import subprocess
@@ -2316,6 +2318,652 @@ def render_pdf_page(pdf_path: str, page: int, dest_png: str) -> tuple:
     return True, ""
 
 
+_PAGE_ONLY_RE = re.compile(r"^\s*Pagina\s+\d+\s*$", re.I)
+_PAGE_NUM_RE = re.compile(r"(?:pagina\s+|p\.\s*)?(\d+)", re.I)
+_PAGE_RANGE_RE = re.compile(
+    r"(?:pagina\s+|p\.\s*)?(\d+)\s*[-–]\s*(\d+)",
+    re.I,
+)
+MSG_NO_PRINTER = "Impossibile stampare. Assicurati di avere una stampante configurata."
+MSG_PRINT_NOT_STARTED = (
+    "La stampante c'è, ma la stampa non è partita. Il file di partenza resta com'è."
+)
+MSG_PRINT_CANCELLED = "Stampa annullata. Il file di partenza resta com'è."
+MSG_PRINT_WAIT = "Sto stampando il PDF. Attendere prego."
+MSG_PRINT_CHOICE_WAIT = "Sto stampando la scelta. Attendere prego."
+MSG_PRINT_SENT = (
+    "Tutto il PDF è stato inviato alla stampante, com'è l'originale, "
+    "con il giro che il file ha già. Il file di partenza resta com'è."
+)
+
+
+def pdf_real_sections(outline) -> list:
+    """Voci di sommario che non sono solo «Pagina N»."""
+    rows = []
+    for item in outline or []:
+        if not isinstance(item, dict):
+            continue
+        title = re.sub(r"\s+", " ", str(item.get("title") or "")).strip()
+        if not title or _PAGE_ONLY_RE.match(title):
+            continue
+        rows.append({"title": title, "page": outline_file_page(item)})
+    return rows
+
+
+def _section_page_span(section, sections, page_count: int) -> list:
+    start = int(section.get("page") or 0)
+    if start < 1 or start > page_count:
+        return []
+    later = sorted(
+        int(other["page"])
+        for other in sections
+        if other.get("page") and int(other["page"]) > start
+    )
+    end = (later[0] - 1) if later else page_count
+    if end < start:
+        end = start
+    if end > page_count:
+        end = page_count
+    return list(range(start, end + 1))
+
+
+def _join_titles(sections, limit: int = 12) -> str:
+    names = [row["title"] for row in sections[:limit]]
+    if len(sections) > limit:
+        names.append(f"e altre {len(sections) - limit}")
+    return "; ".join(names)
+
+
+def resolve_pdf_print_choice(
+    typed: str,
+    section_indexes,
+    page_numbers,
+    outline,
+    page_count: int,
+) -> tuple:
+    """Pagine scelte. (pagine, ok, frase). Se manca qualcosa, non stampa."""
+    sections = pdf_real_sections(outline)
+    pages = []
+    missing_pages = []
+    missing_names = []
+
+    def _keep(number: int) -> None:
+        if number < 1 or number > page_count:
+            if number not in missing_pages:
+                missing_pages.append(number)
+            return
+        if number not in pages:
+            pages.append(number)
+
+    for number in page_numbers or []:
+        try:
+            _keep(int(number))
+        except (TypeError, ValueError):
+            missing_names.append(str(number))
+    for index in section_indexes or []:
+        try:
+            section = sections[int(index)]
+        except (TypeError, ValueError, IndexError):
+            continue
+        span = _section_page_span(section, sections, page_count)
+        if not span:
+            missing_names.append(section["title"])
+            continue
+        for number in span:
+            _keep(number)
+    for token in re.split(r"[,;\n]+", typed or ""):
+        token = token.strip()
+        if not token:
+            continue
+        range_match = _PAGE_RANGE_RE.fullmatch(token)
+        number_match = _PAGE_NUM_RE.fullmatch(token)
+        if range_match or number_match:
+            if range_match:
+                start = int(range_match.group(1))
+                end = int(range_match.group(2))
+                if end < start:
+                    start, end = end, start
+                for number in range(start, end + 1):
+                    _keep(number)
+            else:
+                _keep(int(number_match.group(1)))
+            continue
+        exact = [
+            row for row in sections if row["title"].casefold() == token.casefold()
+        ]
+        if exact:
+            chosen = exact
+        else:
+            partial = [
+                row
+                for row in sections
+                if token.casefold() in row["title"].casefold()
+            ]
+            chosen = partial if len(partial) == 1 else []
+            if not chosen:
+                missing_names.append(token)
+                continue
+        for section in chosen:
+            span = _section_page_span(section, sections, page_count)
+            if not span:
+                missing_names.append(section["title"])
+                continue
+            for number in span:
+                _keep(number)
+    if page_count < 1:
+        return [], False, "Questo file non ha pagine da stampare. Il file di partenza resta com'è."
+    if missing_pages or missing_names:
+        bits = []
+        if missing_pages:
+            shown = ", ".join(str(number) for number in missing_pages)
+            bits.append(
+                f"La pagina {shown} non c'è: questo file ne ha {page_count}, "
+                f"dalla 1 alla {page_count}."
+            )
+        if missing_names:
+            asked = ", ".join(f"«{name}»" for name in missing_names)
+            if sections:
+                bits.append(
+                    f"Non c'è: {asked}. In questo file ci sono: {_join_titles(sections)}."
+                )
+            else:
+                bits.append(
+                    f"Non c'è: {asked}. In questo file non ci sono sezioni. "
+                    f"Ci sono le pagine, dalla 1 alla {page_count}."
+                )
+        return [], False, " ".join(bits)
+    if not pages:
+        lead = (
+            f"Scegli una pagina o una sezione. "
+            f"Questo file ne ha {page_count}, dalla 1 alla {page_count}."
+        )
+        if sections:
+            lead += f" Ci sono: {_join_titles(sections)}."
+        else:
+            lead += " In questo file non ci sono sezioni."
+        return [], False, lead
+    return sorted(pages), True, ""
+
+
+def _printer_is_pdf(name: str) -> bool:
+    return "pdf" in (name or "").lower()
+
+
+def _pdf_reader(pdf_path: str):
+    from pypdf import PdfReader
+
+    reader = PdfReader(pdf_path)
+    if getattr(reader, "is_encrypted", False):
+        try:
+            reader.decrypt("")
+        except Exception:
+            return None, "Questo PDF è protetto. Il file di partenza resta com'è."
+    return reader, ""
+
+
+def write_pdf_pages(pdf_path: str, dest: str, pages) -> tuple:
+    """Scrive solo le pagine scelte in un altro file. L'originale non si tocca."""
+    if not pdf_path or not os.path.isfile(pdf_path):
+        return False, "File non trovato."
+    wanted = []
+    for number in pages or []:
+        try:
+            value = int(number)
+        except (TypeError, ValueError):
+            continue
+        if value not in wanted:
+            wanted.append(value)
+    if not wanted:
+        return False, "Scegli una pagina o una sezione."
+    try:
+        from pypdf import PdfWriter
+
+        reader, err = _pdf_reader(pdf_path)
+        if reader is None:
+            return False, err or MSG_NO_PRINTER
+        total = len(reader.pages)
+        missing = [number for number in wanted if number < 1 or number > total]
+        if missing:
+            shown = ", ".join(str(number) for number in missing)
+            return False, (
+                f"La pagina {shown} non c'è: questo file ne ha {total}, "
+                f"dalla 1 alla {total}."
+            )
+        writer = PdfWriter()
+        for number in wanted:
+            writer.add_page(reader.pages[number - 1])
+        folder = os.path.dirname(dest)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        with open(dest, "wb") as handle:
+            writer.write(handle)
+    except Exception as exc:
+        logging.debug(f"write_pdf_pages: {exc}")
+        return False, MSG_NO_PRINTER
+    if not os.path.isfile(dest) or os.path.getsize(dest) < 32:
+        return False, MSG_NO_PRINTER
+    return True, ""
+
+
+def _drop_files(paths) -> None:
+    for path in paths or []:
+        try:
+            if path and os.path.isfile(path):
+                os.remove(path)
+        except OSError:
+            pass
+
+
+def _drop_later(path: str, delay: float = 120.0) -> None:
+    def _drop(target=path):
+        _drop_files([target])
+
+    threading.Timer(delay, _drop).start()
+
+
+def _notify_wait(on_wait, phrase: str) -> None:
+    if not callable(on_wait):
+        return
+    try:
+        on_wait(phrase)
+    except Exception:
+        logging.debug("stampa: avviso non detto", exc_info=True)
+
+
+def _shell_print(path: str) -> bool:
+    """Verbo print di Windows. False se nessuna app stampa quel file."""
+    if os.name != "nt" or not path or not os.path.isfile(path):
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+        execute = shell32.ShellExecuteW
+        execute.argtypes = [
+            wintypes.HWND,
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            ctypes.c_int,
+        ]
+        execute.restype = ctypes.c_void_p
+        code = execute(None, "print", os.path.abspath(path), None, None, 1) or 0
+        try:
+            code = int(code)
+        except (TypeError, ValueError):
+            code = 0
+        if code > 32:
+            return True
+        logging.debug(f"shell print code={code} path={path!r}")
+        return False
+    except Exception as exc:
+        logging.debug(f"shell print: {exc}")
+        return False
+
+
+def _all_pages(pdf_path: str):
+    total = pdf_file_page_count(pdf_path)
+    if total == -1:
+        return [], "Questo PDF è protetto. Il file di partenza resta com'è."
+    if total < 1:
+        return [], "Questo file non ha pagine da stampare. Il file di partenza resta com'è."
+    return list(range(1, total + 1)), ""
+
+
+def _render_pages(pdf_path: str, pages):
+    """PNG delle pagine, col giro di Windows.Data.Pdf. L'originale non si tocca."""
+    import wx
+
+    bitmaps = []
+    temps = []
+    try:
+        for number in pages:
+            fd, png = tempfile.mkstemp(suffix=".png", prefix="rtad_stampa_pag_")
+            os.close(fd)
+            temps.append(png)
+            ok, err = render_pdf_page(pdf_path, int(number), png)
+            if not ok:
+                return [], temps, err or MSG_PRINT_NOT_STARTED
+            bitmap = wx.Bitmap(png, wx.BITMAP_TYPE_PNG)
+            if bitmap is None or not bitmap.IsOk():
+                return [], temps, MSG_PRINT_NOT_STARTED
+            bitmaps.append(bitmap)
+        return bitmaps, temps, ""
+    except Exception as exc:
+        logging.debug(f"render pages: {exc}")
+        return [], temps, MSG_PRINT_NOT_STARTED
+
+
+def _print_bitmaps(bitmaps, title: str, printer_name: str, parent=None):
+    """Stessa strada di Stampa immagine: wx.Printer, senza dialogo."""
+    import wx
+
+    if not bitmaps or wx.GetApp() is None:
+        return False, MSG_PRINT_NOT_STARTED
+
+    class _PagesPrintout(wx.Printout):
+        def __init__(self, images, job_title):
+            super().__init__(job_title or "PDF")
+            self.images = images
+
+        def GetPageInfo(self):
+            count = len(self.images)
+            return (1, count, 1, count)
+
+        def HasPage(self, page):
+            return 1 <= page <= len(self.images)
+
+        def OnPrintPage(self, page):
+            image = self.images[page - 1]
+            dc = self.GetDC()
+            if dc is None or image is None or not image.IsOk():
+                return False
+            width, height = image.GetWidth(), image.GetHeight()
+            area_w, area_h = dc.GetSize()
+            if width < 1 or height < 1 or area_w < 1 or area_h < 1:
+                return False
+            scale = min(area_w / float(width), area_h / float(height)) * 0.92
+            if scale <= 0:
+                return False
+            dc.SetUserScale(scale, scale)
+            x = int((area_w / scale - width) / 2)
+            y = int((area_h / scale - height) / 2)
+            dc.DrawBitmap(image, x, y, True)
+            return True
+
+    try:
+        data = wx.PrintData()
+        if printer_name:
+            data.SetPrinterName(printer_name)
+        first = bitmaps[0]
+        if first.IsOk() and first.GetWidth() > first.GetHeight():
+            data.SetOrientation(wx.LANDSCAPE)
+        else:
+            data.SetOrientation(wx.PORTRAIT)
+        printer = wx.Printer(wx.PrintDialogData(data))
+        ok = bool(printer.Print(parent, _PagesPrintout(bitmaps, title), False))
+    except Exception as exc:
+        logging.debug(f"wx print: {exc}")
+        return False, MSG_PRINT_NOT_STARTED
+    if ok:
+        return True, ""
+    try:
+        cancelled = printer.GetLastError() != wx.PRINTER_ERROR
+    except Exception:
+        cancelled = False
+    if cancelled:
+        return False, MSG_PRINT_CANCELLED
+    return False, MSG_PRINT_NOT_STARTED
+
+
+def _print_pdf_rendered(pdf_path, printer_name, parent, pages):
+    bitmaps, temps, err = _render_pages(pdf_path, pages)
+    try:
+        if err or not bitmaps:
+            return False, err or MSG_PRINT_NOT_STARTED
+        title = os.path.basename(pdf_path) or "PDF"
+        return _print_bitmaps(bitmaps, title, printer_name, parent)
+    finally:
+        _drop_files(temps)
+
+
+def _dispatch_print(
+    pdf_path, printer, parent, on_wait, success, wait_phrase, delete_after
+):
+    """Manda alla stampante un PDF già pronto. delete_after solo su una copia."""
+    if _shell_print(pdf_path):
+        if delete_after:
+            _drop_later(pdf_path)
+        return True, success
+    pages, err = _all_pages(pdf_path)
+    if not pages:
+        if delete_after:
+            _drop_files([pdf_path])
+        return False, err or MSG_PRINT_NOT_STARTED
+    _notify_wait(on_wait, wait_phrase)
+    ok, fail = _print_pdf_rendered(pdf_path, printer, parent, pages)
+    if delete_after:
+        _drop_files([pdf_path])
+    if ok:
+        return True, success
+    return False, fail or MSG_PRINT_NOT_STARTED
+
+
+def _truthful_print_error(err: str) -> str:
+    if err == MSG_NO_PRINTER:
+        return MSG_PRINT_NOT_STARTED
+    return err or MSG_PRINT_NOT_STARTED
+
+
+def print_pdf_file(pdf_path: str, parent=None, on_wait=None) -> tuple:
+    """Stampa tutto il PDF originale, con il giro già nel file."""
+    if not pdf_path or not os.path.isfile(pdf_path):
+        return False, "File non trovato."
+    if os.name != "nt":
+        return False, "La stampa del PDF si fa su Windows."
+    printer = default_printer_name()
+    if not printer:
+        return False, MSG_NO_PRINTER
+    folder = os.path.dirname(os.path.abspath(pdf_path)) or tempfile.gettempdir()
+    stem = os.path.splitext(os.path.basename(pdf_path))[0] or "documento"
+    if _printer_is_pdf(printer):
+        dest = _unique_beside(folder, stem + "-stampa", ".pdf")
+        try:
+            shutil.copy2(pdf_path, dest)
+        except Exception as exc:
+            logging.debug(f"print_pdf_file copy: {exc}")
+            return False, MSG_PRINT_NOT_STARTED
+        return True, (
+            f"Tutto il PDF è in {os.path.basename(dest)}, nella stessa cartella. "
+            "Il file di partenza resta com'è."
+        )
+    return _dispatch_print(
+        os.path.abspath(pdf_path),
+        printer,
+        parent,
+        on_wait,
+        MSG_PRINT_SENT,
+        MSG_PRINT_WAIT,
+        False,
+    )
+
+
+def print_pdf_pages(pdf_path: str, pages, parent=None, on_wait=None) -> tuple:
+    """Stampa solo le pagine scelte, da una copia. L'originale non si tocca."""
+    if not pdf_path or not os.path.isfile(pdf_path):
+        return False, "File non trovato."
+    if os.name != "nt":
+        return False, "La stampa del PDF si fa su Windows."
+    printer = default_printer_name()
+    if not printer:
+        return False, MSG_NO_PRINTER
+    folder = os.path.dirname(os.path.abspath(pdf_path)) or tempfile.gettempdir()
+    stem = os.path.splitext(os.path.basename(pdf_path))[0] or "documento"
+    if _printer_is_pdf(printer):
+        dest = _unique_beside(folder, stem + "-scelta", ".pdf")
+        ok, err = write_pdf_pages(pdf_path, dest, pages)
+        if not ok:
+            _drop_files([dest])
+            return False, _truthful_print_error(err)
+        shown = ", ".join(str(number) for number in pages)
+        return True, (
+            f"Scelta in PDF: {os.path.basename(dest)}, nella stessa cartella del PDF. "
+            f"Pagine: {shown}. Il file di partenza resta com'è."
+        )
+    fd, tmp = tempfile.mkstemp(suffix=".pdf", prefix="rtad_stampa_scelta_")
+    os.close(fd)
+    ok, err = write_pdf_pages(pdf_path, tmp, pages)
+    if not ok:
+        _drop_files([tmp])
+        return False, _truthful_print_error(err)
+    shown = ", ".join(str(number) for number in pages)
+    success = (
+        f"Pagine {shown} inviate alla stampante, dal file originale. "
+        "Il file di partenza resta com'è."
+    )
+    return _dispatch_print(
+        tmp,
+        printer,
+        parent,
+        on_wait,
+        success,
+        MSG_PRINT_CHOICE_WAIT,
+        True,
+    )
+
+
+def open_pdf_print_choice(parent, pdf_path: str, outline, speak) -> None:
+    """Finestra: pagine, sezioni o capitoli che il file ha davvero."""
+    import wx
+
+    total = pdf_file_page_count(pdf_path)
+    if total == -1:
+        phrase = "Questo PDF è protetto. Il file di partenza resta com'è."
+        try:
+            speak(phrase)
+        except Exception:
+            pass
+        return
+    if total < 1:
+        phrase = "Questo file non ha pagine da stampare. Il file di partenza resta com'è."
+        try:
+            speak(phrase)
+        except Exception:
+            pass
+        return
+    sections = pdf_real_sections(outline)
+    if sections:
+        intro = (
+            f"Questo file ha {total} pagine, dalla 1 alla {total}. "
+            "Le sezioni sono le caselle. Spazio sulla casella, o un clic, la accende. "
+        )
+    else:
+        intro = (
+            f"Questo file ha {total} pagine, dalla 1 alla {total}. "
+            "In questo file non ci sono sezioni. "
+        )
+    intro += (
+        "Nel campo Pagine si scrivono i numeri, per esempio 1, 3, 5-7. "
+        "Invio sul pulsante Stampa questa scelta, o un clic, stampa solo quella scelta. "
+        "Il file di partenza resta com'è."
+    )
+    dlg = wx.Dialog(
+        parent,
+        title="Stampa una scelta",
+        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+    )
+    panel = wx.Panel(dlg)
+    box = wx.BoxSizer(wx.VERTICAL)
+    label = wx.StaticText(panel, label=intro)
+    label.SetName("Stato")
+    label.Wrap(520)
+    box.Add(label, 0, wx.ALL | wx.EXPAND, 10)
+    section_boxes = []
+    page_boxes = []
+    if sections or total <= 24:
+        scroll = wx.ScrolledWindow(panel, style=wx.VSCROLL)
+        scroll.SetScrollRate(0, 16)
+        scroll.SetName("Scelta")
+        inner = wx.BoxSizer(wx.VERTICAL)
+        for row in sections:
+            caption = row["title"]
+            if row.get("page"):
+                caption = f"{caption}, pagina {row['page']}"
+            check = wx.CheckBox(scroll, label=caption)
+            check.SetName(caption)
+            inner.Add(check, 0, wx.ALL, 2)
+            section_boxes.append(check)
+        if total <= 24:
+            for number in range(1, total + 1):
+                check = wx.CheckBox(scroll, label=f"Pagina {number}")
+                check.SetName(f"Pagina {number}")
+                inner.Add(check, 0, wx.ALL, 2)
+                page_boxes.append(check)
+        scroll.SetSizer(inner)
+        scroll.SetMinSize((-1, min(240, 28 * max(1, len(section_boxes) + len(page_boxes)))))
+        box.Add(scroll, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+    field_row = wx.BoxSizer(wx.HORIZONTAL)
+    field_row.Add(
+        wx.StaticText(panel, label="Pagine"),
+        0,
+        wx.ALIGN_CENTER_VERTICAL | wx.RIGHT,
+        6,
+    )
+    field = wx.TextCtrl(panel)
+    field.SetName("Pagine")
+    field_row.Add(field, 1, wx.EXPAND)
+    box.Add(field_row, 0, wx.EXPAND | wx.ALL, 10)
+    buttons = wx.BoxSizer(wx.HORIZONTAL)
+    btn_print = wx.Button(panel, label="Stampa questa scelta")
+    btn_cancel = wx.Button(panel, wx.ID_CANCEL, label="Annulla")
+
+    def _say(phrase: str) -> None:
+        phrase = (phrase or "").strip()
+        try:
+            label.SetLabel(phrase)
+            label.Wrap(520)
+            dlg.Layout()
+            dlg.Update()
+        except Exception:
+            pass
+        try:
+            speak(phrase)
+        except Exception:
+            pass
+
+    def _print(_event=None):
+        indexes = [index for index, check in enumerate(section_boxes) if check.GetValue()]
+        numbers = [
+            index + 1 for index, check in enumerate(page_boxes) if check.GetValue()
+        ]
+        pages, ok, msg = resolve_pdf_print_choice(
+            field.GetValue(), indexes, numbers, outline, total
+        )
+        if not ok:
+            _say(msg)
+            return
+        _ok, printed = print_pdf_pages(
+            pdf_path, pages, parent=dlg, on_wait=_say
+        )
+        _say(printed)
+        if _ok:
+            dlg.EndModal(wx.ID_OK)
+
+    btn_print.Bind(wx.EVT_BUTTON, _print)
+    btn_print.SetDefault()
+    buttons.Add(btn_print, 0, wx.ALL, 5)
+    buttons.Add(btn_cancel, 0, wx.ALL, 5)
+    box.Add(buttons, 0, wx.ALIGN_CENTER | wx.BOTTOM, 8)
+    panel.SetSizer(box)
+    outer = wx.BoxSizer(wx.VERTICAL)
+    outer.Add(panel, 1, wx.EXPAND)
+    dlg.SetSizerAndFit(outer)
+    dlg.SetMinSize((560, 360))
+    dlg.CentreOnParent()
+    field.SetFocus()
+    try:
+        speak(intro)
+    except Exception:
+        pass
+    dlg.ShowModal()
+    dlg.Destroy()
+
+
+def print_pdf_page(pdf_path: str, page: int) -> tuple[bool, str]:
+    """Stampa una pagina del PDF com'è nel file, con il giro già impostato."""
+    if not pdf_path or not os.path.isfile(pdf_path):
+        return False, "File non trovato."
+    try:
+        page_i = int(page)
+    except (TypeError, ValueError):
+        return False, "La pagina non è un numero."
+    if page_i < 1:
+        return False, "La pagina non è un numero."
+    return print_pdf_pages(pdf_path, [page_i])
+
+
 _PDF_FIGURE_MIN_SIDE = 48
 MSG_NO_PDF_FIGURE = "Nessuna figura in questo PDF."
 MSG_PDF_FIGURES_WAIT = "Elenco figure in corso... attendere prego."
@@ -2738,6 +3386,15 @@ def default_printer_name() -> str:
     """Nome della stampante predefinita di Windows."""
     if os.name != "nt":
         return ""
+    name = ""
+    try:
+        import win32print
+
+        name = str(win32print.GetDefaultPrinter() or "").strip()
+    except Exception:
+        name = ""
+    if name:
+        return name
     try:
         import winreg
 

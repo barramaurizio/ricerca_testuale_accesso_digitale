@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.24
 
-Pubblicata il 10/12/2026. GitHub `v2.0.24` / `app-v2.0.24`. Il commit corto entra prima del push. Sulla 2.0.23, pubblicata il 09/12/2026: GitHub `v2.0.23` / `app-v2.0.23`, commit `2362ed6`. DataStore #13644 via #13645 accettato. Il numero si scrive nelle tre note all'apertura di questa versione, non in un commit solo per il numero. Non si sostituisce `2362ed6` con `59be460`.
+Pubblicata il 10/12/2026. GitHub `v2.0.24` / `app-v2.0.24`. commit `a5846e7`. Sulla 2.0.23, pubblicata il 09/12/2026: GitHub `v2.0.23` / `app-v2.0.23`, commit `2362ed6`. DataStore #13644 via #13645 accettato. Il numero si scrive nelle tre note all'apertura di questa versione, non in un commit solo per il numero. Non si sostituisce `2362ed6` con `59be460`.
 
 Vale per Standalone e Add-on. Stessa frase a voce e a schermo. Invio e un clic, nella stessa frase.
 

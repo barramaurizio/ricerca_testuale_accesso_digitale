@@ -1,0 +1,95 @@
+🌟 Novità della Versione 2.0.25
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 11/12/2026. GitHub `v2.0.25` / `app-v2.0.25`. Il commit corto entra prima del push. Sulla 2.0.24, pubblicata il 10/12/2026: GitHub `v2.0.24` / `app-v2.0.24`, commit `a5846e7`. DataStore #13686 via #13687 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.25
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.25
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Aprendo un file che c'è già, testo o Word, RTF, DOC, ODT, la cartella proposta è quella del file. Invio su Sfoglia, o un clic, ne propone un'altra. L'ultima cartella ricordata resta il punto di partenza per un file nuovo e per Salva con nome senza un file sotto. Salvare sul posto non la sostituisce. Salvare in un'altra cartella sì. Immagini, audio, video e dettatura tengono le loro cartelle. Vale per la Standalone e per l'Add-on.
+- In chat, Invio su un file .eml, o un clic, lo allega. Gemini riceve il testo del messaggio, intestazioni e corpo, come nel lettore. Non il MIME grezzo. Se non c'è testo, si dice «non c'è testo da leggere.» Non entrano le caselle Thunderbird senza estensione, i file .mbox interi e i .msg di Outlook. Vale per la Standalone e per l'Add-on.
+- Tutti i file, nel nome. Nell'elenco Estensione, la voce Tutti i file si sceglie con le frecce, o con un clic. Salvando, il nome può finire con l'estensione scritta, anche .html o .htm. Si salva il testo, con i tag. Il .html e lo .htm aperti dall'elenco restano il lettore di pagina: Invio sul file non apre l'editor. I resoconti .rtad.txt e .chat.txt restano nel lettore. Esegui resta solo su .cmd, .bat, .ps1 e .py. L'elenco delle estensioni non guadagna una voce HTML. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- Opening a file that is already there, text or Word, RTF, DOC, ODT, the proposed folder is that file's folder. Enter on Sfoglia, or a click, proposes another. The last remembered folder stays the starting point for a new file and for Salva con nome when there is no file underneath. Saving in place does not replace it. Saving in another folder does. Images, audio, video and dictation keep their folders. Standalone and Add-on.
+- In chat, Enter on a .eml file, or a click, attaches it. Gemini receives the message text, headers and body, as in the reader. Not the raw MIME. If there is no text, it says «non c'è testo da leggere.» Thunderbird mailboxes without an extension, whole .mbox files and Outlook .msg files do not enter. Standalone and Add-on.
+- Tutti i file, in the name. In the Estensione list, the item Tutti i file is chosen with the arrows, or with a click. On save, the name can end with the extension you wrote, even .html or .htm. The text is saved, with the tags. .html and .htm opened from the list stay the page reader: Enter on the file does not open the editor. .rtad.txt and .chat.txt reports stay in the reader. Esegui stays only on .cmd, .bat, .ps1 and .py. The extension list does not gain an HTML item. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.25.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.25
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.25
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.25.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.25.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Aprendo un file che c'è già, la cartella è quella del file. In chat, Invio su un .eml, o un clic, lo allega: Gemini riceve il testo del messaggio. Tutti i file, nel nome: si può salvare anche .html, e il testo resta con i tag. Il .html aperto dall'elenco resta il lettore di pagina.
+
+Summary EN:
+Opening a file that is already there, the folder is that file's folder. In chat, Enter on a .eml, or a click, attaches it: Gemini receives the message text. Tutti i file, in the name: you can save .html too, and the text stays with the tags. A .html opened from the list stays the page reader.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.25/ricerca_testuale_accesso_digitale-2.0.25.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit (opzionale, non è Draft Release)
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.25
+
+Description:
+Aprendo un file che c'è già, testo o Word, RTF, DOC, ODT, la cartella proposta è quella del file. Invio su Sfoglia, o un clic, ne propone un'altra. L'ultima cartella ricordata resta per un file nuovo e per Salva con nome senza un file sotto. Salvare sul posto non la sostituisce. Salvare in un'altra cartella sì. In chat, Invio su un file .eml, o un clic, lo allega: Gemini riceve il testo del messaggio, non il MIME. Tutti i file, nel nome: l'estensione scritta resta, anche .html o .htm, e si salva il testo con i tag. Il .html aperto dall'elenco resta il lettore di pagina.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Ricerca Testuale Accesso Digitale v2.0.24 — Guide</title>
+    <title>Ricerca Testuale Accesso Digitale v2.0.25 — Guide</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 40px; line-height: 1.6; color: #333; max-width: 900px; }
         h1, h2 { color: #0056b3; }
@@ -15,12 +15,18 @@
     </style>
 </head>
 <body>
-    <h1>Ricerca Testuale Accesso Digitale v2.0.24</h1>
+    <h1>Ricerca Testuale Accesso Digitale v2.0.25</h1>
     <p>Author: <strong>Maurizio Barra (Accesso Digitale)</strong></p>
     <p>An NVDA add-on for accessible text search across files, folders and entire drives, with jump-to-line, native EML reading, RSS/Atom feeds and Thunderbird Feeds.</p>
 
     <div class="update">
     <div class="update">
+        <strong>What's New in Version 2.0.25</strong>
+        <ul>
+            <li>Opening a file that is already there, text or Word, RTF, DOC, ODT, the proposed folder is that file's folder. Enter on Sfoglia, or a click, proposes another. The last remembered folder stays the starting point for a new file and for Salva con nome when there is no file underneath. Saving in place does not replace it. Saving in another folder does. Images, audio, video and dictation keep their folders. Standalone and Add-on.</li>
+            <li>In chat, Enter on a .eml file, or a click, attaches it. Gemini receives the message text, headers and body, as in the reader. Not the raw MIME. If there is no text, it says «non c'è testo da leggere.» Thunderbird mailboxes without an extension, whole .mbox files and Outlook .msg files do not enter. Standalone and Add-on.</li>
+            <li>Tutti i file, in the name. In the Estensione list, the item Tutti i file is chosen with the arrows, or with a click. On save, the name can end with the extension you wrote, even .html or .htm. The text is saved, with the tags. .html and .htm opened from the list stay the page reader: Enter on the file does not open the editor. .rtad.txt and .chat.txt reports stay in the reader. Esegui stays only on .cmd, .bat, .ps1 and .py. The extension list does not gain an HTML item. Standalone and Add-on. Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.</li>
+        </ul>
         <strong>What's New in Version 2.0.24</strong>
         <ul>
             <li>Edit Word, RTF, DOC and ODT in the editor, like the text files. Enter on the file, or a double-click with RTAD as default, opens them here. In the result menu, Enter on Apri e modifica testo, or a click, does the same. The folder is on screen and remembers the last one used. Enter on Sfoglia, or a click, picks another. The name stays within 255 characters: if it is longer, Stato says «Il nome resta entro 255 caratteri.» Enter on Salva, or a click, or Ctrl+S, writes in that folder. If the file is already there, you can save over it. Enter on Salva con nome, or a click, changes the name and the folder and writes a copy. Encoding is not chosen. The original file stays as it is until you save onto that path. An old .doc saves as a .docx next to it; the .doc stays as it is. If you close the program and a text has changed, even just one, the question asks: Salva e chiudi, Non salvare, or Annulla. If there is more than one, it lists them all, then asks one by one. Enter on the button, or a click. Styles, links, alignment and justification are not the full Word processor: on save the paragraphs are rewritten. The built-in operator comes later. Apri in sola lettura con l'app predefinita stays a separate item: Enter, or a click, opens a copy and does not write here. Standalone and Add-on.</li>

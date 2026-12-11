@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.24)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.25)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,12 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.25
+
+- Aprendo un file che c'è già, testo o Word, RTF, DOC, ODT, la cartella proposta è quella del file. Invio su Sfoglia, o un clic, ne propone un'altra. L'ultima cartella ricordata resta il punto di partenza per un file nuovo e per Salva con nome senza un file sotto. Salvare sul posto non la sostituisce. Salvare in un'altra cartella sì. Immagini, audio, video e dettatura tengono le loro cartelle. Vale per la Standalone e per l'Add-on.
+- In chat, Invio su un file .eml, o un clic, lo allega. Gemini riceve il testo del messaggio, intestazioni e corpo, come nel lettore. Non il MIME grezzo. Se non c'è testo, si dice «non c'è testo da leggere.» Non entrano le caselle Thunderbird senza estensione, i file .mbox interi e i .msg di Outlook. Vale per la Standalone e per l'Add-on.
+- Tutti i file, nel nome. Nell'elenco Estensione, la voce Tutti i file si sceglie con le frecce, o con un clic. Salvando, il nome può finire con l'estensione scritta, anche .html o .htm. Si salva il testo, con i tag. Il .html e lo .htm aperti dall'elenco restano il lettore di pagina: Invio sul file non apre l'editor. I resoconti .rtad.txt e .chat.txt restano nel lettore. Esegui resta solo su .cmd, .bat, .ps1 e .py. L'elenco delle estensioni non guadagna una voce HTML. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.24
 
@@ -505,6 +511,12 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.25
+
+- Opening a file that is already there, text or Word, RTF, DOC, ODT, the proposed folder is that file's folder. Enter on Sfoglia, or a click, proposes another. The last remembered folder stays the starting point for a new file and for Salva con nome when there is no file underneath. Saving in place does not replace it. Saving in another folder does. Images, audio, video and dictation keep their folders. Standalone and Add-on.
+- In chat, Enter on a .eml file, or a click, attaches it. Gemini receives the message text, headers and body, as in the reader. Not the raw MIME. If there is no text, it says «non c'è testo da leggere.» Thunderbird mailboxes without an extension, whole .mbox files and Outlook .msg files do not enter. Standalone and Add-on.
+- Tutti i file, in the name. In the Estensione list, the item Tutti i file is chosen with the arrows, or with a click. On save, the name can end with the extension you wrote, even .html or .htm. The text is saved, with the tags. .html and .htm opened from the list stay the page reader: Enter on the file does not open the editor. .rtad.txt and .chat.txt reports stay in the reader. Esegui stays only on .cmd, .bat, .ps1 and .py. The extension list does not gain an HTML item. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.24
 

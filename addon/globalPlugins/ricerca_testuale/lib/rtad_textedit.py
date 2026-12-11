@@ -43,10 +43,12 @@ _RESERVED = {
     "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 }
 # Testo semplice. .html resta il lettore di pagina. .rtad.txt resta il resoconto.
+# Tutti i file non è un'estensione: il nome tiene quella scritta, anche .html.
 SAVE_EXTS = (
     ".txt", ".log", ".csv", ".md", ".ini",
     ".cmd", ".bat", ".ps1", ".json", ".xml", ".py",
 )
+ANY_EXT = "*"
 ENCODINGS = (
     ("utf-8", "UTF-8"),
     ("utf-8-sig", "UTF-8 con BOM"),
@@ -65,6 +67,7 @@ EXT_LABELS = (
     (".json", "JSON .json"),
     (".xml", "XML .xml"),
     (".py", "Python .py"),
+    (ANY_EXT, "Tutti i file"),
 )
 RUN_EXTS = (".cmd", ".bat", ".ps1", ".py")
 
@@ -76,14 +79,24 @@ HINT = (
     "Esc chiude solo questa finestra: se il testo non è cambiato, il file resta com'è; "
     "se è cambiato, resta la domanda. "
     "Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. "
-    "La cartella ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+    "Aprendo un file che c'è già, la cartella proposta è quella del file. "
+    "Invio su Sfoglia, o un clic, ne propone un'altra. "
+    "L'ultima cartella ricordata resta il punto di partenza per un file nuovo "
+    "e per Salva con nome senza un file sotto. "
+    "Salvare sul posto non la sostituisce. Salvare in un'altra cartella sì. "
     "Il nome del file resta entro 255 caratteri. "
     "Invio su Salva, o un clic, scrive in quella cartella, con la codifica e l'estensione scelte. "
     "Ctrl+S fa la stessa cosa. "
     "Invio su Salva con nome, o un clic, porta sul nome: si può cambiare, poi Salva. "
     "Il file di prima resta com'è. "
     "Codifica: UTF-8, UTF-8 con BOM, ANSI (Windows), UTF-16. "
-    "Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py. "
+    "Estensione: testo, log, csv, md, ini, cmd, bat, ps1, json, xml, py, oppure Tutti i file. "
+    "Tutti i file: il nome può finire con l'estensione scritta, anche .html o .htm. "
+    "Si salva il testo, con i tag. "
+    "Il .html e lo .htm aperti dall'elenco restano il lettore di pagina. "
+    "I resoconti .rtad.txt e .chat.txt restano nel lettore. "
+    "Esegui resta solo su .cmd, .bat, .ps1 e .py. "
+    "L'elenco delle estensioni non ha una voce HTML. "
     "Si salva il testo. Invio sul file, in elenco, lo apre qui e non lo lancia. "
     "Invio su Esegui, o un clic, lancia un comando .cmd, .bat, .ps1, oppure uno script .py. "
     "Prima chiede. Annulla non lo esegue. Resta aperta la finestra, così leggi l'esito. "
@@ -107,8 +120,8 @@ HINT = (
     "Se chiudi il programma e questo testo è cambiato, resta la stessa domanda. "
     "Salva e chiudi apre nome e cartella: si possono lasciare o cambiare. "
     "Word, RTF, DOC e ODT si modificano qui, come i file di testo. "
-    "La cartella è in vista e ricorda l'ultima usata. "
-    "Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+    "La cartella proposta è quella del file. "
+    "Invio su Sfoglia, o un clic, ne propone un'altra. "
     "Il nome resta entro 255 caratteri. "
     "La codifica non si sceglie. "
     "Il file di partenza resta com'è finché non salvi su quel percorso. "
@@ -123,8 +136,8 @@ HINT = (
 )
 OFFICE_HINT = (
     "Word, RTF, DOC e ODT si modificano nell'editor, come i file di testo. "
-    "La cartella è in vista e ricorda l'ultima usata. "
-    "Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+    "La cartella proposta è quella del file. "
+    "Invio su Sfoglia, o un clic, ne propone un'altra. "
     "Il nome resta entro 255 caratteri. "
     "La codifica non si sceglie. "
     "Il file di partenza resta com'è finché non salvi su quel percorso. "
@@ -269,8 +282,16 @@ def text_is_dirty(saved: str, current: str) -> bool:
     return _norm(saved) != _norm(current)
 
 
-def clamp_filename(name: str, keep_ext: str = "") -> tuple:
-    """Nome di Windows, estensione compresa, entro 255. (nome, accorciato)."""
+def _valid_written_ext(ext: str) -> bool:
+    """Estensione scritta nel nome, anche .html o .htm. Non è una voce dell'elenco."""
+    return bool(ext) and len(ext) <= 12 and re.fullmatch(r"\.[A-Za-z0-9]+", ext) is not None
+
+
+def clamp_filename(name: str, keep_ext: str = "", any_ext: bool = False) -> tuple:
+    """Nome di Windows, estensione compresa, entro 255. (nome, accorciato).
+
+    Tutti i file tiene l'estensione scritta, anche .html o .htm, e non ne inventa una.
+    """
     raw = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", (name or "").strip())
     raw = re.sub(r"\s+", " ", raw).strip(" .")
     if not raw:
@@ -280,12 +301,25 @@ def clamp_filename(name: str, keep_ext: str = "") -> tuple:
     if kept and not kept.startswith("."):
         kept = "." + kept
     allowed = set(SAVE_EXTS) | set(OFFICE_READONLY_EXTS)
-    if kept in allowed and (not ext or ext.lower() not in allowed):
-        ext = kept
-    if not ext or len(ext) > 12 or not re.fullmatch(r"\.[A-Za-z0-9]+", ext):
-        stem = raw
-        ext = kept if kept in allowed else ".txt"
-    ext = ext.lower()
+    if any_ext:
+        if _valid_written_ext(ext):
+            ext = ext.lower()
+        else:
+            stem = raw
+            ext = ""
+    else:
+        written = ext.lower() if _valid_written_ext(ext) else ""
+        if kept in allowed and (not written or written not in allowed):
+            if kept in OFFICE_READONLY_EXTS or not written:
+                ext = kept
+            else:
+                ext = written
+        elif written:
+            ext = written
+        if not ext or not _valid_written_ext(ext):
+            stem = raw
+            ext = kept if kept in allowed else ".txt"
+        ext = ext.lower()
     stem = stem.strip(" .") or "Senza nome"
     if stem.upper() in _RESERVED:
         stem = stem + "_"
@@ -337,6 +371,43 @@ def remember_folder(path: str) -> None:
             json.dump({"folder": folder}, handle, ensure_ascii=False, indent=2)
     except OSError:
         pass
+
+
+def proposed_folder(path: str) -> str:
+    """File che c'è già: la sua cartella. Senza file: l'ultima ricordata."""
+    if path and os.path.isfile(path):
+        folder = os.path.dirname(os.path.abspath(path))
+        if folder and os.path.isdir(folder):
+            return folder
+    return last_folder()
+
+
+def _paths_equal(a: str, b: str) -> bool:
+  both_empty = not (a or "").strip() and not (b or "").strip()
+  if both_empty:
+    return True
+  try:
+    left = os.path.normcase(os.path.normpath((a or "").strip()))
+    right = os.path.normcase(os.path.normpath((b or "").strip()))
+  except (OSError, ValueError):
+    return (a or "").strip() == (b or "").strip()
+  return left == right
+
+
+def should_remember_save(saved_path: str, previous_path: str) -> bool:
+    """Salvare sul posto non sostituisce l'ultima cartella. Un'altra cartella sì.
+
+    Senza un file sotto, la cartella del salvataggio diventa quella ricordata.
+    """
+    saved_dir = os.path.dirname(os.path.abspath(saved_path or ""))
+    if not saved_dir or not os.path.isdir(saved_dir):
+        return False
+    previous = (previous_path or "").strip()
+    if previous:
+        origin = os.path.dirname(os.path.abspath(previous))
+        if origin and os.path.normcase(saved_dir) == os.path.normcase(origin):
+            return False
+    return True
 
 
 def is_office_readonly(path: str) -> bool:
@@ -974,9 +1045,14 @@ class TextEditorFrame(wx.Frame):
         keep = ""
         if self._office_open():
             keep = os.path.splitext(self.path or "")[1]
-        name, shortened = clamp_filename(self.txt_name.GetValue(), keep)
+        name, shortened = clamp_filename(
+            self.txt_name.GetValue(), keep, any_ext=self._any_ext()
+        )
         if name != (self.txt_name.GetValue() or ""):
             self.txt_name.ChangeValue(name)
+        if not self._office_open() and not self._any_ext():
+            _stem, ext = os.path.splitext(name)
+            self._select_extension(ext or ".txt")
         if shortened:
             self._say("Il nome resta entro 255 caratteri.")
 
@@ -1133,12 +1209,28 @@ class TextEditorFrame(wx.Frame):
                 return
         self.choice_enc.SetSelection(0)
 
+    def _any_ext(self) -> bool:
+        """Tutti i file: il nome tiene l'estensione scritta. Word no."""
+        if self._office_open():
+            return False
+        try:
+            index = self.choice_ext.GetSelection()
+        except Exception:
+            return False
+        if index < 0 or index >= len(EXT_LABELS):
+            return False
+        return EXT_LABELS[index][0] == ANY_EXT
+
     def _select_extension(self, ext: str) -> None:
         ext = (ext or ".txt").lower()
+        fallback = 0
         for index, (key, _label) in enumerate(EXT_LABELS):
+            if key == ANY_EXT:
+                fallback = index
             if key == ext:
                 self.choice_ext.SetSelection(index)
                 return
+        self.choice_ext.SetSelection(fallback)
 
     def _on_encoding(self, event=None):
         if self._filling:
@@ -1154,10 +1246,15 @@ class TextEditorFrame(wx.Frame):
         except Exception:
             index = 0
         ext = EXT_LABELS[index][0] if 0 <= index < len(EXT_LABELS) else ".txt"
+        if ext == ANY_EXT:
+            self._say(
+                "Tutti i file. Il nome può finire con l'estensione scritta, "
+                "anche .html o .htm. Si salva il testo, con i tag."
+            )
+            return
         name = self.txt_name.GetValue() or ""
-        stem, got = os.path.splitext(name)
-        if not got or got.lower() in SAVE_EXTS:
-            self.txt_name.ChangeValue((stem or "Senza nome") + ext)
+        stem, _got = os.path.splitext(name)
+        self.txt_name.ChangeValue((stem or "Senza nome") + ext)
         if ext in RUN_EXTS:
             self._say(
                 f"Estensione {ext}. Si salva il testo. "
@@ -1169,6 +1266,24 @@ class TextEditorFrame(wx.Frame):
                 f"Estensione {ext}. Si salva il testo. "
                 "Questa estensione non si esegue."
             )
+
+    def _apply_proposed_folder(self) -> None:
+        """Stesso file riaperto: la casella Cartella torna quella del file."""
+        if not self.path or not os.path.isfile(self.path):
+            return
+        folder = proposed_folder(self.path)
+        current = (self.txt_folder.GetValue() or "").strip()
+        if (
+            current
+            and os.path.isdir(current)
+            and os.path.normcase(current) == os.path.normcase(folder)
+        ):
+            return
+        self._filling = True
+        try:
+            self.txt_folder.SetValue(folder)
+        finally:
+            self._filling = False
 
     def _fill_place(self, folder: str, name: str, enc: str) -> None:
         self._filling = True
@@ -1594,7 +1709,9 @@ class TextEditorFrame(wx.Frame):
         keep = ""
         if self._office_open():
             keep = os.path.splitext(self.path or "")[1]
-        name, shortened = clamp_filename(self.txt_name.GetValue(), keep)
+        name, shortened = clamp_filename(
+            self.txt_name.GetValue(), keep, any_ext=self._any_ext()
+        )
         if name != (self.txt_name.GetValue() or ""):
             self.txt_name.ChangeValue(name)
         return folder, name, shortened
@@ -1613,6 +1730,7 @@ class TextEditorFrame(wx.Frame):
                 "Nuovo testo, senza nome."
                 + stayed
                 + f" Cartella: {last_folder()}. "
+                "È l'ultima cartella ricordata. "
                 "Si può scrivere. Invio va a capo. "
                 "I punti di lettura si possono segnare anche prima di salvare. "
                 "Si scrivono sul file con Salva."
@@ -1641,7 +1759,7 @@ class TextEditorFrame(wx.Frame):
         finally:
             self._loading = False
         self._show_plain_kind(not office)
-        shown_folder = last_folder() if office else os.path.dirname(self.path)
+        shown_folder = proposed_folder(self.path)
         self._fill_place(shown_folder, os.path.basename(self.path), enc)
         pos = _line_pos(text, line_number)
         try:
@@ -1663,8 +1781,8 @@ class TextEditorFrame(wx.Frame):
             f"Aperto: {os.path.basename(self.path)}. "
             + (
                 "Documento Word o simile: si modifica qui, come l'editor di testo. "
-                "La cartella è in vista e ricorda l'ultima usata. "
-                "Invio su Sfoglia, o un clic, ne sceglie un'altra. "
+                "La cartella proposta è quella del file. "
+                "Invio su Sfoglia, o un clic, ne propone un'altra. "
                 "La codifica non si sceglie. "
                 "Il file di partenza resta com'è finché non salvi su quel percorso. "
                 "Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. "
@@ -1672,6 +1790,8 @@ class TextEditorFrame(wx.Frame):
                 else f"Codifica {self._encoding_label(enc)}. "
             )
             + f"Cartella: {shown_folder}. "
+            "La cartella è quella del file. "
+            "Invio su Sfoglia, o un clic, ne propone un'altra. "
             "Si può scrivere. Invio va a capo."
             + ((" " + resumed) if resumed else "")
         )
@@ -1698,7 +1818,10 @@ class TextEditorFrame(wx.Frame):
         self._saved = self.text.GetValue()
         if not office:
             self._select_encoding(used)
-        remember_folder(self.path)
+            _stem, ext = os.path.splitext(self.path)
+            self._select_extension(ext or ".txt")
+        if should_remember_save(self.path, previous):
+            remember_folder(self.path)
         self.SetTitle(f"Editor di testo — {os.path.basename(self.path)}")
         self.txt_name.SetValue(os.path.basename(self.path))
         bits = [f"Salvato in {self.path}."]
@@ -2143,7 +2266,8 @@ def open_editor(parent, speak, path="", line_number=None):
         except Exception:
             continue
         alive.append(frame)
-        if target and getattr(frame, "path", "") == target:
+        if target and _paths_equal(getattr(frame, "path", ""), target):
+            frame._apply_proposed_folder()
             frame.Show()
             frame.Raise()
             try:

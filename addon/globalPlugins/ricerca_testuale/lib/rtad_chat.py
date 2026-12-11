@@ -90,7 +90,10 @@ _DOC_EXTS = {
     ".xlsx",
     ".pdf",
     ".epub",
+    ".eml",
 }
+# Caselle intere e Outlook: non sono un messaggio .eml da allegare.
+_BLOCKED_MAIL_EXTS = {".mbox", ".mbx", ".msg", ".msf"}
 _PLAIN_EXTS = {".txt", ".log", ".csv", ".md", ".rtf", ".html", ".htm"}
 _text_extractor = None
 
@@ -490,8 +493,14 @@ def set_text_extractor(fn) -> None:
 
 
 def attachment_kind(path: str) -> str:
-    """image | document | audio | video | '' se non allegabile."""
+    """image | document | audio | video | '' se non allegabile.
+
+    Un .eml è un documento: Gemini riceve il testo del lettore, non il MIME.
+    Senza estensione è una casella Thunderbird. .mbox, .mbx e .msg non entrano.
+    """
     ext = os.path.splitext(path or "")[1].lower()
+    if ext in _BLOCKED_MAIL_EXTS:
+        return ""
     if ext in _IMAGE_MIME:
         return "image"
     try:
@@ -636,8 +645,13 @@ def _attachment_document_text(path: str) -> str:
         except Exception as exc:
             logging.debug(f"Chat: lettura allegato non riuscita: {exc}")
             text = ""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".eml":
+        # Solo il testo già letto dal lettore. Il MIME grezzo non si manda.
+        if len(text) > STORED_TEXT_CAP:
+            text = text[:STORED_TEXT_CAP] + "\n\n(Il resto del documento non è stato incluso.)"
+        return text.strip()
     if not text:
-        ext = os.path.splitext(path)[1].lower()
         if ext in (".pdf", ".docx", ".epub") and rtad_docstruct is not None:
             try:
                 struct = rtad_docstruct.extract_document_structure(path)

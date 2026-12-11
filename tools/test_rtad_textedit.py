@@ -70,6 +70,14 @@ class RoundtripTests(unittest.TestCase):
         self.assertEqual(t._line_pos("a\nb\nc", 1), 0)
 
 
+class PathTests(unittest.TestCase):
+    def test_paths_equal_ignores_case_and_normpath(self):
+        self.assertTrue(t._paths_equal(r"C:\A\b.docx", r"c:\a\b.docx"))
+        self.assertTrue(t._paths_equal(r"C:\A\.\b.docx", r"C:\A\b.docx"))
+        self.assertFalse(t._paths_equal(r"C:\A\uno.docx", r"C:\A\due.docx"))
+        self.assertTrue(t._paths_equal("", ""))
+
+
 class NameTests(unittest.TestCase):
     def test_stays_within_255(self):
         name, shortened = t.clamp_filename("a" * 400 + ".txt")
@@ -83,6 +91,55 @@ class NameTests(unittest.TestCase):
         self.assertFalse(shortened)
         reserved, _cut = t.clamp_filename("CON.txt")
         self.assertEqual(reserved, "CON_.txt")
+
+    def test_written_html_stays_and_is_not_a_list_entry(self):
+        html_name, _cut = t.clamp_filename("firma.html", any_ext=True)
+        htm_name, _cut = t.clamp_filename("firma.htm", any_ext=True)
+        self.assertEqual(html_name, "firma.html")
+        self.assertEqual(htm_name, "firma.htm")
+        plain, _cut = t.clamp_filename("firma.html")
+        self.assertEqual(plain, "firma.html")
+        bare, _cut = t.clamp_filename("firma", any_ext=True)
+        self.assertEqual(bare, "firma")
+        labels = [label for _key, label in t.EXT_LABELS]
+        keys = [key for key, _label in t.EXT_LABELS]
+        self.assertIn("Tutti i file", labels)
+        self.assertIn(t.ANY_EXT, keys)
+        self.assertNotIn(".html", keys)
+        self.assertNotIn(".htm", keys)
+        self.assertFalse(t.is_plain_editable(r"C:\note\firma.html"))
+        self.assertFalse(t.is_plain_editable(r"C:\note\firma.htm"))
+        self.assertFalse(t.is_runnable(r"C:\note\firma.html"))
+        self.assertTrue(t.is_runnable(r"C:\note\avvia.cmd"))
+        self.assertFalse(t.is_runnable(r"C:\note\pagina.html"))
+
+    def test_html_saves_the_text_with_tags(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "firma.html")
+        body = "<p>Ciao <b>Maurizio</b></p>\n"
+        used, fell = t.save_plain(path, body, "utf-8", "\n")
+        self.assertEqual(used, "utf-8")
+        self.assertFalse(fell)
+        with open(path, "r", encoding="utf-8") as handle:
+            saved = handle.read()
+        self.assertIn("<p>Ciao <b>Maurizio</b></p>", saved)
+
+    def test_open_file_proposes_its_folder_and_in_place_does_not_replace(self):
+        origin = tempfile.mkdtemp()
+        other = tempfile.mkdtemp()
+        path = os.path.join(origin, "nota.txt")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("ciao\n")
+        self.assertEqual(os.path.normcase(t.proposed_folder(path)), os.path.normcase(origin))
+        docx = os.path.join(origin, "lettera.docx")
+        with open(docx, "w", encoding="utf-8") as handle:
+            handle.write("x")
+        self.assertEqual(os.path.normcase(t.proposed_folder(docx)), os.path.normcase(origin))
+        self.assertFalse(t.should_remember_save(path, path))
+        moved = os.path.join(other, "nota.txt")
+        self.assertTrue(t.should_remember_save(moved, path))
+        fresh = os.path.join(other, "nuovo.txt")
+        self.assertTrue(t.should_remember_save(fresh, ""))
 
     def test_utf16_roundtrip(self):
         folder = tempfile.mkdtemp()

@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.25
 
-Pubblicata il 11/12/2026. GitHub `v2.0.25` / `app-v2.0.25`. Sulla 2.0.24, pubblicata il 10/12/2026: GitHub `v2.0.24` / `app-v2.0.24`, commit `a5846e7`. DataStore #13686 via #13687 accettato.
+Pubblicata il 11/12/2026. GitHub `v2.0.25` / `app-v2.0.25`, commit `4d07bc1`. Sulla 2.0.24, pubblicata il 10/12/2026: GitHub `v2.0.24` / `app-v2.0.24`, commit `a5846e7`. DataStore #13686 via #13687 accettato.
 
 Vale per Standalone e Add-on. Stessa frase a voce e a schermo. Invio e un clic, nella stessa frase.
 

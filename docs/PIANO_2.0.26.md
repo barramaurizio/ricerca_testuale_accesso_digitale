@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.26
 
-Pubblicata il 12/12/2026. GitHub `v2.0.26` / `app-v2.0.26`. Il commit corto entra prima del push. Sulla 2.0.25, pubblicata il 11/12/2026: GitHub `v2.0.25` / `app-v2.0.25`, commit `4d07bc1`. DataStore #13704 via #13705 accettato.
+Pubblicata il 12/12/2026. GitHub `v2.0.26` / `app-v2.0.26`, commit `9026cb1`. Sulla 2.0.25, pubblicata il 11/12/2026: GitHub `v2.0.25` / `app-v2.0.25`, commit `4d07bc1`. DataStore #13704 via #13705 accettato.
 
 Vale per Standalone e Add-on. Stessa frase a voce e a schermo.
 

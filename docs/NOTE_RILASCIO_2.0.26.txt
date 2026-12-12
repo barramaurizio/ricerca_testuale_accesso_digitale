@@ -1,0 +1,104 @@
+🌟 Novità della Versione 2.0.26
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 12/12/2026. GitHub `v2.0.26` / `app-v2.0.26`. Il commit corto entra prima del push. Sulla 2.0.25, pubblicata il 11/12/2026: GitHub `v2.0.25` / `app-v2.0.25`, commit `4d07bc1`. DataStore #13704 via #13705 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.26
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.26
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Invio su una voce, o un clic, apre la finestra e la porta in primo piano una volta. Il focus va sul primo controllo, e solo se non c'è già una domanda. Vale per l'editor, le immagini, i file, l'audio e il video, e per le altre finestre di lavoro. Il ritorno sulla chat resta com'è. Lo scarico e la stampa, che si aggiornano da soli, non si alzano. Se a scarico finito un'altra finestra trattiene il resoconto, si sente «Il resoconto è dietro. Alt+Tab, o un clic sulla barra che lampeggia, lo porta davanti.» La stessa frase resta scritta nel resoconto. Vale per la Standalone e per l'Add-on.
+- Nel resoconto di audio, video e immagini, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. Una correzione nel glossario vale per le prossime trascrizioni. Una nota solo in questo testo resta nel file, quando salvi nell'editor. Questo resoconto resta com'è finché non lo riapri. I due pulsanti non hanno una lettera Alt. Nel lettore del file .rtad.txt questi pulsanti c'erano già dalla 2.0.23. Vale per la Standalone e per l'Add-on.
+- Nel riproduttore, la lettera B, o un clic sulla scheda, dice il nome del file, sempre. Se nel file ci sono titolo e autore, li dice anche. Non dice «Cerco il brano.» da sola. Invio sul pulsante Riconosci il brano, o un clic, prova a dire titolo e autore, se ci sono la chiave AcoustID, fpcalc e la rete. Di solito resta spento. Il pulsante non ha una lettera Alt. La lettera S, o un clic sullo stato, dice il punto in cui sei e il nome del file. Vale per la Standalone e per l'Add-on.
+- Nel riproduttore, Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. Pausa e Ferma non lo creano da soli. Si può mettere mentre ascolti, in pausa, o dopo Ferma. L'ascolto, se è in corso, non si interrompe. I segnalibri restano se chiudi e esci. Dopo Ferma, Invio su Riprendi, o un clic, riparte da quel punto. Il pulsante non ha una lettera Alt. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- Enter on an item, or a click, opens the window and brings it to the front once. Focus goes to the first control, and only if a question is not already open. It applies to the editor, to images, to files, to audio and video, and to the other work windows. Returning to the chat stays as it is. The download and the print, which update on their own, are not brought forward. If, when the download ends, another window holds the report, you hear «The report is behind. Alt+Tab, or a click on the flashing taskbar, brings it forward.» The same sentence stays written on the report. Standalone and Add-on.
+- In the audio, video and image report, Enter on the button Modifica testo, or a click, opens that text in the editor. You do not type in the report. Enter on the button Glossario, or a click, opens Glossario trascrizioni, the same as Strumenti. A glossary correction applies to the next transcriptions. A note only in this text stays in the file, when you save in the editor. This report stays as it is until you open it again. The two buttons have no Alt letter. On the .rtad.txt reader these buttons have been there since 2.0.23. Standalone and Add-on.
+- In the player, the letter B, or a click on the card, always says the file name. If the file has a title and an artist, it says those too. It does not say «Cerco il brano.» on its own. Enter on the button Riconosci il brano, or a click, tries to say the title and the artist, when the AcoustID key, fpcalc and the network are there. It stays off unless you press it. The button has no Alt letter. The letter S, or a click on the status, says where you are and the file name. Standalone and Add-on.
+- In the player, Enter on the button Metti segnalibro, or a click, saves the point where you are. Pause and Stop do not create one on their own. You can place it while listening, while paused, or after Stop. If listening is under way, it is not interrupted. The bookmarks stay if you close and leave. After Stop, Enter on Riprendi, or a click, starts again from that point. The button has no Alt letter. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.26.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.26
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.26
+
+Descrizione:
+stessa della release Add-on.
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.26.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.26.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Invio su una voce, o un clic, apre la finestra e la porta in primo piano una volta. Il focus va sul primo controllo, e solo se non c'è già una domanda. Se a scarico finito un'altra finestra trattiene il resoconto, si sente che è dietro, e Alt+Tab, o un clic sulla barra che lampeggia, lo porta davanti.
+
+Summary EN:
+Enter on an item, or a click, opens the window and brings it to the front once. Focus goes to the first control, and only if a question is not already open. If, when the download ends, another window holds the report, you hear that it is behind, and Alt+Tab, or a click on the flashing taskbar, brings it forward.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.26/ricerca_testuale_accesso_digitale-2.0.26.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.26
+
+Description:
+Invio su una voce, o un clic, apre la finestra e la porta in primo piano una volta. Il focus va sul primo controllo, e solo se non c'è già una domanda. Vale per l'editor, le immagini, i file, l'audio e il video, e per le altre finestre di lavoro. Il ritorno sulla chat resta com'è. Lo scarico e la stampa, che si aggiornano da soli, non si alzano. Se a scarico finito un'altra finestra trattiene il resoconto, si sente «Il resoconto è dietro. Alt+Tab, o un clic sulla barra che lampeggia, lo porta davanti.» La stessa frase resta scritta nel resoconto.
+Nel resoconto di audio, video e immagini, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. Una correzione nel glossario vale per le prossime trascrizioni. Una nota solo in questo testo resta nel file, quando salvi nell'editor. Questo resoconto resta com'è finché non lo riapri. I due pulsanti non hanno una lettera Alt. Nel lettore del file .rtad.txt questi pulsanti c'erano già dalla 2.0.23.
+Nel riproduttore, la lettera B, o un clic sulla scheda, dice il nome del file, sempre. Se nel file ci sono titolo e autore, li dice anche. Non dice «Cerco il brano.» da sola. Invio sul pulsante Riconosci il brano, o un clic, prova a dire titolo e autore, se ci sono la chiave AcoustID, fpcalc e la rete. Di solito resta spento. Il pulsante non ha una lettera Alt. La lettera S, o un clic sullo stato, dice il punto in cui sei e il nome del file.
+Nel riproduttore, Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. Pausa e Ferma non lo creano da soli. Si può mettere mentre ascolti, in pausa, o dopo Ferma. L'ascolto, se è in corso, non si interrompe. I segnalibri restano se chiudi e esci. Dopo Ferma, Invio su Riprendi, o un clic, riparte da quel punto. Il pulsante non ha una lettera Alt.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+Enter on an item, or a click, opens the window and brings it to the front once. Focus goes to the first control, and only if a question is not already open. It applies to the editor, to images, to files, to audio and video, and to the other work windows. Returning to the chat stays as it is. The download and the print, which update on their own, are not brought forward. If, when the download ends, another window holds the report, you hear «The report is behind. Alt+Tab, or a click on the flashing taskbar, brings it forward.» The same sentence stays written on the report.
+In the audio, video and image report, Enter on the button Modifica testo, or a click, opens that text in the editor. You do not type in the report. Enter on the button Glossario, or a click, opens Glossario trascrizioni, the same as Strumenti. A glossary correction applies to the next transcriptions. A note only in this text stays in the file, when you save in the editor. This report stays as it is until you open it again. The two buttons have no Alt letter. On the .rtad.txt reader these buttons have been there since 2.0.23.
+In the player, the letter B, or a click on the card, always says the file name. If the file has a title and an artist, it says those too. It does not say «Cerco il brano.» on its own. Enter on the button Riconosci il brano, or a click, tries to say the title and the artist, when the AcoustID key, fpcalc and the network are there. It stays off unless you press it. The button has no Alt letter. The letter S, or a click on the status, says where you are and the file name.
+In the player, Enter on the button Metti segnalibro, or a click, saves the point where you are. Pause and Stop do not create one on their own. You can place it while listening, while paused, or after Stop. If listening is under way, it is not interrupted. The bookmarks stay if you close and leave. After Stop, Enter on Riprendi, or a click, starts again from that point. The button has no Alt letter.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

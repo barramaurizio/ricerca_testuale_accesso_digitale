@@ -155,7 +155,7 @@ except ImportError:
     rtad_picker = None
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.25"
+APP_VERSION = "2.0.26"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_REPO_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -4002,6 +4002,95 @@ def _wrap_show_modal(cls):
 for _modal_cls in (wx.Dialog, wx.FileDialog, wx.DirDialog):
     try:
         _wrap_show_modal(_modal_cls)
+    except Exception:
+        pass
+
+
+def _install_open_foreground():
+    """La finestra appena aperta viene in primo piano una volta."""
+    try:
+        import rtad_foreground
+    except Exception:
+        return
+    for cls in (wx.Frame, wx.Dialog):
+        orig = cls.Show
+        if getattr(orig, "_rtad_open_fg", False):
+            continue
+
+        def _make(orig_show):
+            def _show(self, show=True):
+                try:
+                    was = bool(self.IsShown())
+                except Exception:
+                    was = False
+                result = orig_show(self, show)
+                try:
+                    if (
+                        show
+                        and not was
+                        and not rtad_foreground.skip_window(self)
+                    ):
+                        wx.CallAfter(
+                            rtad_foreground.present_opened,
+                            self,
+                            _yield_to_modal,
+                        )
+                except Exception:
+                    pass
+                return result
+
+            _show._rtad_open_fg = True
+            return _show
+
+        cls.Show = _make(orig)
+
+
+_install_open_foreground()
+
+
+def _present_later(win, delay=250):
+    """Il lettore e il resoconto arrivano dopo. Un secondo passaggio li porta davanti."""
+    try:
+        seen = int(ctypes.windll.user32.GetForegroundWindow() or 0)
+    except Exception:
+        seen = 0
+
+    def _front(frame=win, only_if_stuck=False):
+        try:
+            if not frame:
+                return
+        except Exception:
+            return
+        if only_if_stuck:
+            try:
+                fg = int(ctypes.windll.user32.GetForegroundWindow() or 0)
+            except Exception:
+                return
+            try:
+                hwnd = int(frame.GetHandle() or 0)
+            except Exception:
+                hwnd = 0
+            if hwnd and fg == hwnd:
+                return
+            if fg and fg != seen and _window_pid(fg) != os.getpid():
+                return
+        try:
+            import rtad_foreground
+            rtad_foreground.present_opened(frame, _yield_to_modal)
+        except Exception:
+            if not _yield_to_modal(frame):
+                try:
+                    frame.Raise()
+                except Exception:
+                    pass
+
+    try:
+        wx.CallLater(delay, _front, win, False)
+    except Exception:
+        _front()
+        return
+    try:
+        wx.CallLater(delay + 500, _front, win, True)
     except Exception:
         pass
 
@@ -10422,6 +10511,7 @@ class MediaDownloadFrame(wx.Frame):
         self._on_cancel = on_cancel
         self._closing = False
         self._pending_status = ""
+        self._rtad_no_foreground = True
         self._normal_size = wx.Size(*self._NORMAL_SIZE)
         panel = wx.Panel(self)
         vbox = wx.BoxSizer(wx.VERTICAL)
@@ -10648,6 +10738,11 @@ class ImageInfoFrame(wx.Frame):
             pass
         vbox.Add(self.lbl_translate, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
         self._install_keep_file(panel, vbox)
+        self._saved_text_path = ""
+        self.lbl_report_edit = wx.StaticText(panel, label=self._report_edit_hint())
+        self.lbl_report_edit.SetName("Resoconto")
+        self.lbl_report_edit.Wrap(720)
+        vbox.Add(self.lbl_report_edit, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
 
         hbox = wx.BoxSizer(wx.HORIZONTAL)
         if self._keep_file_kind() == "image":
@@ -10703,6 +10798,12 @@ class ImageInfoFrame(wx.Frame):
             btn_action = wx.Button(panel, label=action_label)
             btn_action.Bind(wx.EVT_BUTTON, self._on_action)
             hbox.Add(btn_action, 0, wx.ALL, 5)
+        btn_edit = wx.Button(panel, label="Modifica testo")
+        btn_edit.Bind(wx.EVT_BUTTON, self.on_edit_report_text)
+        hbox.Add(btn_edit, 0, wx.ALL, 5)
+        btn_gloss = wx.Button(panel, label="Glossario")
+        btn_gloss.Bind(wx.EVT_BUTTON, self.on_open_glossary)
+        hbox.Add(btn_gloss, 0, wx.ALL, 5)
         btn_close = wx.Button(panel, label="Chiudi (ESC)")
         btn_close.Bind(wx.EVT_BUTTON, lambda e: self.Close())
         hbox.Add(btn_close, 0, wx.ALL, 5)
@@ -10721,7 +10822,10 @@ class ImageInfoFrame(wx.Frame):
                 " Salva immagine è il primo pulsante. "
                 "Invio, con Salva immagine attivo, e un clic salvano la copia."
             )
-        speak_accessible(f"{title}. Usa le frecce per leggere.{_trad}{_name}{_keep}")
+        speak_accessible(
+            f"{title}. Usa le frecce per leggere.{_trad}{_name}{_keep} "
+            + self._report_edit_hint()
+        )
 
     def _media_work_path(self):
         """File da lavorare: la copia salvata, se c'è, altrimenti il temp."""
@@ -11193,6 +11297,99 @@ class ImageInfoFrame(wx.Frame):
         stem = _safe_filename_stem(stem, fallback=fallback, max_len=240)
         return folder, stem
 
+    def _report_edit_hint(self):
+        return (
+            "Invio sul pulsante Modifica testo, o un clic, apre il testo nell'editor. "
+            "Qui non si scrive. "
+            "Invio sul pulsante Glossario, o un clic, apre il glossario, lo stesso di Strumenti. "
+            "Una correzione nel glossario vale per le prossime trascrizioni. "
+            "Una nota solo in questo testo resta nel file, quando salvi nell'editor. "
+            "Questo resoconto resta com'è finché non lo riapri."
+        )
+
+    def _show_report_edit(self, phrase):
+        try:
+            self.lbl_report_edit.SetLabel(phrase)
+            self.lbl_report_edit.Wrap(720)
+        except Exception:
+            pass
+        speak_accessible(phrase)
+
+    def _editable_report_path(self):
+        saved = getattr(self, "_saved_text_path", "") or ""
+        if saved and os.path.isfile(saved):
+            return os.path.normpath(saved)
+        candidates = []
+        for attr in ("_kept_dest", "_kept_image_dest", "image_path", "source_path"):
+            val = getattr(self, attr, "") or ""
+            if val:
+                candidates.append(val)
+        for cand in candidates:
+            low = str(cand).lower()
+            if low.endswith(".rtad.txt") or low.endswith(".chat.txt"):
+                if os.path.isfile(cand):
+                    return os.path.normpath(cand)
+            if rtad_media is None:
+                continue
+            try:
+                side = rtad_media.resolve_media_sidecar_path(cand) or ""
+            except Exception:
+                side = ""
+            if side and os.path.isfile(side):
+                return os.path.normpath(side)
+        folder, stem = self._image_text_save_target()
+        if folder and stem:
+            guess = os.path.join(folder, stem + ".rtad.txt")
+            if os.path.isfile(guess):
+                return os.path.normpath(guess)
+        return ""
+
+    def on_edit_report_text(self, event=None):
+        path = self._editable_report_path()
+        if rtad_textedit is None or not path:
+            self._show_report_edit(
+                "Prima salva il testo, con Invio su Salva testo, o un clic. "
+                "Poi Modifica testo apre quel file. Questo resoconto resta com'è."
+            )
+            return
+        phrase = rtad_textedit.MSG_EDIT_REPORT
+        self._show_report_edit(phrase)
+        target = os.path.normpath(path)
+        existed = False
+        for frame in list(rtad_textedit._frames):
+            try:
+                if frame and getattr(frame, "path", "") == target:
+                    existed = True
+                    break
+            except Exception:
+                continue
+        frame = rtad_textedit.open_editor(self, speak_accessible, path)
+        if existed and frame is not None:
+            frame._say(phrase)
+
+    def on_open_glossary(self, event=None):
+        phrase = ""
+        for win in wx.GetTopLevelWindows():
+            fn = getattr(win, "on_transcript_glossary", None)
+            if not callable(fn) or win is self:
+                continue
+            phrase = fn(parent=self) or ""
+            break
+        else:
+            self._show_report_edit(
+                "Glossario non disponibile. "
+                "Resta in Strumenti, voce Glossario trascrizioni."
+            )
+            return
+        phrase = (phrase or "").strip()
+        if not phrase:
+            return
+        try:
+            self.lbl_report_edit.SetLabel(phrase)
+            self.lbl_report_edit.Wrap(720)
+        except Exception:
+            pass
+
     def on_save_text(self, event=None):
         text = self.txt_display.GetValue() or ""
         if not text.strip():
@@ -11217,6 +11414,7 @@ class ImageInfoFrame(wx.Frame):
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(text)
+                self._saved_text_path = path
                 self._say_keep(f"Testo salvato in {path}.")
             except Exception as e:
                 speak_accessible(f"Salvataggio non riuscito: {e}")
@@ -11249,6 +11447,7 @@ class ImageInfoFrame(wx.Frame):
                 f.write(text)
             save_last_media_report_dir(path)
             save_last_save_dir("report", path)
+            self._saved_text_path = path
             self._say_keep(f"Testo salvato in {path}.")
         except Exception as e:
             speak_accessible(f"Salvataggio non riuscito: {e}")
@@ -15092,13 +15291,17 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION}!\n\n"
             "Ecco le novità principali di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Aprendo un file che c'è già, testo o Word, RTF, DOC, ODT, la cartella proposta è quella del file. Invio su Sfoglia, o un clic, ne propone un'altra. L'ultima cartella ricordata resta il punto di partenza per un file nuovo e per Salva con nome senza un file sotto. Salvare sul posto non la sostituisce. Salvare in un'altra cartella sì. Immagini, audio, video e dettatura tengono le loro cartelle. Vale per la Standalone e per l'Add-on.\n"
-            "• In chat, Invio su un file .eml, o un clic, lo allega. Gemini riceve il testo del messaggio, intestazioni e corpo, come nel lettore. Non il MIME grezzo. Se non c'è testo, si dice «non c'è testo da leggere.» Non entrano le caselle Thunderbird senza estensione, i file .mbox interi e i .msg di Outlook. Vale per la Standalone e per l'Add-on.\n"
-            "• Tutti i file, nel nome. Nell'elenco Estensione, la voce Tutti i file si sceglie con le frecce, o con un clic. Salvando, il nome può finire con l'estensione scritta, anche .html o .htm. Si salva il testo, con i tag. Il .html e lo .htm aperti dall'elenco restano il lettore di pagina: Invio sul file non apre l'editor. I resoconti .rtad.txt e .chat.txt restano nel lettore. Esegui resta solo su .cmd, .bat, .ps1 e .py. L'elenco delle estensioni non guadagna una voce HTML. Vale per la Standalone e per l'Add-on.\n"
+            "• Invio su una voce, o un clic, apre la finestra e la porta in primo piano una volta. Il focus va sul primo controllo, e solo se non c'è già una domanda. Vale per l'editor, le immagini, i file, l'audio e il video, e per le altre finestre di lavoro. Il ritorno sulla chat resta com'è. Lo scarico e la stampa, che si aggiornano da soli, non si alzano. Se a scarico finito un'altra finestra trattiene il resoconto, si sente «Il resoconto è dietro. Alt+Tab, o un clic sulla barra che lampeggia, lo porta davanti.» La stessa frase resta scritta nel resoconto. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel resoconto di audio, video e immagini, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. Una correzione nel glossario vale per le prossime trascrizioni. Una nota solo in questo testo resta nel file, quando salvi nell'editor. Questo resoconto resta com'è finché non lo riapri. I due pulsanti non hanno una lettera Alt. Nel lettore del file .rtad.txt questi pulsanti c'erano già dalla 2.0.23. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel riproduttore, la lettera B, o un clic sulla scheda, dice il nome del file, sempre. Se nel file ci sono titolo e autore, li dice anche. Non dice «Cerco il brano.» da sola. Invio sul pulsante Riconosci il brano, o un clic, prova a dire titolo e autore, se ci sono la chiave AcoustID, fpcalc e la rete. Di solito resta spento. Il pulsante non ha una lettera Alt. La lettera S, o un clic sullo stato, dice il punto in cui sei e il nome del file. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel riproduttore, Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. Pausa e Ferma non lo creano da soli. Si può mettere mentre ascolti, in pausa, o dopo Ferma. L'ascolto, se è in corso, non si interrompe. I segnalibri restano se chiudi e esci. Dopo Ferma, Invio su Riprendi, o un clic, riparte da quel punto. Il pulsante non ha una lettera Alt. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.25: Aprendo un file che c'è già, testo o Word, RTF, DOC, ODT, la cartella proposta è quella del file. Invio su Sfoglia, o un clic, ne propone un'altra. L'ultima cartella ricordata resta il punto di partenza per un file nuovo e per Salva con nome senza un file sotto. Salvare sul posto non la sostituisce. Salvare in un'altra cartella sì. Immagini, audio, video e dettatura tengono le loro cartelle. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.25: In chat, Invio su un file .eml, o un clic, lo allega. Gemini riceve il testo del messaggio, intestazioni e corpo, come nel lettore. Non il MIME grezzo. Se non c'è testo, si dice «non c'è testo da leggere.» Non entrano le caselle Thunderbird senza estensione, i file .mbox interi e i .msg di Outlook. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.25: Tutti i file, nel nome. Nell'elenco Estensione, la voce Tutti i file si sceglie con le frecce, o con un clic. Salvando, il nome può finire con l'estensione scritta, anche .html o .htm. Si salva il testo, con i tag. Il .html e lo .htm aperti dall'elenco restano il lettore di pagina: Invio sul file non apre l'editor. I resoconti .rtad.txt e .chat.txt restano nel lettore. Esegui resta solo su .cmd, .bat, .ps1 e .py. L'elenco delle estensioni non guadagna una voce HTML. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.24: Modifica Word, RTF, DOC e ODT nell'editor, come i file di testo. Invio sul file, o un doppio clic con RTAD predefinito, li apre qui. Nel menu del risultato, Invio sulla voce Apri e modifica testo, o un clic, fa la stessa cosa. La cartella è in vista e ricorda l'ultima usata. Invio su Sfoglia, o un clic, ne sceglie un'altra. Il nome resta entro 255 caratteri: se è più lungo, lo Stato dice «Il nome resta entro 255 caratteri.» Invio su Salva, o un clic, oppure Ctrl+S, scrive in quella cartella. Se il file c'è già, si può salvare lì. Invio su Salva con nome, o un clic, cambia nome e cartella e scrive una copia. La codifica non si sceglie. Il file di partenza resta com'è finché non salvi su quel percorso. Un vecchio .doc si salva come .docx accanto; il .doc resta com'è. Se chiudi il programma e un testo è cambiato, anche uno solo, la domanda chiede: Salva e chiudi, Non salvare, oppure Annulla. Se sono più di uno, li elenca tutti, poi si chiede uno per uno. Invio sul pulsante, o un clic. Stili, link, allineamento e giustificazione non sono il Word completo: al salvataggio i paragrafi si riscrivono. L'operatore integrato viene dopo. La voce Apri in sola lettura con l'app predefinita resta a parte: Invio, o un clic, apre una copia e non scrive qui. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.24: Al ritorno sulla chat, dopo Alt+Tab o dopo l'icona, il cursore torna nel campo «La tua domanda», nel punto in cui stavi scrivendo. Le lettere si scrivono subito. Il lettore e la dettatura restano come sono. Se tornando sulla chat NVDA dice riquadro, o le lettere non si scrivono, Tab e poi Maiusc+Tab, oppure prima Maiusc+Tab e poi Tab, rimettono il cursore nel campo della domanda. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.24: Nel lettore PDF, Invio sul pulsante Stampa il PDF, o un clic, oppure Alt+Y, stampa tutto il file, com'è l'originale, con il giro che il PDF ha già. Non si sceglie una pagina. Anche dal menu del risultato, su un PDF, Invio sulla voce Stampa il PDF, o un clic, stampa tutto il file. Nella Standalone installata, in Esplora file, tasto destro o tasto Applicazioni, Cerca con Accesso Digitale, su un PDF c'è Stampa il PDF. Invio sulla voce, o un clic, stampa tutto il file. Portable e Add-on: niente menu di Esplora file. Il menu dentro RTAD, sull'elenco, resta. Invio sul pulsante Stampa una scelta, o un clic, oppure Alt+J, apre la finestra: si scelgono pagine, sezioni o capitoli, ciò che il file ha davvero. Invio sul pulsante Stampa questa scelta, o un clic, stampa solo quella scelta, dal file originale. Se si chiede qualcosa che non c'è, a voce e a schermo si dice che cosa c'è e che cosa non c'è. Stampa immagine resta la figura, dalla 2.0.10. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.\n"
-            "• Resta dalla 2.0.24: Nel riproduttore, un file di sole parole, lungo e senza titolo né autore nel file, non viene cercato come brano a ogni pausa. Se il servizio non lo conosce, lo dice una volta. Poi la lettera S, oppure un clic sullo Stato, dice solo il punto in cui sei. Alt+P, o Invio sul pulsante Pausa, o un clic, mette in pausa o riprende: in questa finestra non è lo Stato della finestra principale. In pausa il pulsante diventa Riprendi. La lettera B, oppure un clic sulla scheda, cerca ancora il brano per la musica. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.24: Nel riproduttore, un file di sole parole, lungo e senza titolo né autore nel file, non viene cercato come brano a ogni pausa. La lettera S, oppure un clic sullo Stato, dice il punto in cui sei e il nome del file. Alt+P, o Invio sul pulsante Pausa, o un clic, mette in pausa o riprende: in questa finestra non è lo Stato della finestra principale. In pausa il pulsante diventa Riprendi. La lettera B, o un clic sulla scheda, dice il nome del file e non cerca il brano. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.23: Ctrl+T apre un editor vuoto, dalla finestra principale, da un editor già aperto e dal lettore del documento. Quello in cui stai resta com'è. Il nuovo dice «Nuovo testo, senza nome.» Invio sulla voce Editor di testo in Strumenti, o un clic, fa la stessa cosa. Alt+T resta Tutto il PC. Ctrl+T non è Alt+T. Esc chiude solo la finestra che ha il focus: se il testo non è cambiato, il file resta com'è; se è cambiato, resta la domanda Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. L'applicazione resta aperta. Vale per la Standalone e per l'Add-on.\n"
             "• Un doppio clic su un file .rtad.txt, o su un file .chat.txt, apre il resoconto, con la trascrizione. A schermo e a voce: «Apro il resoconto, con la trascrizione. Il file sul disco resta com'è.» Il file sul disco resta intero. Vale per la Standalone e per l'Add-on.\n"
             "• Nel resoconto, Invio sul pulsante Modifica testo, o un clic, apre quel testo nell'editor. Qui non si scrive. Invio su Salva, o un clic, scrive il file. Se annulli, il file resta com'è. Il resoconto che stai leggendo resta com'è finché non lo riapri. Invio sul pulsante Glossario, o un clic, apre Glossario trascrizioni, lo stesso di Strumenti. I due pulsanti non hanno una lettera Alt. Se chiudi il programma e un editor ha il testo cambiato, la domanda è la stessa di Esc: Salva e chiudi, Non salvare, oppure Annulla. Invio sul pulsante, o un clic. Il nome del file è nella domanda. Salva e chiudi apre nome e cartella, anche se il file c'è già. Il nome si può lasciare o cambiare. Invio su Sfoglia, o un clic, cambia la cartella. Poi Invio, oppure Invio su Salva, o un clic, scrive il file. Annulla resta nel programma. Vale per la Standalone e per l'Add-on.\n"
@@ -15112,7 +15315,7 @@ class WhatsNewFrame(wx.Frame):
             "• Nella Standalone, l'aggiornamento può durare quanto serve. Invio su Sì nella domanda, o un clic, scarica la Portable o il Setup anche se il file è grosso: non si ferma più a due minuti. Se la rete si interrompe, a schermo e a voce: «Errore download.» e il file a metà viene tolto. L'Add-on apre la pagina di download, come prima.\n"
             "• Nella cronologia di Gemini, dopo che la conversazione ha il nome nuovo, se riguarda un'immagine ancora sul PC, una finestra chiede il nome del file. La stessa frase è a schermo e a voce. Invio sul pulsante Il file resta com'è, o un clic, lascia il nome dell'immagine. Invio sul pulsante Il file prende il nome della conversazione, o un clic, rinomina anche il file, nella stessa cartella. Se quel nome c'è già, si aggiunge (1). Esc lascia il nome dell'immagine. Il contenuto della conversazione resta com'è. La stessa finestra si apre anche quando la stessa immagine riprende una conversazione che ha già un nome suo, diverso da quello del file. Invio sul pulsante Salva, o un clic, propone quel nome per il testo della chat. Se il testo della chat ha già quel nome, si aggiunge (1). Vale per la Standalone e per l'Add-on.\n"
             "• In Confronta file, Invio sul pulsante Salva testo, o un clic, propone un nome con i file confrontati, nella cartella del primo file. Con due file: Confronto-nome1-e-nome2. Da tre file in su restano i primi due nomi e si aggiunge e-N: N è quanti file sono. Se i nomi sono lunghi, resta il principio di entrambi. Se quel nome c'è già, si aggiunge (1). Vale per audio, video, immagini e testi, nella Standalone e nell'Add-on.\n"
-            "• Resta dalla 2.0.17: Se nel file non ci sono titolo né autore, il servizio può darti titolo e autore, quando quel brano è nel suo catalogo. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra dove si incolla la chiave. Anche il pulsante Chiave AcoustID…: Invio, o un clic. Nel riproduttore, un'unione fatta in Taglia e unisci tiene il titolo e l'autore di ogni pezzo. Mentre quel pezzo suona, la scheda dice «Adesso: …. Autore: ….». La lettera B, fuori dai campi di testo, oppure un clic su quella riga, dice la scheda. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. Se nel file c'è già un titolo, la scheda inizia con «Titolo:»: quelle parole sono scritte nel file, e il servizio non è chiamato. Se titolo e autore non ci sono, e ci sono la chiave AcoustID, fpcalc e la rete, la scheda ascolta il tratto in cui sei. Se lo trova, dice «Il servizio dice: …. Autore: …. Nel file non è scritto un titolo né un autore. Nome del file: ….». Se non lo conosce: «Questo brano non è nel servizio.» e poi la stessa frase sul file. Senza chiave, o senza fpcalc, resta «Questo file non ha titolo né autore. Nome del file: ….». Un file unito prima di questa versione ha una scheda sola, finché non lo riunisci qui: gli originali restano com'erano. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.17: Se nel file non ci sono titolo né autore, il servizio può darti titolo e autore, quando quel brano è nel suo catalogo. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra dove si incolla la chiave. Anche il pulsante Chiave AcoustID…: Invio, o un clic. Nel riproduttore, un'unione fatta in Taglia e unisci tiene il titolo e l'autore di ogni pezzo. Mentre quel pezzo suona, la scheda dice «Adesso: …. Autore: ….». La lettera B, fuori dai campi di testo, oppure un clic su quella riga, dice la scheda. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. Se nel file c'è già un titolo, la scheda inizia con «Titolo:»: quelle parole sono scritte nel file, e il servizio non è chiamato. Se titolo e autore non ci sono, la scheda dice il nome del file. Invio sul pulsante Riconosci il brano, o un clic, se ci sono la chiave AcoustID, fpcalc e la rete, fa ascoltare il tratto in cui sei. Di solito resta spento. Il pulsante non ha una lettera Alt. Se lo trova, dice «Il servizio dice: …. Autore: …. Nel file non è scritto un titolo né un autore. Nome del file: ….». Se non lo conosce: «Questo brano non è nel servizio.» e poi la stessa frase sul file. Senza chiave, o senza fpcalc, resta «Questo file non ha titolo né autore. Nome del file: ….». Un file unito prima di questa versione ha una scheda sola, finché non lo riunisci qui: gli originali restano com'erano. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.17: La chiave da incollare è una sola, la chiave dell'utente. La chiave dell'applicazione è già nel programma. In Strumenti, Invio sulla voce Chiave AcoustID…, o un clic, apre la finestra. Anche il pulsante Chiave AcoustID…: Invio, o un clic. Si incolla la chiave. Invio su Salva, o un clic, la tiene. Esc annulla. Se il campo è vuoto, Invio su Salva, o un clic, la toglie. La chiave sta sul PC, in %AppData%\\Roaming\\RTAD, la stessa per la Standalone e per l'Add-on. Su https://acoustid.org/login si scrive il proprio indirizzo e-mail. Il sito manda un link e un codice: si apre il link, oppure si incolla il codice. Poi, nella pagina della chiave API, si copia la prima, la chiave dell'utente. Non si crea un'applicazione. fpcalc non è dentro il programma: si scarica https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-windows-x86_64.zip , si apre lo zip e si copia fpcalc.exe nella stessa cartella di ffmpeg.exe. Se ffmpeg sta in C:\\ffmpeg\\bin, fpcalc.exe sta lì. Il servizio gratuito è per un uso non commerciale. Dal 1° gennaio 2027 la chiave dell'utente è obbligatoria. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.17: Conversazioni Gemini resta aperta, come il lettore del documento, Scrivi nel PDF, il riproduttore, Taglia e unisci, Converti, le immagini e PDF e testo. Si possono tenere insieme: la finestra principale resta utilizzabile. Esc, oppure Invio sul pulsante Annulla o un clic, chiude solo Conversazioni. Una domanda breve resta davanti finché si risponde; poi le altre finestre tornano utilizzabili. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.16: Nel riproduttore, sotto il nome del file, la scheda dice titolo, autore, album, anno e genere, se il file li ha. La lettera B, fuori dai campi di testo, oppure un clic su quella riga, la dice. La lettera S dice il punto in cui sei e, se ci sono, titolo e autore. Se il file ha dei capitoli, mentre suona la scheda diventa il capitolo in cui sei, a schermo e a voce. Se titolo e autore non ci sono: «Questo file non ha titolo né autore. Nome del file: ….» La lettera S due volte, o un secondo clic sullo stato, copia lo Stato. La lettera B due volte, o un secondo clic sulla scheda, copia il brano. Un secondo riproduttore si apre accanto: quello che suonava va in pausa, e lo dice. Per passare all'altro: un clic sulla sua finestra, o sulla sua icona nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. Alt+Tab fa la stessa cosa. La domanda Riprendere la riproduzione resta aperta: le altre finestre si usano. Vale per la Standalone e per l'Add-on.\n"
@@ -15120,7 +15323,7 @@ class WhatsNewFrame(wx.Frame):
             "• Resta dalla 2.0.15: Una ricevuta PDF con le lettere in una lista, come quella di Yoast del 30/11/2026, si legge: Invoice, Yoast, Torino e €101.46. Invio sul pulsante Leggi documento, o un clic, apre il lettore, e Salva testo scrive quelle parole. Prima il testo salvato iniziava con opqrstu. La stessa lista, in un altro PDF scritto allo stesso modo, si legge senza un intervento nuovo. L'euro e le lettere accentate escono da quella lista. Una pagina che è solo una scansione resta una scansione: lì serve l'OCR. Vale per la Standalone e per l'Add-on.\n"
             "• In Confronta file, già dalla 1.8.9, un'immagine si legge con l'OCR già scelto. Invio sul pulsante Confronta, o un clic, mostra e dice solo le parti diverse, con il nome del file davanti. Se sull'immagine non ci sono lettere, a schermo e a voce: «Nessun testo letto.» Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.14: Nella ricerca, un PDF e un EPUB elencano ogni punto in cui stanno le parole, come già fa un documento. In un PDF la riga dell'elenco dice «Testo PDF, riga N». In un EPUB dice «Testo EPUB, paragrafo N». Invio o un doppio clic apre il file nel lettore. Un clic solo seleziona la riga. Nel lettore, Ctrl+F, oppure Invio sul pulsante Cerca nel testo, o un clic, scorre il testo già aperto, un punto alla volta. Vale per la Standalone e per l'Add-on.\n"
-            "• Resta dalla 2.0.14: Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice il punto in cui sei adesso. Mentre il file suona, è l'orario vero. Quando l'audio arriva in fondo da solo, a schermo e a voce: «Fermo. La riproduzione è finita. Sei a …, su ….» I due tempi sono la durata del file. La S lo ridice. Pausa mentre il file suona ancora crea il segnalibro. A file finito, Pausa e Ferma non lo creano. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.14: Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice il punto in cui sei adesso. Mentre il file suona, è l'orario vero. Quando l'audio arriva in fondo da solo, a schermo e a voce: «Fermo. La riproduzione è finita. Sei a …, su ….» I due tempi sono la durata del file. La S lo ridice. Pausa e Ferma non creano il segnalibro. Dalla 2.0.26, Invio sul pulsante Metti segnalibro, o un clic, lo salva. A file finito, il punto è la durata. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.13: Un PDF con un byte vuoto tra le lettere, come una ricevuta, ha le righe nel lettore. Invio sul pulsante Leggi documento, o un clic, lo apre. Prima le righe erano zero. A schermo e a voce ci sono le parole, la data e il numero. Descrivi immagine resta sul marchio. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.13: Il riproduttore, Scrivi nel PDF, Taglia e unisci, Converti, le immagini e PDF e testo restano finestre a sé. La musica continua. Alt+Tab torna alla finestra principale, oppure un clic su di essa. NVDA non dice che non è disponibile. Non c'è un numero massimo di finestre. Il programma è uno solo, dalla 1.7.4: un secondo avvio consegna il file a quello già aperto. Una sola analisi alla volta: «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» Una domanda breve ferma le altre finestre solo finché si risponde. La fotocamera resta da sola, finché la si chiude. Nel riproduttore, la lettera S, fuori dai campi di testo, oppure un clic sull'etichetta Stato, dice a che punto sei, sulla durata: «In riproduzione. Sei a …, su ….» Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.13: In Scrivi nel PDF, se a destra della voce c'è un riquadro vuoto, la prima lettera lo dice subito, a voce e a schermo: «Il dato è nel riquadro a destra della voce.» Il dato va in quel riquadro. Due scritte distanti pochi punti restano due righe. Se la riga esce dalla pagina, due bip e lo Stato dice: «La riga esce dalla pagina. Non si vede: «…».» Alt+P lo ridice, due volte di seguito lo copia. Un clic sull'etichetta Stato fa la stessa cosa. Se accorci finché entra: «Ora la riga entra nella pagina.» oppure «Ora il dato entra nel riquadro a destra della voce.» Il conto dei caratteri arriva dopo Firma o Riscrivi, non mentre si scrive. La misura è quella scelta nell'elenco Misura. Alt+E, oppure Invio sul pulsante Riscrivi, o un clic, salva la pagina e non accende le caselle. Vale per la Standalone e per l'Add-on.\n"
@@ -15137,7 +15340,7 @@ class WhatsNewFrame(wx.Frame):
             "• Nel capitolo EPUB, l'elenco Figure sta sotto i link. Invio o doppio clic sulla riga apre Tutto sull'immagine. Un clic solo seleziona. Una figura a sé dice Figura, oppure Figura senza didascalia. Una formula dentro la frase dice formula; in elenco, Formula oppure Formula senza didascalia. Un segno ripetuto dice simbolo e non entra in elenco. Senza figure: Nessuna figura in questo capitolo. Lo stato del capitolo dice anche quante figure. Il report salvato prende il nome dell'immagine nel libro e sta accanto al libro. Vale nella Standalone e nell'Add-on.\n"
             "• Resta dalla 2.0.8: Strumenti, Riproduttore audio/video. Invio sulla voce, o un clic, apre la finestra. Anche dal menu del risultato, su un audio o un video: Riproduci con RTAD. Invio sulla voce, o un clic. Vale nella Standalone e nell'Add-on.\n"
             "• Resta dalla 2.0.8: Nel riproduttore: mentre suona, freccia destra e sinistra avanti e indietro di 5 secondi; freccia su e giù regolano il volume fino a 200 percento. Invio sul pulsante Pausa, o un clic, oppure Spazio fuori dall'elenco segnalibri, mette in pausa: il pulsante diventa Riprendi. Invio su Riprendi, o un clic, oppure Spazio, riparte da lì. Invio sul pulsante Ferma, o un clic, ferma. Se è già fermo: a schermo e a voce «Già fermo».\n"
-            "• Resta dalla 2.0.8: Segnalibri di posizione del file: Invio su Pausa o su Ferma, o un clic, crea un segnalibro a quell'orario (il nome è l'orario). Non se ne creano andando a un segnalibro già presente, né con Tab o Alt+V sul pulsante Vai al segnalibro. Sull'elenco, freccia su e giù scelgono. Alt+V, oppure Tab sul pulsante Vai al segnalibro e poi Invio o un clic, oppure Spazio o Invio sull'elenco, riparte da quel punto. Invio sul pulsante Rinomina, o un clic, cambia il nome: in elenco restano orario e nome. I segnalibri stanno in %AppData%\\Roaming\\RTAD\\media_marks.json. Vale nella Standalone e nell'Add-on.\n"
+            "• Resta dalla 2.0.8: Segnalibri di posizione del file: dalla 2.0.26, Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. Il nome è l'orario. Pausa e Ferma non lo creano. Si può mettere mentre ascolti, in pausa, o dopo Ferma. L'ascolto, se è in corso, non si interrompe. I segnalibri restano se chiudi e esci. Il pulsante non ha una lettera Alt. Non se ne creano andando a un segnalibro già presente, né con Tab o Alt+V sul pulsante Vai al segnalibro. Sull'elenco, freccia su e giù scelgono. Alt+V, oppure Tab sul pulsante Vai al segnalibro e poi Invio o un clic, oppure Spazio o Invio sull'elenco, riparte da quel punto. Invio sul pulsante Rinomina, o un clic, cambia il nome: in elenco restano orario e nome. I segnalibri stanno in %AppData%\\Roaming\\RTAD\\media_marks.json. Vale nella Standalone e nell'Add-on.\n"
             "• Resta dalla 2.0.8: Nella Standalone installata, in Esplora file, tasto destro o tasto Applicazioni, Cerca con Accesso Digitale, su un audio o un video: in cima c'è Riproduci con RTAD; restano Apri/analizza, Tutto sull'audio/video, Riassunto, Scheda, Taglia e unisci, Converti. Invio sulla voce Riproduci con RTAD, o un clic, apre il riproduttore su quel file. L'Add-on non aggiunge voci in Esplora file.\n"
             "• Resta dalla 2.0.8: Nella Standalone installata, Invia a ha anche Riproduttore RTAD: sul file audio o video apre il riproduttore. Resta il collegamento Ricerca Testuale Accesso Digitale per analizzare. Portable e Add-on: niente Invia a automatico.\n"
             "• Resta dalla 2.0.8: Nella Standalone installata, Apri con e la finestra «Come vuoi aprire questo file?» mostrano Riproduttore RTAD: puoi scegliere Sempre o Solo una volta. Da Strumenti, Imposta riproduttore predefinito in Windows: Invio sulla voce, o un clic, apre le impostazioni di Windows sulle app predefinite. L'Add-on non registra associazioni di Windows.\n"
@@ -15658,7 +15861,7 @@ class ShortcutsFrame(wx.Frame):
             "  - Alt + Q : Nuova conversazione Gemini, anche senza un file\n"
             "  - Alt + A : Allega file. Elenco per data, i più recenti in cima\n"
             "  - Strumenti, Confronta file… : da due a dodici file. Anche nel menu del risultato\n"
-            "  - Strumenti, Riproduttore audio/video… : Invio sulla voce, o un clic, apre la finestra. Anche dal menu del risultato: Riproduci con RTAD. Freccia destra e sinistra avanti e indietro di 5 secondi; freccia su e giù volume fino a 200. Pausa/Riprendi e Ferma. Segnalibri con Pausa o Ferma; Alt+V o Vai al segnalibro riparte da lì. Nella Standalone installata: Cerca con Accesso Digitale → Riproduci con RTAD; Invia a → Riproduttore RTAD; Apri con; Strumenti → Imposta riproduttore predefinito in Windows.\n"
+            "  - Strumenti, Riproduttore audio/video… : Invio sulla voce, o un clic, apre la finestra. Anche dal menu del risultato: Riproduci con RTAD. Freccia destra e sinistra avanti e indietro di 5 secondi; freccia su e giù volume fino a 200. Pausa/Riprendi e Ferma. Invio sul pulsante Metti segnalibro, o un clic, salva il punto. Pausa e Ferma non lo creano. Alt+V o Vai al segnalibro riparte da lì. Nella Standalone installata: Cerca con Accesso Digitale → Riproduci con RTAD; Invia a → Riproduttore RTAD; Apri con; Strumenti → Imposta riproduttore predefinito in Windows.\n"
             "  - Strumenti, Dettatura vocale… : Invio sulla voce, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti. Alt+O ascolta, Alt+U pausa, Alt+D riprende, Alt+E ferma. Ctrl+F cerca nel testo. Alt+Y trova la parola dopo. Alt+Maiusc+Y trova la parola prima. Alt+X salva. La finestra resta aperta. Vale per la Standalone e per l'Add-on.\n  - Strumenti, Fotocamera… : Invio sulla voce, o un clic, apre la fotocamera. La mano parla quando cambia luce, contrasto, colore, nitidezza, volto, distanza o stabilità. Spazio sulla lista Misure, o Invio sul pulsante Com'è ora, o un clic, ripete tutto. Quando è pronto dice la frase e, se la casella è spuntata, fa un breve suono. Alt+S, oppure Invio su Scatta, o un clic, salva nome-scatto. Alt+V registra e ferma. Nella Standalone installata, in Esplora file, Cerca con Accesso Digitale: Com'è questa foto, Com'è questo video, e sul vuoto Fotocamera (Accesso Digitale). Nella lista Parametri, su e giù scelgono; freccia destra alza, freccia sinistra abbassa; Home rimette automatico. Sul risultato: Com'è questa foto, oppure Com'è questo video.\n"
             "  - Strumenti, Taglia e unisci audio/video… : Invio sulla voce, o un clic, apre la finestra. Due numeri, 1:20, sono un minuto e 20 secondi. Tre numeri, 01:20:50, sono un'ora, 20 minuti e 50 secondi. Se scrivi solo la Fine, il tratto parte dall'inizio. Se scrivi solo l'Inizio, il tratto arriva fino alla fine del file. Il file unito si chiama nome1-unione-nome2. Da tre file in su: i primi due e e-N. Se il nome c'è già, si aggiunge -2. Lo Stato, la barra di stato e Fatti dicono la stessa frase, con il nome di ogni file. Dall'elenco, Alt e la lettera del pulsante fa la stessa cosa: A Aggiungi, K Aggiungi cartella, S Sposta su, G Sposta giù, M Rimuovi, C Ascolta, F Ferma, T Tieni, O Togli, L Altro tratto, E Esegui, U Unisci. Invio sul pulsante Aggiungi cartella, o un clic, mette gli audio e i video di quella cartella. Le cartelle dentro non si aprono. Invio sul pulsante Esegui, o un clic, taglia la riga selezionata. Invio sul pulsante Unisci, o un clic, unisce almeno due file. Il file di partenza resta com'è.\n"
             "  - Strumenti, Taglia e unisci immagini… : Invio sulla voce, o un clic, apre la finestra. L'anteprima è più alta. Il file scritto resta a misura intera. Invio sul pulsante Un quarto a destra, Un quarto a sinistra o Mezzo giro, o un clic, gira l'immagine. Invio sul pulsante Esegui, o un clic, scrive nome-giro-un-quarto-a-destra, nome-giro-un-quarto-a-sinistra o nome-giro-mezzo-giro. Anche dal menu del risultato, su un'immagine: Taglia e unisci. Invio sul pulsante Metà sinistra, Metà destra, Metà sopra, Metà sotto o Centro, o un clic, tiene quel taglio. Col mouse, trascina un rettangolo sull'immagine: al rilascio i quattro numeri, sinistra, alto, larghezza e altezza, si riempiono. Invio sul pulsante Esegui, o un clic, scrive il taglio. Invio sul pulsante Uno sotto l'altro o Uno accanto all'altro, o un clic, unisce almeno due immagini. Invio sul pulsante Aggiungi cartella, o un clic, mette le immagini di quella cartella. Le cartelle dentro non si aprono. Il file di partenza resta com'è.\n"
@@ -21565,8 +21768,8 @@ class MainWindow(wx.Frame):
                 return cand
         return ""
 
-    def _ask_linked_player(self, text_path, media_path):
-        """Testo nel lettore, oppure il video nel programma di Windows."""
+    def _show_linked_choice(self, text_path, media_path):
+        """La scelta resta aperta. Si può aprire il testo e anche il video."""
         video = os.path.basename(media_path)
         text_path = text_path if text_path and os.path.isfile(text_path) else ""
         if not text_path and rtad_media is not None:
@@ -21575,38 +21778,108 @@ class MainWindow(wx.Frame):
             except Exception:
                 text_path = ""
         if text_path:
-            yes = "Apri testo"
+            text_label = "Apri testo"
             sentence = (
                 f"C'è il video «{video}» accanto a questo testo. "
-                "Apri testo resta nel lettore di Ricerca Testuale. "
-                "Apri nel lettore di Windows fa partire il video: da lì segue NVDA."
+                "Invio su Apri testo, o un clic, apre il lettore e questa finestra resta aperta. "
+                "Invio su Apri nel lettore di Windows, o un clic, fa partire il video e questa finestra resta aperta. "
+                "Esc, oppure Invio su Chiudi, o un clic, chiude solo questa scelta."
             )
         else:
-            yes = "Apri in Ricerca Testuale"
+            text_label = "Apri in Ricerca Testuale"
             sentence = (
                 f"Video «{video}». "
-                "Apri in Ricerca Testuale resta in Tutto sull'audio/video. "
-                "Apri nel lettore di Windows fa partire il video: da lì segue NVDA."
+                "Invio su Apri in Ricerca Testuale, o un clic, apre Tutto sull'audio/video e questa finestra resta aperta. "
+                "Invio su Apri nel lettore di Windows, o un clic, fa partire il video e questa finestra resta aperta. "
+                "Esc, oppure Invio su Chiudi, o un clic, chiude solo questa scelta."
             )
-        dlg = wx.MessageDialog(
-            self, sentence, "Video collegato",
-            style=wx.YES | wx.NO | wx.CANCEL,
-        )
-        dlg.SetYesNoLabels(yes, "Apri nel lettore di Windows")
+        frames = getattr(self, "_linked_choice_frames", None)
+        if frames is None:
+            frames = {}
+            self._linked_choice_frames = frames
+        key = os.path.normcase(os.path.normpath(media_path))
+        old = frames.get(key)
         try:
-            code = dlg.ShowModal()
-        finally:
-            dlg.Destroy()
-        if code == wx.ID_YES:
-            return "inside", text_path
-        if code == wx.ID_NO:
-            return "external", media_path
-        return "cancel", ""
+            if old:
+                speak_accessible(sentence)
+                import rtad_foreground
+                rtad_foreground.present_opened(old, _yield_to_modal)
+                return
+        except Exception:
+            frames.pop(key, None)
 
-    def _open_in_windows_player(self, media_path):
+        owner = self
+
+        class _Choice(wx.Frame):
+            def __init__(self):
+                super().__init__(
+                    None,
+                    title="Video collegato",
+                    size=(680, 320),
+                    style=wx.DEFAULT_FRAME_STYLE,
+                )
+                self._rtad_frame = True
+                panel = wx.Panel(self)
+                box = wx.BoxSizer(wx.VERTICAL)
+                label = wx.StaticText(panel, label=sentence)
+                label.Wrap(620)
+                box.Add(label, 0, wx.ALL | wx.EXPAND, 12)
+                self.btn_text = wx.Button(panel, label=text_label)
+                self.btn_player = wx.Button(panel, label="Apri nel lettore di Windows")
+                self.btn_close = wx.Button(panel, label="Chiudi")
+                box.Add(self.btn_text, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+                box.Add(self.btn_player, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+                box.Add(self.btn_close, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+                panel.SetSizer(box)
+                box.Fit(panel)
+                self.Fit()
+                self.btn_text.Bind(wx.EVT_BUTTON, self._on_text)
+                self.btn_player.Bind(wx.EVT_BUTTON, self._on_player)
+                self.btn_close.Bind(wx.EVT_BUTTON, lambda e: self.Close())
+                self.Bind(wx.EVT_CHAR_HOOK, self._on_key)
+                self.Bind(wx.EVT_CLOSE, self._on_close)
+                self.Show()
+                self.btn_text.SetFocus()
+                speak_accessible(sentence)
+                _present_later(self)
+
+            def _on_key(self, event):
+                if event.GetKeyCode() == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
+                    self.Close()
+                    return
+                event.Skip()
+
+            def _on_close(self, event):
+                frames.pop(key, None)
+                event.Skip()
+
+            def _on_text(self, event):
+                if text_path and os.path.isfile(text_path):
+                    name = os.path.basename(text_path)
+                    speak_accessible(
+                        f"Apro «{name}» nel lettore di Ricerca Testuale. "
+                        "La scelta del video resta aperta."
+                    )
+                    owner.read_document_file(text_path, quiet=True)
+                    return
+                owner.show_media_all_dialog(
+                    media_path,
+                    notice=(
+                        f"«{video}». Tutto sull'audio/video. "
+                        "La scelta resta aperta."
+                    ),
+                )
+
+            def _on_player(self, event):
+                owner._open_in_windows_player(media_path, keep_choice=True)
+
+        frames[key] = _Choice()
+
+    def _open_in_windows_player(self, media_path, keep_choice=False):
         name = os.path.basename(media_path)
+        stay = " La scelta del video resta aperta." if keep_choice else ""
         speak_accessible(
-            f"Apro «{name}» nel lettore di Windows. Da lì segue NVDA."
+            f"Apro «{name}» nel lettore di Windows. Da lì segue NVDA.{stay}"
         )
         try:
             ctypes.windll.shell32.ShellExecuteW(
@@ -21635,28 +21908,11 @@ class MainWindow(wx.Frame):
         name = os.path.basename(file_path)
         linked = self._linked_media_file(file_path, item)
         if linked and (ext in MEDIA_EXTS or file_path.lower().endswith(".rtad.txt")):
-            choice, text_path = self._ask_linked_player(
+            self._show_linked_choice(
                 file_path if file_path.lower().endswith(".rtad.txt") else "",
                 linked,
             )
-            if choice == "cancel":
-                return True
-            if choice == "external":
-                self._open_in_windows_player(linked)
-                return True
-            if text_path and os.path.isfile(text_path):
-                file_path = text_path
-                ext = os.path.splitext(file_path)[1].lower()
-                name = os.path.basename(file_path)
-            elif ext in MEDIA_EXTS:
-                self.show_media_all_dialog(
-                    linked,
-                    notice=(
-                        f"«{os.path.basename(linked)}». Tutto sull'audio/video. "
-                        "La voce di RTAD resta in questa finestra."
-                    ),
-                )
-                return True
+            return True
         hosted_docs = set(SHELL_DOCUMENT_EXTS) | {".doc"}
         if ext in hosted_docs or file_path.lower().endswith(".rtad.txt"):
             where = f"Alla riga {line_number}. " if line_number else ""
@@ -22980,13 +23236,11 @@ class MainWindow(wx.Frame):
 
     def _open_kept_report(self, path):
         """Un .rtad.txt o .chat.txt arriva come .txt. Si apre il resoconto."""
-        phrase = rtad_textedit.report_open_sentence()
         try:
-            self.show_shell_target_in_list(path, announce=False)
+            self.show_shell_target_in_list(path, announce=False, take_focus=False)
         except Exception:
             pass
-        self._show_status(phrase)
-        self.read_document_file(path, quiet=True)
+        self._open_hosted(path)
 
     def on_text_windows_default(self, event=None):
         """Strumenti → app predefinite, per i .txt e per i documenti."""
@@ -23428,9 +23682,47 @@ class MainWindow(wx.Frame):
                 self._image_info_frames.append(frm)
                 if gen == getattr(self, "_media_analysis_gen", 0):
                     self._media_analysis_path = ""
-                frm.Show()
-                frm.Raise()
                 self._close_download_frame()
+
+                def _bring(frame=frm):
+                    try:
+                        if not frame:
+                            return
+                    except Exception:
+                        return
+                    frame.Show()
+                    frame.Raise()
+                    try:
+                        import rtad_foreground
+                        rtad_foreground.present_opened(frame, _yield_to_modal)
+                    except Exception:
+                        pass
+                    _present_later(frame, delay=400)
+
+                    def _if_behind(frame=frame):
+                        try:
+                            import rtad_foreground
+                            behind = rtad_foreground.still_behind(frame)
+                        except Exception:
+                            return
+                        if not behind:
+                            return
+                        msg = "Il resoconto è dietro. Alt+Tab, o un clic sulla barra che lampeggia, lo porta davanti."
+                        try:
+                            old = frame.lbl_report_edit.GetLabel() or ""
+                            if msg not in old:
+                                frame.lbl_report_edit.SetLabel(msg + " " + old)
+                                frame.lbl_report_edit.Wrap(720)
+                        except Exception:
+                            pass
+                        speak_accessible(msg)
+
+                    try:
+                        wx.CallLater(1200, _if_behind)
+                    except Exception:
+                        pass
+
+                wx.CallAfter(_bring)
                 speak_accessible(
                     "Report pronto. Per un altro URL: Nuova analisi."
                 )
@@ -24455,7 +24747,8 @@ class MainWindow(wx.Frame):
         return ""
 
     def show_shell_target_in_list(
-        self, file_path, announce=True, source_url="", keep_fetch_gen=False
+        self, file_path, announce=True, source_url="", keep_fetch_gen=False,
+        take_focus=True,
     ):
         """Il file o la cartella aperti da Esplora file restano una riga dell'elenco."""
         if not keep_fetch_gen:
@@ -24523,7 +24816,7 @@ class MainWindow(wx.Frame):
         self.update_list_display()
         if self.lst_results.GetCount() > 0:
             self.lst_results.SetSelection(0)
-            if _modal_dialog() is None:
+            if take_focus and _modal_dialog() is None:
                 self.lst_results.SetFocus()
         if announce:
             if source_url and not is_dir:
@@ -24718,11 +25011,21 @@ class MainWindow(wx.Frame):
             rtad_textedit.is_office_editable(file_path)
             or rtad_textedit.is_plain_editable(file_path)
         ):
-            self.show_shell_target_in_list(file_path, announce=False)
+            self.show_shell_target_in_list(
+                file_path, announce=False, take_focus=False
+            )
             rtad_textedit.open_editor(self, speak_accessible, file_path)
             return True
+        if rtad_textedit is not None and rtad_textedit.is_kept_report(file_path):
+            self.show_shell_target_in_list(
+                file_path, announce=False, take_focus=False
+            )
+            self._open_hosted(file_path)
+            return True
         name = os.path.basename(file_path)
-        self.show_shell_target_in_list(file_path, announce=False)
+        self.show_shell_target_in_list(
+            file_path, announce=False, take_focus=False
+        )
         if announce:
             msg = (
                 f"Aperto in Ricerca Testuale: {name}. "
@@ -24757,6 +25060,7 @@ class MainWindow(wx.Frame):
         frm.Show()
         if not _yield_to_modal(frm):
             frm.Raise()
+        _present_later(frm)
         line = getattr(self, "_pending_open_line", None)
         self._pending_open_line = None
         if line:
@@ -25961,16 +26265,19 @@ def _dispatch_cli_action(
     frame, cli_mode, cli_path, cli_url, path_for_search, delay_ms=400, extra_paths=None
 ):
     """Esegue l'azione shell/CLI sulla finestra principale (anche da IPC)."""
+    opens_window = bool(cli_mode)
     try:
-        frame.Show()
-        if not _yield_to_modal():
-            frame.Raise()
-        try:
+        if frame.IsIconized():
             frame.Iconize(False)
-        except Exception:
-            pass
     except Exception:
         pass
+    if not opens_window:
+        try:
+            frame.Show()
+            if not _yield_to_modal():
+                frame.Raise()
+        except Exception:
+            pass
 
     target = None
     if cli_path and os.path.exists(cli_path):
@@ -25979,7 +26286,9 @@ def _dispatch_cli_action(
         target = path_for_search
     if target and cli_mode not in ("describe-url", "media-url"):
         frame.show_shell_target_in_list(
-            target, announce=(cli_mode not in ("open-doc", "edit-text", "print-pdf"))
+            target,
+            announce=(cli_mode not in ("open-doc", "edit-text", "print-pdf")),
+            take_focus=not opens_window,
         )
 
     def _later(fn):
@@ -26188,6 +26497,10 @@ def main():
             "url": cli_url,
             "path_for_search": path_for_search,
         }
+        try:
+            ctypes.windll.user32.AllowSetForegroundWindow(0xFFFFFFFF)
+        except Exception:
+            pass
         if _write_shell_ipc(payload):
             logging.info("Comando shell inoltrato all'istanza già aperta.")
         else:

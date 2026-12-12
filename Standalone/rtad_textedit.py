@@ -2177,6 +2177,27 @@ def quit_files_sentence(names) -> str:
     )
 
 
+def _bring_editor(frame, focus_text=False):
+    """La finestra dell'editor davanti, una volta. Se c'è una domanda, resta quella."""
+    brought = False
+    try:
+        import rtad_foreground
+
+        brought = bool(rtad_foreground.present_opened(frame))
+    except Exception:
+        try:
+            frame.Raise()
+            brought = True
+        except Exception:
+            brought = False
+    if brought and focus_text:
+        try:
+            frame.text.SetFocus()
+        except Exception:
+            pass
+    return brought
+
+
 def frames_to_ask(frames):
     """Editor con il testo cambiato, senza doppioni."""
     found = []
@@ -2218,25 +2239,14 @@ def confirm_quit() -> bool:
         choice = frame._ask_close(lead if first else "")
         first = False
         if choice == "cancel":
-            try:
-                frame.Raise()
-                frame.text.SetFocus()
-            except Exception:
-                pass
+            _bring_editor(frame, focus_text=True)
             return False
         if choice == "save":
             if not frame._ask_save_place():
-                try:
-                    frame.Raise()
-                    frame.text.SetFocus()
-                except Exception:
-                    pass
+                _bring_editor(frame, focus_text=True)
                 return False
             if not frame.on_save():
-                try:
-                    frame.Raise()
-                except Exception:
-                    pass
+                _bring_editor(frame, focus_text=False)
                 return False
         else:
             try:
@@ -2269,11 +2279,7 @@ def open_editor(parent, speak, path="", line_number=None):
         if target and _paths_equal(getattr(frame, "path", ""), target):
             frame._apply_proposed_folder()
             frame.Show()
-            frame.Raise()
-            try:
-                frame.text.SetFocus()
-            except Exception:
-                pass
+            _bring_editor(frame, focus_text=True)
             _frames[:] = alive
             return frame
     _frames[:] = alive

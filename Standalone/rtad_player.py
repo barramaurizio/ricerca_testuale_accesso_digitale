@@ -46,12 +46,11 @@ MSG_CLIP_EMPTY = (
     "Negli Appunti non c'è un file audio o video. "
     "In Esplora seleziona il file e premi Control+C, poi qui Control+Alt+V."
 )
-MSG_PAUSED_AT = "In pausa a {pos}."
-MSG_PAUSED_MARK = (
-    "In pausa a {pos}. Segnalibro salvato. Il pulsante è Riprendi."
-)
+MSG_PAUSED_AT = "In pausa a {pos}. Il pulsante è Riprendi."
+MSG_STOPPED_AT = "Fermo a {pos}."
+MSG_MARK_SAVED = "Segnalibro salvato a {pos}."
+MSG_MARK_AT_START = "Sei all'inizio. Il segnalibro non è stato messo."
 MSG_RESUME_AT = "Riparto da {pos}."
-MSG_STOPPED_MARK = "Fermo a {pos}. Segnalibro salvato."
 MSG_PLAYING = (
     "In riproduzione. Pulsante Pausa. "
     "Spazio mette in pausa; frecce destra e sinistra avanti e indietro; "
@@ -76,33 +75,44 @@ HINT = (
     "chi usa la tastiera, in Esplora Control+C e qui Control+Alt+V "
     "(stessa cosa del trascinamento), oppure Invio su Incolla, o un clic. "
     "Invio su Sfoglia, o un clic, apre la finestra di Windows. "
-    "In riproduzione il pulsante è Pausa; in pausa diventa Riprendi "
-    "(Ferma resta Ferma). Alt+P, o Invio sul pulsante Pausa, o un clic, "
+    "Prima di suonare il pulsante è Ascolta. "
+    "In riproduzione è Pausa. In pausa, e dopo Ferma se c'è un punto, è Riprendi. "
+    "Ferma resta Ferma. Alt+P, o Invio sul pulsante, o un clic, "
     "mette in pausa o riprende: in questa finestra non è lo Stato. "
     "Il focus resta sul pulsante usato: "
+    "dopo Ascolta o dopo Riprendi resta su Pausa; "
     "dopo Pausa resta su Riprendi; dopo Ferma resta su Ferma. "
     "Con Tab si passa al controllo dopo e si arriva all'elenco Segnalibri; "
     "Maiusc+Tab torna a quello prima. "
-    "La lettera S, oppure un clic sullo stato, dice il punto in cui sei, "
-    "e se ci sono titolo e autore. Due volte di seguito lo copia. "
+    "La lettera S, oppure un clic sullo stato, dice il punto in cui sei "
+    "e il nome del file. Se nel file ci sono titolo e autore, li dice anche. "
+    "Due volte di seguito lo copia. "
     "Sotto il nome del file c'è la scheda. "
     "La lettera B, oppure un clic su quella riga, la dice. "
     "Due volte di seguito la copia. "
-    "Se titolo e autore non ci sono, e ci sono la chiave AcoustID e fpcalc, "
-    "la scheda cerca il brano nel tratto in cui sei. "
-    "Se lo trova, dice: Il servizio dice, poi titolo e autore, "
-    "e poi: Nel file non è scritto un titolo né un autore, con il nome del file. "
-    "Se il servizio non lo conosce: Questo brano non è nel servizio, "
-    "e poi la stessa frase sul file. "
-    "Senza chiavi, o senza fpcalc, resta il nome del file. "
+    "La scheda dice il nome del file, sempre. "
+    "Se nel file ci sono titolo e autore, li dice anche. "
+    "Non dice Cerco il brano da sola. "
+    "Invio sul pulsante Riconosci il brano, o un clic, prova a dire titolo e autore, "
+    "se ci sono la chiave AcoustID, fpcalc e la rete. "
+    "Di solito resta spento. Il pulsante non ha una lettera Alt. "
     "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
     "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
     "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
     "Alt+Tab fa la stessa cosa. "
     "Sull'elenco: frecce su/giù scelgono; Invio, Spazio o un clic "
     "(o Vai al segnalibro) riparte da quel punto, senza crearne di nuovi. "
-    "Segnalibri nuovi solo con Pausa o Ferma, oppure dopo frecce sinistra/destra. "
+    "Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. "
+    "Pausa e Ferma non lo creano da soli. "
+    "Si può mettere mentre ascolti, in pausa, o dopo Ferma. "
+    "L'ascolto, se è in corso, non si interrompe. "
+    "I segnalibri restano se chiudi e esci. "
+    "Il pulsante non ha una lettera Alt. "
     "Se Ferma è già fermo, Invio o clic dice solo Già fermo. "
+    "Dopo Ferma, Invio su Riprendi, o un clic, riparte da quel punto. "
+    "Se c'è un segnalibro, alla riapertura la domanda chiede se riprendere da lì. "
+    "Invio su Riprendi da lì, o un clic. "
+    "Invio su Dall'inizio, o un clic, parte da zero. "
     "Ripartire dopo la pausa: Invio o clic su Riprendi. "
     "Ogni avviso sta a voce e a schermo."
 )
@@ -119,6 +129,11 @@ MSG_TRACK_EMPTY = "Questo file non ha titolo né autore."
 MSG_FILE_UNTAGGED = "Nel file non è scritto un titolo né un autore."
 MSG_SERVICE_SAYS = "Il servizio dice:"
 MSG_TRACK_SEARCH = "Cerco il brano."
+MSG_TRACK_NOKEY = (
+    "Manca la chiave AcoustID. In Strumenti, Invio sulla voce Chiave AcoustID, "
+    "o un clic, apre la finestra. Anche il pulsante Chiave AcoustID, Invio o un clic."
+)
+MSG_TRACK_NOFPCALC = "Manca fpcalc, accanto a ffmpeg. Senza fpcalc il riconoscimento non parte."
 MSG_TRACK_UNKNOWN = "Questo brano non è nel servizio."
 MSG_TRACK_OFFLINE = "Non riesco a raggiungere il servizio."
 MSG_TRACK_BADKEY = "La chiave AcoustID non è accettata."
@@ -459,6 +474,18 @@ def _empty_track(filename: str) -> str:
     return MSG_TRACK_EMPTY
 
 
+def _ensure_filename(phrase: str, filename: str) -> str:
+    """Il nome del file resta nella scheda, anche quando ci sono titolo e autore."""
+    name = os.path.basename(filename or "").strip()
+    text = " ".join((phrase or "").split())
+    if not name or "Nome del file:" in text:
+        return text
+    extra = f"Nome del file: {name}."
+    if not text:
+        return extra
+    return f"{text} {extra}"
+
+
 def _file_phrase(info: dict, filename: str, sec: float | None) -> str:
     """La scheda del file, come nella 2.0.16. Il servizio non la sostituisce."""
     info = info or {}
@@ -468,7 +495,10 @@ def _file_phrase(info: dict, filename: str, sec: float | None) -> str:
             title = str(segment.get("title") or "").strip()
             artist = str(segment.get("artist") or "").strip()
             if title or artist:
-                return _phrase_parts(title, artist, "", "", "", True)
+                return _ensure_filename(
+                    _phrase_parts(title, artist, "", "", "", True),
+                    filename,
+                )
             return _empty_track(filename)
     title = str(info.get("title") or "").strip()
     artist = str(info.get("artist") or "").strip()
@@ -484,7 +514,7 @@ def _file_phrase(info: dict, filename: str, sec: float | None) -> str:
             current = True
     named = _phrase_parts(title, artist, album, year, genre, current)
     if named:
-        return named
+        return _ensure_filename(named, filename)
     return _empty_track(filename)
 
 
@@ -559,8 +589,6 @@ def track_phrase(info: dict, filename: str = "", sec: float | None = None) -> st
 def track_short(info: dict, filename: str = "", sec: float | None = None) -> str:
     """Per la lettera S: il servizio, e la scheda del file. Vuoto se c'è solo il nome."""
     full = track_phrase(info, filename, sec)
-    if full.startswith(MSG_TRACK_EMPTY):
-        return ""
     heads = (
         "Titolo:",
         "Adesso:",
@@ -832,6 +860,12 @@ def _build_player():
 
     import rtad_clip as clip
 
+    class _ResumeAsk(wx.Dialog):
+        """Domanda di ripresa. Non è modale: le altre finestre restano usabili."""
+
+        _rtad_frame = True
+        _rtad_question = True
+
     class _PlayerDialog(wx.Frame):
         def __init__(self, parent, speaker, path, config_dir, clipboard_paths=None):
             super().__init__(
@@ -857,6 +891,7 @@ def _build_player():
             self._preview_origin = 0.0
             self._playing = False
             self._paused = False
+            self._stopped_here = False
             self._sel_mark_id = ""
             self._listen_busy = False
             self._suppress_auto_mark = False
@@ -875,7 +910,8 @@ def _build_player():
             self._acoust_retry_after = 0.0
             self._speech_only = False
 
-            self._panel = wx.Panel(self)
+            self._panel = wx.ScrolledWindow(self, style=wx.VSCROLL)
+            self._panel.SetScrollRate(0, 20)
             root = wx.BoxSizer(wx.VERTICAL)
             intro = wx.StaticText(self._panel, label=HINT)
             intro.Wrap(700)
@@ -890,6 +926,9 @@ def _build_player():
             self.lbl_track.Wrap(700)
             self.lbl_track.Bind(wx.EVT_LEFT_UP, lambda e: self._on_track_click())
             root.Add(self.lbl_track, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.EXPAND, 10)
+            self.btn_recognize = wx.Button(self._panel, label="Riconosci il brano")
+            self.btn_recognize.SetName("Riconosci il brano")
+            root.Add(self.btn_recognize, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
             path_row = wx.BoxSizer(wx.HORIZONTAL)
             path_row.Add(
@@ -915,9 +954,12 @@ def _build_player():
             root.Add(self.lbl_status, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.EXPAND, 10)
 
             row = wx.BoxSizer(wx.HORIZONTAL)
-            self.btn_pause = wx.Button(self._panel, label="&Pausa")
+            self.btn_pause = wx.Button(self._panel, label="Ascolta")
+            self.btn_pause.SetName("Ascolta")
             self.btn_stop = wx.Button(self._panel, label="&Ferma")
-            for btn in (self.btn_pause, self.btn_stop):
+            self.btn_mark = wx.Button(self._panel, label="Metti segnalibro")
+            self.btn_mark.SetName("Metti segnalibro")
+            for btn in (self.btn_pause, self.btn_stop, self.btn_mark):
                 row.Add(btn, 0, wx.RIGHT, 8)
             root.Add(row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 
@@ -942,10 +984,17 @@ def _build_player():
             self._panel.SetSizer(root)
             _outer = wx.BoxSizer(wx.VERTICAL)
             _outer.Add(self._panel, 1, wx.EXPAND)
-            self.SetSizerAndFit(_outer)
+            self.SetSizer(_outer)
+            self.SetMinSize((720, 520))
+            try:
+                _screen_h = int(wx.DisplaySize()[1] or 800)
+            except Exception:
+                _screen_h = 800
+            self.SetSize((760, min(760, max(560, _screen_h - 140))))
+            self.CentreOnScreen()
+            self._panel.FitInside()
 
-            self.SetMinSize((720, 480))
-
+            self.btn_recognize.Bind(wx.EVT_BUTTON, lambda e: self._on_recognize())
             self.btn_paste.Bind(wx.EVT_BUTTON, lambda e: self._paste_from_clipboard())
             self.btn_open.Bind(wx.EVT_BUTTON, lambda e: self._open_from_path())
             self.btn_browse.Bind(wx.EVT_BUTTON, lambda e: self._browse_file())
@@ -953,6 +1002,7 @@ def _build_player():
             # Pausa/Ferma da pulsante: segnalibro automatico consentito.
             self.btn_pause.Bind(wx.EVT_BUTTON, lambda e: self._on_pause_from_button())
             self.btn_stop.Bind(wx.EVT_BUTTON, lambda e: self._on_stop_from_button())
+            self.btn_mark.Bind(wx.EVT_BUTTON, lambda e: self._on_place_mark())
             self.btn_goto.Bind(wx.EVT_BUTTON, lambda e: self._goto_selected_mark())
             self.btn_rename.Bind(wx.EVT_BUTTON, lambda e: self._on_rename())
             self.btn_delete.Bind(wx.EVT_BUTTON, lambda e: self._on_delete())
@@ -1012,17 +1062,19 @@ def _build_player():
                 "Riproduttore pronto. "
                 "Questa finestra resta a sé. Alt+Tab torna alla finestra principale. "
                 "Tab passa al controllo dopo, Maiusc+Tab a quello prima. "
-                "La lettera S, oppure un clic sullo stato, dice il punto in cui sei. "
+                "La lettera S, oppure un clic sullo stato, dice il punto in cui sei "
+                "e il nome del file. Se nel file ci sono titolo e autore, li dice anche. "
                 "Due volte di seguito copia lo Stato. "
-                "La lettera B, oppure un clic sulla scheda, dice titolo e autore. "
+                "La lettera B, oppure un clic sulla scheda, dice la scheda. "
                 "Due volte di seguito copia la scheda. "
-                "Se titolo e autore non ci sono, e ci sono la chiave AcoustID "
-                "e fpcalc, la scheda cerca il brano nel tratto in cui sei. "
-                "Se lo trova, dice: Il servizio dice, poi titolo e autore, "
-                "e poi: Nel file non è scritto un titolo né un autore, con il nome del file. "
-                "Se il servizio non lo conosce: Questo brano non è nel servizio, "
-                "e poi la stessa frase sul file. "
-                "Senza chiavi, o senza fpcalc, resta il nome del file. "
+                "La scheda dice il nome del file, sempre. "
+                "Se nel file ci sono titolo e autore, li dice anche. "
+                "Non dice Cerco il brano da sola. "
+                "Invio sul pulsante Riconosci il brano, o un clic, prova a dire titolo e autore, "
+                "se ci sono la chiave AcoustID, fpcalc e la rete. "
+                "Di solito resta spento. Il pulsante non ha una lettera Alt. "
+                "Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. "
+                "Pausa e Ferma non lo creano da soli. Il pulsante non ha una lettera Alt. "
                 "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
                 "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
                 "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
@@ -1161,6 +1213,9 @@ def _build_player():
                     self._suppress_auto_mark = False
                     self._on_pause_toggle()
                     return
+                if focused is self.btn_mark:
+                    self._on_place_mark()
+                    return
                 if focused is self.btn_paste:
                     self._paste_from_clipboard()
                     return
@@ -1292,12 +1347,45 @@ def _build_player():
             self._remember_sel(idx)
             self._goto_selected_mark(force_idx=idx)
 
-        def _set_pause_label(self, paused: bool) -> None:
-            # In pausa: Riprendi. In riproduzione (o fermo): Pausa. Ferma non cambia.
+        def _set_pause_label(self, paused: bool = False) -> None:
+            # Suona: Pausa. In pausa, o dopo Ferma su un punto: Riprendi. Prima: Ascolta.
+            if self._playing and not self._paused:
+                text, shown = "Pausa", "&Pausa"
+            elif self._paused or self._stopped_here:
+                text, shown = "Riprendi", "Riprendi"
+            else:
+                text, shown = "Ascolta", "Ascolta"
             try:
-                self.btn_pause.SetLabel("&Riprendi" if paused else "&Pausa")
+                self.btn_pause.SetLabel(shown)
+                self.btn_pause.SetName(text)
             except Exception:
                 pass
+
+        def _resume_open(self) -> bool:
+            dlg = getattr(self, "_resume_dlg", None)
+            if dlg is None or getattr(self, "_resume_done", True):
+                return False
+            try:
+                return bool(dlg.IsShown())
+            except Exception:
+                return False
+
+        def _show_resume_again(self) -> None:
+            dlg = getattr(self, "_resume_dlg", None)
+            if dlg is None:
+                return
+            try:
+                import rtad_foreground
+
+                rtad_foreground.present_opened(dlg)
+            except Exception:
+                try:
+                    dlg.Raise()
+                except Exception:
+                    pass
+            msg = getattr(self, "_resume_msg", "") or ""
+            if msg:
+                self._say(msg)
 
         def _focus_controls(self):
             try:
@@ -1574,6 +1662,7 @@ def _build_player():
                 pass
             try:
                 self.Layout()
+                self._panel.FitInside()
             except Exception:
                 pass
             if speak:
@@ -1658,18 +1747,6 @@ def _build_player():
                     text = ""
                 self._copy_text(text, MSG_TRACK_COPIED)
                 return
-            if self._acoust_busy:
-                self._say(MSG_TRACK_SEARCH)
-                return
-            phrase = track_phrase(self._card or {}, self._path or "", self._position())
-            retry = (
-                MSG_TRACK_OFFLINE,
-                MSG_TRACK_BADKEY,
-                MSG_TRACK_BUSY,
-            )
-            if phrase.startswith(MSG_TRACK_EMPTY) or phrase.startswith(retry):
-                if self._maybe_acoustid(True):
-                    return
             self._say_track()
 
         def _pause_for_other(self) -> None:
@@ -1707,11 +1784,6 @@ def _build_player():
                     self._set_track_label(phrase, speak=speak)
                 return
             phrase = track_phrase(self._card, self._path, self._position())
-            retry_note = phrase.startswith((MSG_TRACK_OFFLINE, MSG_TRACK_BUSY)) and (
-                time.time() >= float(self._acoust_retry_after or 0)
-            )
-            if (phrase.startswith(MSG_TRACK_EMPTY) or retry_note) and self._maybe_acoustid(False):
-                return
             if not phrase or phrase == self._card_spoken:
                 return
             self._card_spoken = phrase
@@ -1743,21 +1815,40 @@ def _build_player():
                 }
             )
 
+        def _on_recognize(self) -> None:
+            """Solo su questo pulsante. All'apertura il riconoscimento resta spento."""
+            if not self._path or self._piece is None:
+                self._say(MSG_NEED_FILE)
+                return
+            if self._acoust_busy:
+                self._say(MSG_TRACK_SEARCH)
+                return
+            try:
+                import rtad_acoustid
+            except Exception:
+                self._say("Il riconoscimento non è disponibile.")
+                return
+            if not rtad_acoustid.keys_ready():
+                self._say(MSG_TRACK_NOKEY)
+                return
+            if not rtad_acoustid.fpcalc_exe():
+                self._say(MSG_TRACK_NOFPCALC)
+                return
+            if not self._maybe_acoustid(True):
+                self._say("Il riconoscimento non è partito. La scheda dice il nome del file.")
+
         def _maybe_acoustid(self, force: bool) -> bool:
+            """Parte solo se force è vero: il pulsante Riconosci il brano."""
+            if not force:
+                return False
             try:
                 import rtad_acoustid
             except Exception:
                 return False
             if not rtad_acoustid.can_lookup() or not self._path or self._piece is None:
                 return False
-            if (
-                getattr(self, "_speech_only", False)
-                and not force
-                and (self._card or {}).get("heard") is not None
-            ):
-                return False
             phrase = track_phrase(self._card or {}, self._path, self._position())
-            if phrase.startswith(("Adesso:", "Titolo:", MSG_SERVICE_SAYS)):
+            if phrase.startswith(("Adesso:", "Titolo:", MSG_SERVICE_SAYS)) and not force:
                 return False
             if phrase.startswith(MSG_TRACK_UNKNOWN) and not force:
                 return False
@@ -1772,8 +1863,9 @@ def _build_player():
             card = dict(self._card or {})
             card.pop("acoust_note", None)
             self._card = card
-            self._card_spoken = MSG_TRACK_SEARCH
-            self._set_track_label(MSG_TRACK_SEARCH, speak=True)
+            searching = _ensure_filename(MSG_TRACK_SEARCH, self._path)
+            self._card_spoken = searching
+            self._set_track_label(searching, speak=True)
             path = self._path
             sec = float(self._position() or 0)
             info = {"segments": list(card.get("segments") or [])}
@@ -1844,15 +1936,8 @@ def _build_player():
             if not self._open or path != self._path:
                 return
             self._card = info or {}
-            dur = 0.0
-            try:
-                dur = float(getattr(self._piece, "duration", 0) or 0)
-            except Exception:
-                dur = 0.0
-            self._speech_only = speech_only_file(self._card, dur)
-            self._refresh_track_line(speak=True)
-            if self._speech_only and (self._card or {}).get("heard") is None:
-                self._maybe_acoustid(False)
+            self._speech_only = False
+            self._refresh_track_line(speak=not self._resume_open())
 
         def _read_card_async(self, path: str) -> None:
             def work():
@@ -1879,6 +1964,8 @@ def _build_player():
                 return
             self._path = path
             self._piece = piece
+            self._stopped_here = False
+            self._speech_only = False
             self._card = {}
             self._card_spoken = MSG_TRACK_READING
             self._set_track_label(MSG_TRACK_READING, speak=True)
@@ -1920,8 +2007,9 @@ def _build_player():
                 msg = MSG_RESUME_ASK_NAMED.format(pos=pos, name=name)
             else:
                 msg = MSG_RESUME_ASK.format(pos=pos)
+            self._resume_msg = msg
             self._say(msg)
-            dlg = wx.Dialog(
+            dlg = _ResumeAsk(
                 self,
                 title="Riprendere la riproduzione?",
                 style=wx.DEFAULT_DIALOG_STYLE,
@@ -2057,6 +2145,7 @@ def _build_player():
                 return
             self._playing = True
             self._paused = False
+            self._stopped_here = False
             self._play_pos = start
             self._set_pause_label(paused=False)
             # Se eravamo in un salto a segnalibro, NON riabilitare qui i mark automatici:
@@ -2119,7 +2208,7 @@ def _build_player():
             if not self._open:
                 return
             ended = self._settle_natural_end()
-            self._refresh_track_line(speak=not ended)
+            self._refresh_track_line(speak=not ended and not self._resume_open())
             if ended:
                 self._say_where()
 
@@ -2132,19 +2221,22 @@ def _build_player():
                 return float(self._play_pos or 0)
             return float(self._play_pos or 0)
 
-        def _save_auto_mark(self, pos: float, paused: bool) -> None:
-            # Durante un salto tra segnalibri non se ne creano di nuovi.
-            if self._suppress_auto_mark:
+        def _on_place_mark(self):
+            """Solo su questo pulsante. Pausa e Ferma non creano il segnalibro."""
+            if not self._path or not os.path.isfile(self._path):
+                self._say(MSG_NEED_FILE)
                 return
-            if not self._path or pos <= 0.2:
+            pos = float(self._position() or 0)
+            if pos <= 0.2:
+                self._say(MSG_MARK_AT_START)
                 return
             item = add_mark(self._config_dir, self._path, pos)
             self._refresh_marks(select_id=str(item.get("id") or ""))
-            spoken = clip.speak_position(float(item["sec"]))
-            if paused:
-                self._say(MSG_PAUSED_MARK.format(pos=spoken))
-            else:
-                self._say(MSG_STOPPED_MARK.format(pos=spoken))
+            try:
+                self._panel.ScrollChildIntoView(self.lst_marks)
+            except Exception:
+                pass
+            self._say(MSG_MARK_SAVED.format(pos=clip.speak_position(float(item["sec"]))))
 
         def _clear_suppress_auto_mark(self) -> None:
             self._suppress_auto_mark = False
@@ -2188,21 +2280,23 @@ def _build_player():
             self._preview_origin = 0.0
             self._playing = True
             self._paused = False
+            self._stopped_here = False
             self._play_pos = sec
             self._set_pause_label(paused=False)
             return True
 
         def _on_pause_from_button(self):
-            """Invio/clic su Pausa/Riprendi: qui sì al segnalibro automatico."""
-            self._suppress_auto_mark = False
+            """Invio/clic su Pausa/Riprendi. Il segnalibro si mette a parte."""
             self._on_pause_toggle()
 
         def _on_stop_from_button(self):
-            """Invio/clic su Ferma: qui sì al segnalibro automatico (se in play)."""
-            self._suppress_auto_mark = False
+            """Invio/clic su Ferma. Il segnalibro si mette a parte."""
             self._on_stop()
 
         def _on_pause_toggle(self, stay_on_list: bool = False):
+            if self._resume_open():
+                self._show_resume_again()
+                return
             if self._listen_busy:
                 return
             # Audio già in fondo: non è una pausa, e non nasce un segnalibro.
@@ -2223,8 +2317,9 @@ def _build_player():
                 self._play_pos = pos
                 self._playing = False
                 self._paused = True
+                self._stopped_here = False
                 self._set_pause_label(paused=True)
-                self._save_auto_mark(pos, paused=True)
+                self._say(MSG_PAUSED_AT.format(pos=clip.speak_position(pos)))
                 if stay_on_list:
                     self._focus_marks()
                 else:
@@ -2261,7 +2356,9 @@ def _build_player():
                 self._say(MSG_LISTEN_FAIL)
                 return
             if self._path and self._piece is not None and self._preview:
-                self._prepare_and_play(0.0)
+                start = float(self._play_pos or 0) if self._stopped_here else 0.0
+                self._stopped_here = False
+                self._prepare_and_play(start)
                 return
             if self._path and os.path.isfile(self._path):
                 self._load_path(self._path, ask_resume=False)
@@ -2282,6 +2379,9 @@ def _build_player():
                     pass
 
         def _on_stop(self):
+            if self._resume_open():
+                self._show_resume_again()
+                return
             if self._listen_busy:
                 return
             # Audio già in fondo: resta sulla durata, senza segnalibro e senza tornare a zero.
@@ -2299,25 +2399,22 @@ def _build_player():
                 self._say(MSG_ALREADY_IDLE)
                 self._focus_stop()
                 return
-            pos = self._position()
-            was_paused = bool(self._paused)
-            was_playing = bool(self._playing or self._player.is_playing())
+            pos = float(self._position() or 0)
             self._soft_halt()
             self._playing = False
             self._paused = False
-            self._play_pos = 0.0
+            self._play_pos = pos
+            self._stopped_here = True
             self._set_pause_label(paused=False)
-            # Segnalibro automatico solo se si ferma dalla riproduzione.
-            # In pausa il segnalibro c'è già: non aggiungerne un altro.
-            if was_playing and not was_paused and self._path and pos > 0.2:
-                self._save_auto_mark(pos, paused=False)
+            if pos > 0.2:
+                self._say(MSG_STOPPED_AT.format(pos=clip.speak_position(pos)))
             else:
                 self._say("Fermo.")
             # Resta su Ferma: un altro Invio/clic dice «Già fermo».
             self._focus_stop()
 
         def _seek(self, delta: float):
-            # Frecce orizzontali = mi muovo nel tempo: la prossima Pausa può salvare.
+            # Frecce orizzontali = mi muovo nel tempo. Il segnalibro si mette col pulsante.
             self._suppress_auto_mark = False
             was_paused = bool(self._paused)
             media = max(0.0, self._position() + float(delta))

@@ -38,8 +38,8 @@ class HtmlPageTests(unittest.TestCase):
         self.assertEqual(page["title"], "Prova & pagina")
         titles = [h["title"] for h in page["headings"]]
         self.assertEqual(titles, ["Capitolo uno", "Seconda parte"])
-        self.assertIn("[H1] Capitolo uno", page["body"])
-        self.assertIn("[H2] Seconda parte", page["body"])
+        self.assertIn("Titolo 1. Capitolo uno", page["body"])
+        self.assertIn("Titolo 2. Seconda parte", page["body"])
         self.assertNotIn("nascosto", page["body"])
         self.assertNotIn("color: red", page["body"])
         kinds = {item["text"]: item["kind"] for item in page["links"]}
@@ -51,7 +51,7 @@ class HtmlPageTests(unittest.TestCase):
         self.assertNotIn("Non seguire", kinds)
         altra = next(item for item in page["links"] if item["text"] == "Altra pagina")
         self.assertEqual(altra["target"], "https://example.com/libro/altra.html")
-        self.assertEqual(page["anchors"]["inizio"], "[H1] Capitolo uno")
+        self.assertEqual(page["anchors"]["inizio"], "Titolo 1. Capitolo uno")
         self.assertIn("Una nota.", page["anchors"]["nota"])
 
     def test_local_file_roundtrip(self):
@@ -81,9 +81,9 @@ class HtmlPageTests(unittest.TestCase):
             "https://example.com/",
         )
         self.assertEqual([item["occ"] for item in page["headings"]], [1, 2])
-        self.assertEqual(page["body"].count("[H3] Stessa"), 2)
-        second = hp._nth_find(page["body"], "[H3] Stessa", 2)
-        self.assertGreater(second, page["body"].find("[H3] Stessa"))
+        self.assertEqual(page["body"].count("Titolo 3. Stessa"), 2)
+        second = hp._nth_find(page["body"], "Titolo 3. Stessa", 2)
+        self.assertGreater(second, page["body"].find("Titolo 3. Stessa"))
 
     def test_saved_file_resolves_site_links(self):
         folder = tempfile.mkdtemp()
@@ -156,8 +156,78 @@ class HtmlPageTests(unittest.TestCase):
         self.assertNotIn("example.com/a", page["body"])
         self.assertIn("https://example.com/lunga", page["body"])
         address, sentence = hp.heading_open_address(head, "https://www.ansa.it/")
-        self.assertEqual(address, "https://www.ansa.it/notizia.html")
+        self.assertTrue(address.startswith("https://www.ansa.it/notizia.html"))
+        self.assertIn("Caro%20voli", address)
+        self.assertNotIn("example.com", address)
         self.assertIn("Caro voli", sentence)
+
+    def test_bold_and_lists_are_spoken(self):
+        page = hp.build_page(
+            "<h1>Capitolo</h1>"
+            "<p>Il prezzo è <strong>30 euro</strong> oggi.</p>"
+            "<ul><li>Prima</li><li>Vedi <b>questo</b> ora</li></ul>"
+            "<ol><li>Uno</li><li>Due</li></ol>",
+            "https://example.com/",
+        )
+        body = page["body"]
+        self.assertIn("Titolo 1. Capitolo", body)
+        self.assertIn("Il prezzo è grassetto: 30 euro. oggi.", body)
+        self.assertIn("Elenco.", body)
+        self.assertIn("Voce. Prima", body)
+        self.assertIn("Voce. Vedi grassetto: questo. ora", body)
+        self.assertIn("Elenco numerato.", body)
+        self.assertIn("1. Uno", body)
+        self.assertIn("2. Due", body)
+        self.assertEqual(page["headings"][0]["marker"], "Titolo 1. Capitolo")
+        self.assertEqual(page["headings"][0]["title"], "Capitolo")
+
+    def test_follow_text_keeps_the_page_words(self):
+        page = hp.build_page(
+            "<h2>Capitolo</h2>"
+            "<p>Il prezzo è <strong>30 euro</strong> oggi e anche dopo.</p>",
+            "https://example.com/",
+        )
+        follow = hp.heading_follow_text(
+            page["body"], page["headings"][0]["marker"]
+        )
+        self.assertNotIn("grassetto", follow)
+        self.assertIn("30 euro", follow)
+        self.assertIn("oggi e anche dopo", follow)
+
+    def test_script_before_the_article_does_not_eat_it(self):
+        script = "x" * 1_600_000
+        page = hp.build_page(
+            f"<html><head><script>{script}</script></head>"
+            "<body><h1>Dopo</h1><p>Vivo</p></body></html>",
+            "https://example.com/",
+        )
+        self.assertIn("Titolo 1. Dopo", page["body"])
+        self.assertIn("Vivo", page["body"])
+        self.assertNotIn("xxxx", page["body"])
+
+    def test_page_above_eight_megabytes_stays_out(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "grande.html")
+        with open(path, "wb") as handle:
+            handle.write(b"<html><body><h1>No</h1>")
+            handle.write(b"x" * hp.MAX_FETCH_BYTES)
+            handle.write(b"</body></html>")
+        page, err = hp.load_page(path)
+        self.assertEqual(page, {})
+        self.assertEqual(err, hp.MSG_TOO_BIG)
+        self.assertIn("8 MB", err)
+
+    def test_page_over_two_megabytes_opens(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "media.html")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("<html><body><h1>Si</h1><p>testo utile</p><!--")
+            handle.write("x" * (3 * 1024 * 1024))
+            handle.write("--></body></html>")
+        page, err = hp.load_page(path)
+        self.assertEqual(err, "")
+        self.assertIn("Titolo 1. Si", page["body"])
+        self.assertIn("testo utile", page["body"])
 
     def test_browser_keeps_fragment(self):
         argv = hp.windows_browser_argv(
@@ -235,7 +305,7 @@ class EpubChapterTests(unittest.TestCase):
         self.assertEqual(kinds["Stile"], "other")
         jumped, err = hp.load_page(hp.epub_source(path, "OEBPS/c2.xhtml", "ch02"))
         self.assertEqual(err, "")
-        self.assertEqual(jumped["place_marker"], "[H1] Due")
+        self.assertEqual(jumped["place_marker"], "Titolo 1. Due")
         self.assertIn("Secondo capitolo.", jumped["body"])
 
     def test_mark_inside_heading_is_that_heading(self):
@@ -243,8 +313,8 @@ class EpubChapterTests(unittest.TestCase):
             '<h1 id="introduzione"><a id="fm01"></a>INTRODUZIONE</h1><p>Testo.</p>',
             "https://example.com/cap.html",
         )
-        self.assertEqual(page["anchors"].get("fm01"), "[H1] INTRODUZIONE")
-        self.assertEqual(page["anchors"].get("introduzione"), "[H1] INTRODUZIONE")
+        self.assertEqual(page["anchors"].get("fm01"), "Titolo 1. INTRODUZIONE")
+        self.assertEqual(page["anchors"].get("introduzione"), "Titolo 1. INTRODUZIONE")
 
     def test_carroll_book_if_present(self):
         import rtad_docstruct as ds
@@ -271,7 +341,7 @@ class EpubChapterTests(unittest.TestCase):
         )
         self.assertEqual(err, "")
         self.assertNotIn("punto non c'è", opened["message"])
-        self.assertEqual(opened.get("place_marker"), "[H1] INTRODUZIONE")
+        self.assertEqual(opened.get("place_marker"), "Titolo 1. INTRODUZIONE")
 
 
 if __name__ == "__main__":

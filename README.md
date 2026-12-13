@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.26)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.27)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,10 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.27
+
+- Nel lettore di pagina, il testo dice i titoli, il grassetto e gli elenchi, a schermo e a voce. Un titolo è «Titolo 1.» con il suo livello, poi le parole. Un grassetto è «grassetto:» e le parole. Un elenco è «Elenco.» e ogni riga «Voce.». Un elenco numerato è «Elenco numerato.» e le righe 1., 2., 3. Vale per una pagina Internet, un file .html sul disco, un capitolo EPUB, il corpo HTML di un messaggio e un articolo di un feed. Invio sul file .html, o un clic, non apre l'editor. Il tetto della pagina è 8 MB. Sopra, si sente «La pagina supera 8 MB. Aprila nel browser di Windows.» Le parti che il sito disegna solo dopo restano in quel browser. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.26
 
@@ -518,6 +522,10 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.27
+
+- In the page reader, the text says the headings, the bold and the lists, on screen and aloud. A heading is «Titolo 1.» with its level, then the words. Bold is «grassetto:» and the words. A list is «Elenco.» and each line «Voce.». A numbered list is «Elenco numerato.» and the lines 1., 2., 3. It applies to a web page, an .html file on disk, an EPUB chapter, the HTML body of a message and a feed article. Enter on an .html file, or a click, does not open the editor. The page ceiling is 8 MB. Above that, you hear «La pagina supera 8 MB. Aprila nel browser di Windows.» Parts the site draws only afterwards stay in that browser. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.26
 

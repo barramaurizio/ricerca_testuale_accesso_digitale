@@ -22,8 +22,8 @@ from urllib.request import url2pathname
 
 import wx
 
-MAX_FETCH_BYTES = 2 * 1024 * 1024
-MAX_PAGE_CHARS = 1_500_000
+MAX_FETCH_BYTES = 8 * 1024 * 1024
+MAX_PAGE_CHARS = 8_000_000
 MAX_HEADINGS = 300
 MAX_LINKS = 300
 MAX_FIGURES = 300
@@ -60,7 +60,7 @@ MSG_NOT_PAGE = "Questo link non è una pagina. Destinazione: {href}"
 MSG_FILE_FROM_WEB = "Da una pagina Internet non si apre un file del computer."
 MSG_EXTERNAL = "Pagina aperta nel browser di Windows."
 MSG_EXTERNAL_FAIL = "Impossibile aprire la pagina nel browser di Windows."
-MSG_TOO_BIG = "La pagina supera 2 MB. Aprila nel browser di Windows."
+MSG_TOO_BIG = "La pagina supera 8 MB. Aprila nel browser di Windows."
 MSG_TIMEOUT = "La pagina non ha risposto in tempo."
 MSG_HTTP = "La pagina ha risposto con un errore ({code})."
 MSG_DOWNLOAD = "Impossibile scaricare la pagina."
@@ -83,6 +83,7 @@ MSG_HERE = "Sei già in questo capitolo."
 EPUB_MARK = "rtad-epub:"
 
 HINT = (
+    "Nel testo si sentono i titoli, il grassetto e gli elenchi. "
     "Tab: intestazioni, link e testo. "
     "Invio o doppio clic su un'intestazione o su un link della stessa pagina "
     "va a quel punto, qui. "
@@ -127,6 +128,7 @@ MSG_CHAT_PAGE = (
 )
 
 HINT_EPUB = (
+    "Nel testo si sentono i titoli, il grassetto e gli elenchi. "
     "Tab: sommario, intestazioni, link, figure e testo. "
     "Invio o doppio clic sul sommario apre quel capitolo, qui. "
     "Invio o doppio clic su un'intestazione o su un link interno resta nel libro. "
@@ -152,6 +154,8 @@ _ATTR = re.compile(
     re.I,
 )
 _TITLE = re.compile(r"<title\b[^>]*>(.*?)</title>", re.I | re.S)
+_BOLD_ON = "\ue010"
+_BOLD_OFF = "\ue011"
 _CHARSET = re.compile(
     r"""charset\s*=\s*["']?\s*([a-zA-Z0-9._-]+)""",
     re.I,
@@ -209,11 +213,38 @@ def _attr(tag: str, name: str) -> str:
     return ""
 
 
+def heading_marker(level: int, text: str) -> str:
+    """Riga del titolo, la stessa a schermo e a voce."""
+    words = (text or "").strip()
+    return f"Titolo {int(level)}. {words}".strip()
+
+
+def _format_bold_spans(text: str) -> str:
+    """«grassetto: parole.» al posto del tag, a schermo e a voce."""
+
+    def repl(match: re.Match) -> str:
+        inner = re.sub(r"\s+", " ", match.group(1) or "").strip()
+        if not inner:
+            return ""
+        if inner[-1] in ".!?;:":
+            return f"grassetto: {inner} "
+        return f"grassetto: {inner}. "
+
+    text = re.sub(
+        re.escape(_BOLD_ON) + r"(.*?)" + re.escape(_BOLD_OFF),
+        repl,
+        text or "",
+        flags=re.S,
+    )
+    return text.replace(_BOLD_ON, "").replace(_BOLD_OFF, "")
+
+
 def _inline_text(fragment: str) -> str:
     text = re.sub(r"(?is)<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->", " ", fragment or "")
     text = re.sub(r"(?i)<br\s*/?>", " ", text)
     text = re.sub(r"<[^>]+>", " ", text)
     text = html_lib.unescape(text)
+    text = _format_bold_spans(text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -534,10 +565,8 @@ def classify_href(base: str, href: str) -> dict:
 
 
 def build_page(raw: str, base: str) -> dict:
-    """Titolo, intestazioni, link e testo con marcatori [H1]."""
+    """Titolo, intestazioni, link e testo. Titoli, grassetto ed elenchi si sentono."""
     raw = raw or ""
-    if len(raw) > MAX_PAGE_CHARS:
-        raw = raw[:MAX_PAGE_CHARS]
     title_match = _TITLE.search(raw)
     title = _inline_text(title_match.group(1)) if title_match else ""
     raw = re.sub(
@@ -545,6 +574,8 @@ def build_page(raw: str, base: str) -> dict:
         " ",
         raw,
     )
+    if len(raw) > MAX_PAGE_CHARS:
+        raw = raw[:MAX_PAGE_CHARS]
     headings = []
     links = []
     figures = []
@@ -564,12 +595,25 @@ def build_page(raw: str, base: str) -> dict:
     line_hrefs: list[str] = []
     skip_until = ""
     marker_occ: dict[str, int] = {}
+    list_stack: list[dict] = []
+    item_needs_prefix = False
+    bold_depth = 0
     i = 0
     n = len(raw)
 
+    def _with_item_prefix(piece: str) -> str:
+        nonlocal item_needs_prefix
+        if not piece or not item_needs_prefix or not list_stack:
+            return piece
+        item_needs_prefix = False
+        top = list_stack[-1]
+        if top.get("kind") == "ol":
+            return f"{int(top.get('n') or 0)}. {piece}"
+        return f"Voce. {piece}"
+
     def add_heading(level: int, text: str, anchor: str, href: str):
-        marker = f"[H{level}] {text}"
-        lines.append(marker)
+        marker = heading_marker(level, text)
+        lines.append(_with_item_prefix(marker))
         target = ""
         if href:
             info = classify_href(base, href)
@@ -642,9 +686,21 @@ def build_page(raw: str, base: str) -> dict:
         piece = re.sub(r" ([.,;:!?»)])", r"\1", piece)
         return [piece] if piece else []
 
+    def _close_bold_span(raw_current: str) -> str:
+        if not bold_depth:
+            return raw_current
+        if _BOLD_ON not in raw_current:
+            raw_current = _BOLD_ON + raw_current
+        tail = raw_current.rfind(_BOLD_ON)
+        if _BOLD_OFF not in raw_current[tail + 1 :]:
+            raw_current += _BOLD_OFF
+        return raw_current
+
     def _take_pieces() -> list[str]:
-        raw_current = "".join(current)
+        raw_current = _close_bold_span("".join(current))
         current.clear()
+        if bold_depth:
+            current.append(_BOLD_ON)
         figs = list(line_figs)
         line_figs.clear()
         return _place_images(raw_current, figs)
@@ -664,6 +720,7 @@ def build_page(raw: str, base: str) -> dict:
                     token = info.get("target") or ""
                 if token and token not in piece:
                     piece = piece + " " + token
+            piece = _with_item_prefix(piece)
             if piece:
                 lines.append(piece)
                 while pending_anchors:
@@ -672,6 +729,7 @@ def build_page(raw: str, base: str) -> dict:
         for piece in pieces:
             if not piece:
                 continue
+            piece = _with_item_prefix(piece)
             lines.append(piece)
             while pending_anchors:
                 remember(pending_anchors.pop(0), piece)
@@ -724,6 +782,49 @@ def build_page(raw: str, base: str) -> dict:
                     )
                     current.append(f"\ue000{len(line_figs) - 1}\ue001")
             continue
+        if name in ("strong", "b") and not heading_level:
+            if closing:
+                if bold_depth:
+                    bold_depth -= 1
+                    if bold_depth == 0:
+                        current.append(_BOLD_OFF)
+            else:
+                bold_depth += 1
+                if bold_depth == 1:
+                    current.append(_BOLD_ON)
+            continue
+        if not closing and name in ("ul", "ol"):
+            flush_line()
+            list_stack.append({"kind": name, "n": 0, "said": False})
+            continue
+        if closing and name in ("ul", "ol"):
+            flush_line()
+            if list_stack:
+                list_stack.pop()
+            item_needs_prefix = False
+            continue
+        if not closing and name == "li":
+            flush_line()
+            if list_stack:
+                top = list_stack[-1]
+                top["n"] = int(top.get("n") or 0) + 1
+                if not top.get("said"):
+                    lines.append(
+                        "Elenco numerato." if top.get("kind") == "ol" else "Elenco."
+                    )
+                    top["said"] = True
+                item_needs_prefix = True
+            continue
+        if closing and name == "li":
+            flush_line()
+            if item_needs_prefix and list_stack:
+                top = list_stack[-1]
+                if top.get("kind") == "ol":
+                    lines.append(f"{int(top.get('n') or 0)}.")
+                else:
+                    lines.append("Voce.")
+            item_needs_prefix = False
+            continue
         if closing and heading_level and name == f"h{heading_level}":
             text = " ".join(piece for piece in _take_pieces() if piece).strip()
             if text:
@@ -736,7 +837,6 @@ def build_page(raw: str, base: str) -> dict:
             continue
         if closing and name in (
             "p",
-            "li",
             "tr",
             "div",
             "dt",
@@ -1019,6 +1119,16 @@ def _with_text_fragment(address: str, title: str, follow: str = "") -> str:
     return root + "#" + directive
 
 
+def _spoken_to_plain(text: str) -> str:
+    """Toglie le parole del lettore. Restano quelle della pagina, per il browser."""
+    text = re.sub(r"^Titolo [1-6]\.\s*", "", text or "")
+    text = re.sub(r"^(?:Elenco numerato\.|Elenco\.)\s*", "", text)
+    text = re.sub(r"^Voce\.\s*", "", text)
+    text = re.sub(r"^\d+\.\s+", "", text)
+    text = re.sub(r"\bgrassetto:\s*", "", text)
+    return " ".join(text.split()).strip()
+
+
 def heading_follow_text(body: str, marker: str, occ: int = 1) -> str:
     """Prima riga di testo dopo l'intestazione, nel lettore."""
     lines = (body or "").splitlines()
@@ -1031,7 +1141,7 @@ def heading_follow_text(body: str, marker: str, occ: int = 1) -> str:
         if seen != max(int(occ or 1), 1):
             continue
         for nxt in lines[index + 1 : index + 8]:
-            text = " ".join(nxt.split())
+            text = _spoken_to_plain(nxt)
             if not text or text.startswith("[H") or text.lower().startswith("http"):
                 continue
             return text
@@ -1405,7 +1515,7 @@ class HtmlBrowserFrame(wx.Frame):
             if headings:
                 for i, item in enumerate(headings, 1):
                     self.lst_heads.Append(
-                        f"{i}. [H{item.get('level') or 1}] {item.get('title') or ''}"
+                        f"{i}. {heading_marker(int(item.get('level') or 1), item.get('title') or '')}"
                     )
             else:
                 self.lst_heads.Append(MSG_NO_HEAD)
@@ -1595,7 +1705,7 @@ class HtmlBrowserFrame(wx.Frame):
             pass
         wx.CallAfter(self._park_caret, start)
         if announce:
-            self._say(MSG_HEADING.format(title=title or marker))
+            self._say(marker or MSG_HEADING.format(title=title))
 
     def _park_caret(self, start: int):
         if not self._alive:

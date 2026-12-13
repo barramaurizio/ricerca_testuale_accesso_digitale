@@ -1,0 +1,92 @@
+🌟 Novità della Versione 2.0.27
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 13/12/2026. GitHub `v2.0.27` / `app-v2.0.27`. Il commit corto entra prima del push. Sulla 2.0.26, pubblicata il 12/12/2026: GitHub `v2.0.26` / `app-v2.0.26`, commit `9026cb1`. DataStore #13740 via #13741 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.27
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.27
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nel lettore di pagina, il testo dice i titoli, il grassetto e gli elenchi, a schermo e a voce. Un titolo è «Titolo 1.» con il suo livello, poi le parole. Un grassetto è «grassetto:» e le parole. Un elenco è «Elenco.» e ogni riga «Voce.». Un elenco numerato è «Elenco numerato.» e le righe 1., 2., 3. Vale per una pagina Internet, un file .html sul disco, un capitolo EPUB, il corpo HTML di un messaggio e un articolo di un feed. Invio sul file .html, o un clic, non apre l'editor. Il tetto della pagina è 8 MB. Sopra, si sente «La pagina supera 8 MB. Aprila nel browser di Windows.» Le parti che il sito disegna solo dopo restano in quel browser. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In the page reader, the text says the headings, the bold and the lists, on screen and aloud. A heading is «Titolo 1.» with its level, then the words. Bold is «grassetto:» and the words. A list is «Elenco.» and each line «Voce.». A numbered list is «Elenco numerato.» and the lines 1., 2., 3. It applies to a web page, an .html file on disk, an EPUB chapter, the HTML body of a message and a feed article. Enter on an .html file, or a click, does not open the editor. The page ceiling is 8 MB. Above that, you hear «La pagina supera 8 MB. Aprila nel browser di Windows.» Parts the site draws only afterwards stay in that browser. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.27.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.27
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.27
+
+Descrizione:
+stessa della release Add-on.
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.27.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.27.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nel lettore di pagina il testo dice i titoli, il grassetto e gli elenchi. Il tetto della pagina è 8 MB.
+
+Summary EN:
+In the page reader the text says the headings, the bold and the lists. The page ceiling is 8 MB.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.27/ricerca_testuale_accesso_digitale-2.0.27.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.27
+
+Description:
+Nel lettore di pagina, il testo dice i titoli, il grassetto e gli elenchi, a schermo e a voce. Un titolo è «Titolo 1.» con il suo livello, poi le parole. Un grassetto è «grassetto:» e le parole. Un elenco è «Elenco.» e ogni riga «Voce.». Un elenco numerato è «Elenco numerato.» e le righe 1., 2., 3. Vale per una pagina Internet, un file .html sul disco, un capitolo EPUB, il corpo HTML di un messaggio e un articolo di un feed. Invio sul file .html, o un clic, non apre l'editor. Il tetto della pagina è 8 MB. Sopra, si sente «La pagina supera 8 MB. Aprila nel browser di Windows.» Le parti che il sito disegna solo dopo restano in quel browser.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+In the page reader, the text says the headings, the bold and the lists, on screen and aloud. A heading is «Titolo 1.» with its level, then the words. Bold is «grassetto:» and the words. A list is «Elenco.» and each line «Voce.». A numbered list is «Elenco numerato.» and the lines 1., 2., 3. It applies to a web page, an .html file on disk, an EPUB chapter, the HTML body of a message and a feed article. Enter on an .html file, or a click, does not open the editor. The page ceiling is 8 MB. Above that, you hear «La pagina supera 8 MB. Aprila nel browser di Windows.» Parts the site draws only afterwards stay in that browser.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

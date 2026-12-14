@@ -25,15 +25,21 @@ NEED_SPEECH = (
 )
 
 INSTRUCTIONS = (
+    "Ctrl+T apre un altro Confronta file, vuoto. "
+    "Invio sulla voce Confronta file in Strumenti, o un clic, fa la stessa cosa. "
+    "Questo resta com'è. "
     "Aggiungi almeno due file, fino a 12. "
     "Alt+A aggiunge, anche se sei sull'elenco. "
     "Alt+L toglie il file sotto il cursore, anche mentre ne aggiungi altri. "
-    "Nell'elenco: Shift+freccia giù prende un gruppo, Control+freccia salta, "
+    "Nella scelta dei file: Shift+freccia giù prende un gruppo, Control+freccia salta, "
     "Control+Spazio aggiunge o toglie un file, Alt+C cambia cartella. "
+    "In questa finestra Alt+C chiude. "
+    "Alt+C, oppure Invio sul pulsante Chiudi, o un clic, chiude. "
+    "Alt+O confronta. Alt+C non è Alt+O. "
     "Sotto, i file già nel confronto: Alt+L ne toglie uno prima di Invio. "
     "Confronta mostra solo le parti diverse, a schermo e a voce. "
     "Un'immagine si legge con l'OCR già scelto. "
-    "Invio sul pulsante Confronta, o un clic, confronta quel testo. "
+    "Alt+O, oppure Invio sul pulsante Confronta, o un clic, confronta quel testo. "
     "Se non ci sono lettere: «Nessun testo letto.» "
     "Un audio o un video si trascrive e poi si confrontano le frasi. "
     "Se accanto al file c'è già la trascrizione, si usa quella. "
@@ -485,7 +491,7 @@ class CompareFrame(wx.Frame):
         row = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_add = wx.Button(panel, label="&Aggiungi file…")
         self.btn_remove = wx.Button(panel, label="Tog&li")
-        self.btn_run = wx.Button(panel, label="&Confronta")
+        self.btn_run = wx.Button(panel, label="Confr&onta")
         self.btn_ask = wx.Button(panel, label="Chiedi a &Gemini")
         for btn, handler in (
             (self.btn_add, self.on_add),
@@ -513,7 +519,7 @@ class CompareFrame(wx.Frame):
         vbox.Add(self.txt, 1, wx.EXPAND | wx.ALL, 8)
 
         row2 = wx.BoxSizer(wx.HORIZONTAL)
-        self.btn_copy = wx.Button(panel, label="&Copia")
+        self.btn_copy = wx.Button(panel, label="Copia")
         self.btn_save = wx.Button(panel, label="&Salva testo…")
         self.btn_close = wx.Button(panel, label="&Chiudi")
         self.btn_copy.Bind(wx.EVT_BUTTON, self.on_copy)
@@ -576,18 +582,31 @@ class CompareFrame(wx.Frame):
         self.lst.SetSelection(max(0, min(int(prefer), len(self._paths) - 1)))
 
     def _on_char_hook(self, event):
+        key = event.GetKeyCode()
         if (
             event.AltDown()
             and not event.ControlDown()
             and not event.ShiftDown()
         ):
-            key = event.GetKeyCode()
             if key in (ord("A"), ord("a")):
                 self.on_add()
                 return
             if key in (ord("L"), ord("l")):
                 self.on_remove()
                 return
+            if key in (ord("C"), ord("c")):
+                self.on_close(None)
+                return
+            if key in (ord("O"), ord("o")):
+                self.on_run(None)
+                return
+        if (
+            key == wx.WXK_ESCAPE
+            and not event.ControlDown()
+            and not event.AltDown()
+        ):
+            self.on_close(None)
+            return
         event.Skip()
 
     def _set_busy(self, busy: bool) -> None:
@@ -872,10 +891,22 @@ class CompareFrame(wx.Frame):
 def open_compare_frame(
     speak, extract_text, ask_gemini, initial_path="", config_dir=""
 ):
-    return CompareFrame(
+    frame = CompareFrame(
         speak,
         extract_text,
         ask_gemini,
         initial_path=initial_path,
         config_dir=config_dir,
     )
+    try:
+        import rtad_cycle
+
+        rtad_cycle.bind_another(
+            frame,
+            lambda s=speak, ex=extract_text, ask=ask_gemini, cfg=config_dir or "": open_compare_frame(
+                s, ex, ask, "", cfg
+            ),
+        )
+    except Exception:
+        pass
+    return frame

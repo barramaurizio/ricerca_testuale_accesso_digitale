@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.27)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.28)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,14 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.28
+
+- Con più finestre dello stesso tipo, per esempio più editor, più lettori di pagina o più riproduttori, Ctrl+Tab passa alla successiva. Ctrl+Maiusc+Tab torna alla precedente. Vale solo mentre sei già in RTAD. A schermo, nel titolo della finestra, e a voce, si legge il nome e quante sono, per esempio «Editor di testo — nome — 2 di 3.». Se ce n'è una sola, si sente «C'è solo questa finestra.» Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. Alt+Tab resta quello di Windows. Dalla finestra principale, da un editor e dal lettore del documento, Ctrl+T resta l'editor vuoto. Ctrl+Tab non è Ctrl+T e non è Alt+Tab. Vale per la Standalone e per l'Add-on.
+
+- Dalla finestra in cui stai, Ctrl+T apre un'altra finestra vuota dello stesso tipo. Invio sulla stessa voce in Strumenti, o un clic, fa la stessa cosa. Vale per il riproduttore, Taglia e unisci audio/video, Taglia e unisci immagini, Converti audio e video, PDF e testo, Scrivi nel PDF e Confronta file. Quella in cui stai resta com'è. Nel riproduttore, quello che suonava va in pausa. In Converti, Alt+T resta Converti tutti. In Taglia e unisci audio/video, Alt+T resta Tieni. In Taglia e unisci immagini, Alt+T resta Tieni questo taglio. In PDF e testo, Alt+T resta Tieni queste pagine. Ctrl+T non è Alt+T. Nella dettatura, Ctrl+T dice «La dettatura è già aperta.» La fotocamera resta da sola, finché la si chiude. Tutto sull'audio/video e Tutto sull'immagine si avviano una alla volta: finché scegli, le altre finestre aspettano; dopo Avvia la principale torna libera, e una seconda analisi dice «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» Alt+T, sulla finestra principale, resta Tutto il PC. Vale per la Standalone e per l'Add-on.
+
+- In Confronta file, Alt+C chiude. Alt+C, oppure Invio sul pulsante Chiudi, o un clic, chiude. Anche Esc chiude. Alt+O, oppure Invio sul pulsante Confronta, o un clic, confronta. Nella scelta dei file, Alt+C cambia cartella: lì non chiude. Alt+C non è Alt+O. Alt+A aggiunge e Alt+L toglie, come prima. Copia non ha una lettera: Invio sul pulsante, o un clic. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.27
 
@@ -522,6 +530,14 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.28
+
+- With more than one window of the same kind, for example more editors, more page readers or more players, Ctrl+Tab goes to the next one. Ctrl+Shift+Tab goes back to the previous one. It works only while you are already in RTAD. On screen, in the window title, and aloud, you get the name and how many there are, for example «Editor di testo — nome — 2 di 3.». If there is only one, you hear «C'è solo questa finestra.» A click on the window, or on its icon on the Windows taskbar, brings that one forward. Alt+Tab stays Windows'. From the main window, from an editor and from the document reader, Ctrl+T still opens an empty editor. Ctrl+Tab is not Ctrl+T and it is not Alt+Tab. Standalone and Add-on.
+
+- From the window you are in, Ctrl+T opens another empty window of the same kind. Enter on the same item in Strumenti, or a click, does the same. It applies to the player, Taglia e unisci audio/video, Taglia e unisci immagini, Converti audio e video, PDF e testo, Scrivi nel PDF and Confronta file. The one you are in stays as it is. In the player, the one that was playing pauses. In Converti, Alt+T stays Converti tutti. In Taglia e unisci audio/video, Alt+T stays Tieni. In Taglia e unisci immagini, Alt+T stays Tieni questo taglio. In PDF e testo, Alt+T stays Tieni queste pagine. Ctrl+T is not Alt+T. In dictation, Ctrl+T says «La dettatura è già aperta.» The camera stays alone until you close it. Tutto sull'audio/video and Tutto sull'immagine start one at a time: while you choose, the other windows wait; after Avvia the main window is free again, and a second analysis says «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» On the main window, Alt+T stays Tutto il PC. Standalone and Add-on.
+
+- In Confronta file, Alt+C closes. Alt+C, or Enter on the button Chiudi, or a click, closes. Esc closes too. Alt+O, or Enter on the button Confronta, or a click, compares. In the file chooser, Alt+C changes folder: there it does not close. Alt+C is not Alt+O. Alt+A still adds and Alt+L still removes. Copia has no letter: Enter on the button, or a click. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.27
 

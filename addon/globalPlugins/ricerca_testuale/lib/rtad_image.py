@@ -55,6 +55,9 @@ _WILDCARD = (
 )
 _INTRO = (
     "Taglia e unisci immagini. "
+    "Ctrl+T ne apre un altro, vuoto. "
+    "Invio sulla voce Taglia e unisci immagini in Strumenti, o un clic, fa la stessa cosa. "
+    "Questo resta com'è. Alt+T resta Tieni questo taglio. Ctrl+T non è Alt+T. "
     "Invio sul pulsante Aggiungi file, o un clic, mette le immagini in elenco. "
     "Invio sul pulsante Aggiungi cartella, o un clic, mette le immagini di quella cartella. "
     "Le cartelle che stanno dentro non si aprono. "
@@ -783,6 +786,15 @@ def open_dialog(parent, speaker, paths=None, make_pdf=False):
             holder.append(dialog)
         dialog.Show()
         dialog._modeless = True
+        try:
+            import rtad_cycle
+
+            rtad_cycle.bind_another(
+                dialog,
+                lambda p=parent, s=speaker: open_dialog(p, s, None, False),
+            )
+        except Exception:
+            pass
         return dialog
     except Exception as exc:
         msg = f"Errore nelle immagini: {exc}"

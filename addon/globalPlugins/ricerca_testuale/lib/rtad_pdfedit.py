@@ -98,6 +98,9 @@ _IMAGE_WILDCARD = (
 
 _INTRO = (
     "Scrivi nel PDF. "
+    "Ctrl+T ne apre un altro, vuoto. "
+    "Invio sulla voce Scrivi nel PDF in Strumenti, o un clic, fa la stessa cosa. "
+    "Questo resta com'è. "
     "Il file di partenza resta com'è. Il file scritto si chiama nome-scritto. "
     "Se c'è già, si aggiorna quello: non ne nasce un altro. "
     "Esc non scrive. "
@@ -2500,6 +2503,15 @@ def open_dialog(parent, speaker, paths=None):
     """Finestra non modale: il lettore, la musica e un altro documento restano aperti."""
     dialog = PdfDialog(parent, speaker, paths or [])
     dialog._modeless = True
+    try:
+        import rtad_cycle
+
+        rtad_cycle.bind_another(
+            dialog,
+            lambda p=parent, s=speaker: open_dialog(p, s, None),
+        )
+    except Exception:
+        pass
     holder = getattr(parent, "_rtad_pdf_dialogs", None)
     if holder is None:
         holder = []

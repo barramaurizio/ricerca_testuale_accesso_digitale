@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.27
 
-Pubblicata il 13/12/2026. GitHub `v2.0.27` / `app-v2.0.27`, commit `64602eb`. Sulla 2.0.26, pubblicata il 12/12/2026: GitHub `v2.0.26` / `app-v2.0.26`, commit `9026cb1`. DataStore #13740 via #13741 accettato.
+Pubblicata il 13/12/2026. GitHub `v2.0.27` / `app-v2.0.27`, commit `64602eb`. DataStore #13770 via #13773 accettato. Sulla 2.0.26, pubblicata il 12/12/2026: GitHub `v2.0.26` / `app-v2.0.26`, commit `9026cb1`. DataStore #13740 via #13741 accettato.
 
 Vale per Standalone e Add-on. Stessa frase a voce e a schermo.
 

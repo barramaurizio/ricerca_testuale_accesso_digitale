@@ -1,0 +1,100 @@
+🌟 Novità della Versione 2.0.28
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Pubblicata il 14/12/2026. GitHub `v2.0.28` / `app-v2.0.28`. Il commit corto entra prima del push. Sulla 2.0.27, pubblicata il 13/12/2026: GitHub `v2.0.27` / `app-v2.0.27`, commit `64602eb`. DataStore #13770 via #13773 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.28
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.28
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Con più finestre dello stesso tipo, per esempio più editor, più lettori di pagina o più riproduttori, Ctrl+Tab passa alla successiva. Ctrl+Maiusc+Tab torna alla precedente. Vale solo mentre sei già in RTAD. A schermo, nel titolo della finestra, e a voce, si legge il nome e quante sono, per esempio «Editor di testo — nome — 2 di 3.». Se ce n'è una sola, si sente «C'è solo questa finestra.» Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. Alt+Tab resta quello di Windows. Dalla finestra principale, da un editor e dal lettore del documento, Ctrl+T resta l'editor vuoto. Ctrl+Tab non è Ctrl+T e non è Alt+Tab. Vale per la Standalone e per l'Add-on.
+- Dalla finestra in cui stai, Ctrl+T apre un'altra finestra vuota dello stesso tipo. Invio sulla stessa voce in Strumenti, o un clic, fa la stessa cosa. Vale per il riproduttore, Taglia e unisci audio/video, Taglia e unisci immagini, Converti audio e video, PDF e testo, Scrivi nel PDF e Confronta file. Quella in cui stai resta com'è. Nel riproduttore, quello che suonava va in pausa. In Converti, Alt+T resta Converti tutti. In Taglia e unisci audio/video, Alt+T resta Tieni. In Taglia e unisci immagini, Alt+T resta Tieni questo taglio. In PDF e testo, Alt+T resta Tieni queste pagine. Ctrl+T non è Alt+T. Nella dettatura, Ctrl+T dice «La dettatura è già aperta.» La fotocamera resta da sola, finché la si chiude. Tutto sull'audio/video e Tutto sull'immagine si avviano una alla volta: finché scegli, le altre finestre aspettano; dopo Avvia la principale torna libera, e una seconda analisi dice «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» Alt+T, sulla finestra principale, resta Tutto il PC. Vale per la Standalone e per l'Add-on.
+- In Confronta file, Alt+C chiude. Alt+C, oppure Invio sul pulsante Chiudi, o un clic, chiude. Anche Esc chiude. Alt+O, oppure Invio sul pulsante Confronta, o un clic, confronta. Nella scelta dei file, Alt+C cambia cartella: lì non chiude. Alt+C non è Alt+O. Alt+A aggiunge e Alt+L toglie, come prima. Copia non ha una lettera: Invio sul pulsante, o un clic. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- With more than one window of the same kind, for example more editors, more page readers or more players, Ctrl+Tab goes to the next one. Ctrl+Shift+Tab goes back to the previous one. It works only while you are already in RTAD. On screen, in the window title, and aloud, you get the name and how many there are, for example «Editor di testo — nome — 2 di 3.». If there is only one, you hear «C'è solo questa finestra.» A click on the window, or on its icon on the Windows taskbar, brings that one forward. Alt+Tab stays Windows'. From the main window, from an editor and from the document reader, Ctrl+T still opens an empty editor. Ctrl+Tab is not Ctrl+T and it is not Alt+Tab. Standalone and Add-on.
+- From the window you are in, Ctrl+T opens another empty window of the same kind. Enter on the same item in Strumenti, or a click, does the same. It applies to the player, Taglia e unisci audio/video, Taglia e unisci immagini, Converti audio e video, PDF e testo, Scrivi nel PDF and Confronta file. The one you are in stays as it is. In the player, the one that was playing pauses. In Converti, Alt+T stays Converti tutti. In Taglia e unisci audio/video, Alt+T stays Tieni. In Taglia e unisci immagini, Alt+T stays Tieni questo taglio. In PDF e testo, Alt+T stays Tieni queste pagine. Ctrl+T is not Alt+T. In dictation, Ctrl+T says «La dettatura è già aperta.» The camera stays alone until you close it. Tutto sull'audio/video and Tutto sull'immagine start one at a time: while you choose, the other windows wait; after Avvia the main window is free again, and a second analysis says «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» On the main window, Alt+T stays Tutto il PC. Standalone and Add-on.
+- In Confronta file, Alt+C closes. Alt+C, or Enter on the button Chiudi, or a click, closes. Esc closes too. Alt+O, or Enter on the button Confronta, or a click, compares. In the file chooser, Alt+C changes folder: there it does not close. Alt+C is not Alt+O. Alt+A still adds and Alt+L still removes. Copia has no letter: Enter on the button, or a click. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.28.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.28
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.28
+
+Descrizione:
+stessa della release Add-on.
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.28.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.28.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Con più finestre dello stesso tipo, Ctrl+Tab passa alla successiva. Un clic sulla finestra, o sulla sua icona, porta davanti quella. Alt+Tab resta quello di Windows.
+
+Summary EN:
+With more than one window of the same kind, Ctrl+Tab goes to the next one. A click on the window, or on its icon, brings that one forward. Alt+Tab stays Windows'.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.28/ricerca_testuale_accesso_digitale-2.0.28.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.28
+
+Description:
+Con più finestre dello stesso tipo, per esempio più editor, più lettori di pagina o più riproduttori, Ctrl+Tab passa alla successiva. Ctrl+Maiusc+Tab torna alla precedente. Vale solo mentre sei già in RTAD. A schermo, nel titolo della finestra, e a voce, si legge il nome e quante sono, per esempio «Editor di testo — nome — 2 di 3.». Se ce n'è una sola, si sente «C'è solo questa finestra.» Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. Alt+Tab resta quello di Windows. Dalla finestra principale, da un editor e dal lettore del documento, Ctrl+T resta l'editor vuoto. Ctrl+Tab non è Ctrl+T e non è Alt+Tab.
+Dalla finestra in cui stai, Ctrl+T apre un'altra finestra vuota dello stesso tipo, dove il menu già ne apre più di una. Invio sulla stessa voce in Strumenti, o un clic, fa la stessa cosa. Nella dettatura, Ctrl+T dice «La dettatura è già aperta.» La fotocamera e le due analisi restano una alla volta.
+In Confronta file, Alt+C chiude. Alt+O confronta. Nella scelta dei file, Alt+C cambia cartella. Alt+C non è Alt+O.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+With more than one window of the same kind, for example more editors, more page readers or more players, Ctrl+Tab goes to the next one. Ctrl+Shift+Tab goes back to the previous one. It works only while you are already in RTAD. On screen, in the window title, and aloud, you get the name and how many there are, for example «Editor di testo — nome — 2 di 3.». If there is only one, you hear «C'è solo questa finestra.» A click on the window, or on its icon on the Windows taskbar, brings that one forward. Alt+Tab stays Windows'. From the main window, from an editor and from the document reader, Ctrl+T still opens an empty editor. Ctrl+Tab is not Ctrl+T and it is not Alt+Tab.
+From the window you are in, Ctrl+T opens another empty window of the same kind, where the menu already opens more than one. Enter on the same item in Strumenti, or a click, does the same. In dictation, Ctrl+T says «La dettatura è già aperta.» The camera and the two analyses stay one at a time.
+In Confronta file, Alt+C closes. Alt+O compares. In the file chooser, Alt+C changes folder. Alt+C is not Alt+O.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

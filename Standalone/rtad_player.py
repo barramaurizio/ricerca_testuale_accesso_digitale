@@ -97,9 +97,13 @@ HINT = (
     "se ci sono la chiave AcoustID, fpcalc e la rete. "
     "Di solito resta spento. Il pulsante non ha una lettera Alt. "
     "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
-    "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
-    "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
-    "Alt+Tab fa la stessa cosa. "
+    "Ctrl+T ne apre un altro, vuoto. "
+    "Invio sulla voce Riproduttore audio/video in Strumenti, o un clic, fa la stessa cosa. "
+    "Quello in cui stai resta com'è. "
+    "Ctrl+Tab passa al riproduttore successivo. Ctrl+Maiusc+Tab torna al precedente. "
+    "Vale solo mentre sei già in RTAD. "
+    "Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. "
+    "Alt+Tab resta quello di Windows. "
     "Sull'elenco: frecce su/giù scelgono; Invio, Spazio o un clic "
     "(o Vai al segnalibro) riparte da quel punto, senza crearne di nuovi. "
     "Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. "
@@ -1076,9 +1080,13 @@ def _build_player():
                 "Invio sul pulsante Metti segnalibro, o un clic, salva il punto in cui sei. "
                 "Pausa e Ferma non lo creano da soli. Il pulsante non ha una lettera Alt. "
                 "Un secondo riproduttore si apre accanto: quello che suonava va in pausa. "
-                "Per passare all'altro: un clic sulla sua finestra, o sulla sua icona "
-                "nella barra di Windows, oppure Riduci a icona e poi un clic sull'altra. "
-                "Alt+Tab fa la stessa cosa. "
+                "Ctrl+T ne apre un altro, vuoto. "
+                "Invio sulla voce Riproduttore audio/video in Strumenti, o un clic, fa la stessa cosa. "
+                "Quello in cui stai resta com'è. "
+                "Per passare all'altro, Ctrl+Tab passa al successivo. "
+                "Ctrl+Maiusc+Tab torna al precedente. Vale solo mentre sei già in RTAD. "
+                "Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. "
+                "Alt+Tab resta quello di Windows. "
                 "Trascina un audio o un video, oppure Control+Alt+V, "
                 "oppure Invio su Incolla o su Sfoglia."
             )
@@ -2898,6 +2906,17 @@ def open_dialog(
             holder.append(dialog)
         dialog.Show()
         dialog._modeless = True
+        try:
+            import rtad_cycle
+
+            rtad_cycle.bind_another(
+                dialog,
+                lambda p=parent, s=speaker, cfg=config_dir or "", clip=clipboard_paths: open_dialog(
+                    p, s, "", cfg, clipboard_paths=clip
+                ),
+            )
+        except Exception:
+            pass
         return dialog
     except Exception as exc:
         log.exception("open_dialog riproduttore")

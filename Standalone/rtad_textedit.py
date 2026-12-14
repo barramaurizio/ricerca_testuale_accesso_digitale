@@ -76,6 +76,10 @@ HINT = (
     "Ctrl+T apre un altro editor vuoto, anche da qui. "
     "Quello in cui stai resta com'è. "
     "Alt+T, sulla finestra principale, resta Tutto il PC. Ctrl+T non è Alt+T. "
+    "Ctrl+Tab passa all'editor successivo. Ctrl+Maiusc+Tab torna al precedente. "
+    "Vale solo mentre sei già in RTAD. "
+    "Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. "
+    "Alt+Tab resta quello di Windows. Ctrl+Tab non è Ctrl+T. "
     "Esc chiude solo questa finestra: se il testo non è cambiato, il file resta com'è; "
     "se è cambiato, resta la domanda. "
     "Scrivi nel riquadro. Invio va a capo. Ctrl+Z annulla l'ultima scrittura nel riquadro. "
@@ -145,7 +149,11 @@ OFFICE_HINT = (
     "Invio sul pulsante Apri in sola lettura, o un clic, "
     "apre una copia con l'app predefinita, senza scrivere qui. "
     "Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. "
-    "Non è il Word completo. L'operatore integrato viene dopo."
+    "Non è il Word completo. L'operatore integrato viene dopo. "
+    "Ctrl+Tab passa all'editor successivo. Ctrl+Maiusc+Tab torna al precedente. "
+    "Vale solo mentre sei già in RTAD. "
+    "Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. "
+    "Alt+Tab resta quello di Windows."
 )
 DEFAULT_APPS_MSG = (
     "Apro le impostazioni di Windows per le app predefinite. "

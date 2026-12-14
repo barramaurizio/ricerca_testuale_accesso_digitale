@@ -130,6 +130,7 @@ MSG_CAPTURE_STALL = (
 
 INSTRUCTION = (
     "Tab scorre i campi, dall'alto in basso. Shift+Tab torna indietro. Esc chiude.\n"
+    "Ctrl+T dice «La dettatura è già aperta.» Non se ne apre una seconda.\n"
     "La finestra resta aperta, come il riproduttore e i documenti. "
     "La finestra principale resta utilizzabile: mentre il testo finisce di scriversi "
     "puoi cercare, leggere e scaricare. "
@@ -2821,6 +2822,15 @@ def open_dialog(parent, speaker):
     dialog.Show()
     try:
         dialog.Raise()
+    except Exception:
+        pass
+    try:
+        import rtad_cycle
+
+        rtad_cycle.bind_another(
+            dialog,
+            lambda p=parent, s=speaker: open_dialog(p, s),
+        )
     except Exception:
         pass
     return dialog

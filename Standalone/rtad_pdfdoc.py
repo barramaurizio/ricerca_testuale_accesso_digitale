@@ -58,6 +58,9 @@ _EXTS = {".pdf"}
 _WILDCARD = "PDF|*.pdf|Tutti i file|*.*"
 _INTRO = (
     "PDF e testo. "
+    "Ctrl+T ne apre un altro, vuoto. "
+    "Invio sulla voce PDF e testo in Strumenti, o un clic, fa la stessa cosa. "
+    "Questo resta com'è. Alt+T resta Tieni queste pagine. Ctrl+T non è Alt+T. "
     "Invio sul pulsante Aggiungi file, o un clic, mette i PDF in elenco. "
     "Invio sul pulsante Aggiungi cartella, o un clic, mette i PDF di quella cartella. "
     "Le cartelle che stanno dentro non si aprono. "
@@ -624,6 +627,15 @@ def open_dialog(parent, speaker, paths=None, extract_text=None):
             holder.append(dialog)
         dialog.Show()
         dialog._modeless = True
+        try:
+            import rtad_cycle
+
+            rtad_cycle.bind_another(
+                dialog,
+                lambda p=parent, s=speaker, ex=extract_text: open_dialog(p, s, None, ex),
+            )
+        except Exception:
+            pass
         return dialog
     except Exception as exc:
         msg = f"Errore in PDF e testo: {exc}"

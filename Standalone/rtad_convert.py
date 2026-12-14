@@ -40,6 +40,9 @@ _FORMATS = (
 )
 _INTRO = (
     "Converti audio e video. "
+    "Ctrl+T ne apre un altro, vuoto. "
+    "Invio sulla voce Converti audio e video in Strumenti, o un clic, fa la stessa cosa. "
+    "Questo resta com'è. Alt+T resta Converti tutti. Ctrl+T non è Alt+T. "
     "Invio sul pulsante Aggiungi file, o un clic, mette i file in elenco. "
     "Invio sul pulsante Aggiungi cartella, o un clic, mette i file di quella cartella. "
     "Le cartelle che stanno dentro non si aprono. "
@@ -158,6 +161,15 @@ def open_dialog(parent, speaker, paths=None):
             holder.append(dialog)
         dialog.Show()
         dialog._modeless = True
+        try:
+            import rtad_cycle
+
+            rtad_cycle.bind_another(
+                dialog,
+                lambda p=parent, s=speaker: open_dialog(p, s, None),
+            )
+        except Exception:
+            pass
         return dialog
     except Exception as exc:
         msg = f"Errore in Converti: {exc}"

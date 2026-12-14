@@ -97,7 +97,11 @@ HINT = (
     "Per un'intestazione, prima Invio o doppio clic qui, "
     "poi Invio su Apri nel browser di Windows, o un clic sullo stesso pulsante: "
     "il browser si apre su quel punto. "
-    "I tasti H e K di NVDA si usano in quel browser: qui si usano gli elenchi."
+    "I tasti H e K di NVDA si usano in quel browser: qui si usano gli elenchi. "
+    "Ctrl+Tab passa al lettore successivo. Ctrl+Maiusc+Tab torna al precedente. "
+    "Vale solo mentre sei già in RTAD. "
+    "Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. "
+    "Alt+Tab resta quello di Windows."
 )
 
 MSG_MAIL_HTML = (
@@ -139,7 +143,11 @@ HINT_EPUB = (
     "Indietro e Avanti tornano al capitolo di prima, "
     "anche con Alt+freccia sinistra e Alt+freccia destra. "
     "Apri nel browser di Windows, su un link http, apre quel sito. "
-    "Su un capitolo o su un link interno resta nel libro."
+    "Su un capitolo o su un link interno resta nel libro. "
+    "Ctrl+Tab passa al lettore successivo. Ctrl+Maiusc+Tab torna al precedente. "
+    "Vale solo mentre sei già in RTAD. "
+    "Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. "
+    "Alt+Tab resta quello di Windows."
 )
 
 _UA = (

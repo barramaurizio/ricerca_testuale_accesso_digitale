@@ -134,6 +134,9 @@ def main() -> int:
         ROOT / "Standalone" / "rtad_textedit.py", LIB / "rtad_textedit.py"
     )
     shutil.copy2(
+        ROOT / "Standalone" / "rtad_operator.py", LIB / "rtad_operator.py"
+    )
+    shutil.copy2(
         ROOT / "Standalone" / "rtad_foreground.py", LIB / "rtad_foreground.py"
     )
     shutil.copy2(
@@ -241,6 +244,11 @@ def main() -> int:
             "rtad_textedit.py",
             ROOT / "Standalone" / "rtad_textedit.py",
             LIB / "rtad_textedit.py",
+        ),
+        (
+            "rtad_operator.py",
+            ROOT / "Standalone" / "rtad_operator.py",
+            LIB / "rtad_operator.py",
         ),
         (
             "rtad_foreground.py",

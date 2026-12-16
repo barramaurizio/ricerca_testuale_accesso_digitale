@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.28)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.29)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,10 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.29
+
+- Nel lettore di pagina, se il file è un .html o uno .htm sul disco, Invio sul pulsante Modifica il testo com'è, o un clic, apre quel file nell'editor, con i tag. Il lettore resta aperto e non scrive il file. Nell'editor, Invio su Salva, o un clic, oppure Ctrl+S, scrive il file. Poi, nel lettore, Invio su Ricarica, o un clic, mostra il testo nuovo. Il pulsante non ha una lettera Alt. Una pagina Internet, un capitolo EPUB, il corpo di un messaggio e un articolo di un feed non hanno questo pulsante: i loro link si aprono già nel lettore, con Invio o con un doppio clic. Un link che è un altro .html sul disco, una volta aperto, ha il pulsante. Invio sul file .html nell'elenco, o un doppio clic, resta il lettore di pagina. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.28
 
@@ -530,6 +534,10 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.29
+
+- In the page reader, when the file is a .html or a .htm on disk, Enter on the button Modifica il testo com'è, or a click, opens that file in the editor, with the tags. The reader stays open and does not write the file. In the editor, Enter on Salva, or a click, or Ctrl+S, writes the file. Then, in the reader, Enter on Ricarica, or a click, shows the new text. The button has no Alt letter. A web page, an EPUB chapter, a message body and a feed article do not have this button: their links already open in the reader, with Enter or a double click. A link that is another .html on disk, once opened, has the button. Enter on the .html file in the list, or a double click, stays the page reader. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.28
 

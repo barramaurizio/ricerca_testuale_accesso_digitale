@@ -65,6 +65,31 @@ class HtmlPageTests(unittest.TestCase):
         link = page["links"][0]
         self.assertEqual(link["kind"], "file")
         self.assertTrue(link["target"].lower().endswith("due.html"))
+        self.assertEqual(hp.editable_html_path(page["source"]), os.path.abspath(path))
+
+    def test_edit_button_only_for_a_html_file_on_disk(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "Firma.html")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("<p>Firma</p>")
+        self.assertEqual(hp.editable_html_path(path), os.path.abspath(path))
+        self.assertEqual(
+            hp.editable_html_path(hp.path_to_file_url(path)),
+            os.path.abspath(path),
+        )
+        self.assertEqual(hp.editable_html_path("https://example.com/Firma.html"), "")
+        self.assertEqual(hp.editable_html_path(hp.epub_source(path, "ch1.xhtml")), "")
+        temp = os.path.join(folder, "rtad_page_messaggio.html")
+        with open(temp, "w", encoding="utf-8") as handle:
+            handle.write("<p>Messaggio</p>")
+        self.assertEqual(hp.editable_html_path(temp), "")
+        other = os.path.join(folder, "nota.txt")
+        with open(other, "w", encoding="utf-8") as handle:
+            handle.write("nota")
+        self.assertEqual(hp.editable_html_path(other), "")
+        self.assertIn("Invio su Modifica il testo com'è", hp.MSG_EDIT_HINT)
+        self.assertIn("un clic", hp.MSG_EDIT_HINT)
+        self.assertIn("Ctrl+S", hp.MSG_EDIT_HINT)
 
     def test_missing_file(self):
         page, err = hp.load_page(os.path.join(tempfile.gettempdir(), "rtad-manca.html"))

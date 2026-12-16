@@ -134,7 +134,6 @@ HINT = (
     "Se sono più di uno, li elenca tutti, poi si chiede uno per uno. "
     "Invio sul pulsante, o un clic. "
     "Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. "
-    "L'operatore integrato viene dopo. "
     "Alt+P legge lo Stato. Due volte di seguito lo copia. "
     "Un clic sull'etichetta Stato fa la stessa cosa."
 )
@@ -149,7 +148,7 @@ OFFICE_HINT = (
     "Invio sul pulsante Apri in sola lettura, o un clic, "
     "apre una copia con l'app predefinita, senza scrivere qui. "
     "Al salvataggio i paragrafi si riscrivono, senza stili, link e allineamento. "
-    "Non è il Word completo. L'operatore integrato viene dopo. "
+    "Non è il Word completo. "
     "Ctrl+Tab passa all'editor successivo. Ctrl+Maiusc+Tab torna al precedente. "
     "Vale solo mentre sei già in RTAD. "
     "Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. "

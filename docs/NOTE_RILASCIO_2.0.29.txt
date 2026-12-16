@@ -1,0 +1,92 @@
+🌟 Novità della Versione 2.0.29
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Le prove sulla Standalone e sull'Add-on sono fatte. Il commit corto entra prima del push. Sulla 2.0.28, pubblicata il 14/12/2026: GitHub `v2.0.28` / `app-v2.0.28`, commit `3066aac`.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.29
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.29
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nel lettore di pagina, se il file è un .html o uno .htm sul disco, Invio sul pulsante Modifica il testo com'è, o un clic, apre quel file nell'editor, con i tag. Il lettore resta aperto e non scrive il file. Nell'editor, Invio su Salva, o un clic, oppure Ctrl+S, scrive il file. Poi, nel lettore, Invio su Ricarica, o un clic, mostra il testo nuovo. Il pulsante non ha una lettera Alt. Una pagina Internet, un capitolo EPUB, il corpo di un messaggio e un articolo di un feed non hanno questo pulsante: i loro link si aprono già nel lettore, con Invio o con un doppio clic. Un link che è un altro .html sul disco, una volta aperto, ha il pulsante. Invio sul file .html nell'elenco, o un doppio clic, resta il lettore di pagina. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In the page reader, when the file is a .html or a .htm on disk, Enter on the button Modifica il testo com'è, or a click, opens that file in the editor, with the tags. The reader stays open and does not write the file. In the editor, Enter on Salva, or a click, or Ctrl+S, writes the file. Then, in the reader, Enter on Ricarica, or a click, shows the new text. The button has no Alt letter. A web page, an EPUB chapter, a message body and a feed article do not have this button: their links already open in the reader, with Enter or a double click. A link that is another .html on disk, once opened, has the button. Enter on the .html file in the list, or a double click, stays the page reader. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.29.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.29
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.29
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.29.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.29.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nel lettore di pagina, per un file .html sul disco, Invio sul pulsante Modifica il testo com'è, o un clic, apre quel file nell'editor, con i tag. Il lettore resta aperto. Ctrl+S nell'editor scrive il file.
+
+Summary EN:
+In the page reader, for a .html file on disk, Enter on Modifica il testo com'è, or a click, opens that file in the editor, with the tags. The reader stays open. Ctrl+S in the editor writes the file.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.29/ricerca_testuale_accesso_digitale-2.0.29.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.29
+
+Description:
+Nel lettore di pagina, se il file è un .html o uno .htm sul disco, Invio sul pulsante Modifica il testo com'è, o un clic, apre quel file nell'editor, con i tag. Il lettore resta aperto e non scrive il file. Nell'editor, Invio su Salva, o un clic, oppure Ctrl+S, scrive il file. Poi, nel lettore, Invio su Ricarica, o un clic, mostra il testo nuovo. Il pulsante non ha una lettera Alt. Una pagina Internet, un capitolo EPUB, il corpo di un messaggio e un articolo di un feed non hanno questo pulsante: i loro link si aprono già nel lettore, con Invio o con un doppio clic. Un link che è un altro .html sul disco, una volta aperto, ha il pulsante. Invio sul file .html nell'elenco, o un doppio clic, resta il lettore di pagina. Vale per la Standalone e per l'Add-on.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+In the page reader, when the file is a .html or a .htm on disk, Enter on the button Modifica il testo com'è, or a click, opens that file in the editor, with the tags. The reader stays open and does not write the file. In the editor, Enter on Salva, or a click, or Ctrl+S, writes the file. Then, in the reader, Enter on Ricarica, or a click, shows the new text. The button has no Alt letter. A web page, an EPUB chapter, a message body and a feed article do not have this button: their links already open in the reader, with Enter or a double click. A link that is another .html on disk, once opened, has the button. Enter on the .html file in the list, or a double click, stays the page reader. Standalone and Add-on.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

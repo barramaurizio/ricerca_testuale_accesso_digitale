@@ -1,0 +1,13 @@
+---
+description: Chiudere una finestra chiude solo quella. Editor e le altre restano aperte.
+alwaysApply: true
+---
+
+# RTAD — le altre finestre restano aperte
+
+Una finestra nuova si chiude da sola. L’editor, la finestra principale e le altre restano aperte, con il testo che c’è già. Vale per l’Operatore e per ogni finestra che si aggiunge, in Standalone e nell’Add-on.
+
+- La finestra nuova è un `wx.Frame` con parent `None`. Non è figlia della principale: chiuderla non tira giù le altre.
+- Esc e Chiudi chiudono solo la finestra che ha il fuoco. Non chiamano `confirm_quit` e non escono dal programma.
+- Il clic su un altro programma porta il fuoco lì un attimo, poi lo riporta sulla finestra di RTAD che lo ha chiesto. Le altre finestre di RTAD restano aperte dietro.
+- Il testo dell’editor non si cancella e non si chiude da un’altra finestra. Se va salvato, lo salva chi sta nell’editor, con Ctrl+S.

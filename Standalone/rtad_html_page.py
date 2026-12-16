@@ -67,6 +67,21 @@ MSG_DOWNLOAD = "Impossibile scaricare la pagina."
 MSG_NOT_HTML = "Questo file non è una pagina HTML."
 MSG_NOT_FOUND = "File non trovato."
 MSG_EMPTY = "La pagina è vuota."
+MSG_EDIT_HINT = (
+    "Invio su Modifica il testo com'è, o un clic, apre questo file nell'editor, con i tag. "
+    "Il lettore resta aperto e non scrive il file. "
+    "Nell'editor, Invio su Salva, o un clic, oppure Ctrl+S, scrive il file."
+)
+MSG_EDIT_HERE = (
+    "Invio su Modifica il testo com'è, o un clic, apre questo file nell'editor, con i tag."
+)
+MSG_EDIT_OPENED = (
+    "Apro «{name}» nell'editor, con i tag. Il lettore resta aperto e non scrive il file."
+)
+MSG_EDIT_NOT_FILE = (
+    "Questo non è un file .html sul disco. Il lettore resta aperto e non scrive niente."
+)
+MSG_EDIT_NO_EDITOR = "Editor non disponibile. Il lettore resta aperto."
 MSG_CHAPTER = (
     "Capitolo: {title}. {heads} intestazioni, {links} link, {figures} figure."
 )
@@ -1055,6 +1070,27 @@ def load_page(source: str, page_url: str = "") -> tuple[dict, str]:
     return page, ""
 
 
+def editable_html_path(source: str) -> str:
+    """Un .html o .htm sul disco, da aprire nell'editor.
+
+    Vuoto per una pagina Internet, un capitolo EPUB, il corpo di un messaggio
+    e un articolo di feed: quelli non sono un file tuo da riscrivere.
+    Il file temporaneo del lettore, rtad_page_, non si modifica.
+    """
+    source = (source or "").strip()
+    if not source or is_epub_source(source) or _is_http(source):
+        return ""
+    path = file_url_to_path(source) if _is_file_url(source) else source
+    if not path or not os.path.isfile(path):
+        return ""
+    name = os.path.basename(path)
+    if name.lower().startswith("rtad_page_"):
+        return ""
+    if os.path.splitext(name)[1].lower() not in (".html", ".htm"):
+        return ""
+    return os.path.abspath(path)
+
+
 def display_name(source: str) -> str:
     source = (source or "").strip()
     if is_epub_source(source):
@@ -1369,13 +1405,20 @@ class HtmlBrowserFrame(wx.Frame):
         self.btn_fwd = wx.Button(panel, label="A&vanti")
         self.btn_reload = wx.Button(panel, label="&Ricarica")
         self.btn_external = wx.Button(panel, label="Apri nel browser di &Windows")
+        self.btn_edit = wx.Button(panel, label="Modifica il testo com'è")
+        self.btn_edit.SetName("Modifica il testo com'è")
+        self.btn_edit.Hide()
         btn_close = wx.Button(panel, label="&Chiudi")
         self.btn_back.Bind(wx.EVT_BUTTON, lambda e: self.go_back())
         self.btn_fwd.Bind(wx.EVT_BUTTON, lambda e: self.go_forward())
         self.btn_reload.Bind(wx.EVT_BUTTON, lambda e: self.reload_page())
         self.btn_external.Bind(wx.EVT_BUTTON, lambda e: self.open_external())
+        self.btn_edit.Bind(wx.EVT_BUTTON, self.on_edit_source)
         btn_close.Bind(wx.EVT_BUTTON, lambda e: self.Close())
-        for btn in (self.btn_back, self.btn_fwd, self.btn_reload, self.btn_external, btn_close):
+        for btn in (
+            self.btn_back, self.btn_fwd, self.btn_reload, self.btn_external,
+            self.btn_edit, btn_close,
+        ):
             buttons.Add(btn, 0, wx.ALL, 5)
         vbox.Add(buttons, 0, wx.ALIGN_CENTER | wx.ALL, 5)
         panel.SetSizer(vbox)
@@ -1482,8 +1525,47 @@ class HtmlBrowserFrame(wx.Frame):
         self.lbl_address.SetLabel(source)
         self._fill_lists([], [])
         self.txt.SetValue(err)
+        self._sync_edit_button("")
         self._set_nav_enabled()
         self._say(err)
+
+    def _sync_edit_button(self, source: str) -> str:
+        """Mostra il pulsante solo per un .html o .htm sul disco. Ritorna il percorso."""
+        path = editable_html_path(source)
+        self.btn_edit.Show(bool(path))
+        hint = HINT_EPUB if self._epub else HINT
+        if path:
+            hint = hint + " " + MSG_EDIT_HINT
+        if self.lbl_hint.GetLabel() != hint:
+            self.lbl_hint.SetLabel(hint)
+            try:
+                self.lbl_hint.Wrap(760)
+            except Exception:
+                pass
+        try:
+            self.Layout()
+        except Exception:
+            pass
+        return path
+
+    def on_edit_source(self, event=None):
+        path = editable_html_path((self.current_page().get("source") or ""))
+        if not path:
+            self._set_status(MSG_EDIT_NOT_FILE)
+            self._say(MSG_EDIT_NOT_FILE)
+            return
+        try:
+            import rtad_textedit
+        except Exception:
+            rtad_textedit = None
+        if rtad_textedit is None:
+            self._set_status(MSG_EDIT_NO_EDITOR)
+            self._say(MSG_EDIT_NO_EDITOR)
+            return
+        rtad_textedit.open_editor(self, self.speak, path)
+        sentence = MSG_EDIT_OPENED.format(name=os.path.basename(path))
+        self._set_status(sentence)
+        self._say(sentence)
 
     def _link_dest(self, item: dict) -> str:
         kind = item.get("kind") or ""
@@ -1578,8 +1660,10 @@ class HtmlBrowserFrame(wx.Frame):
         if point:
             message = MSG_POINT.format(title=point) + " " + message
         message = message + " " + self._step_sentence()
-        self._set_status(message)
         source_now = str(page.get("source") or "")
+        if self._sync_edit_button(source_now):
+            message = message + " " + MSG_EDIT_HERE
+        self._set_status(message)
         if self._address_label and "rtad_page_" in os.path.basename(source_now):
             self.lbl_address.SetLabel(self._address_label)
         else:

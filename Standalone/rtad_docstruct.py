@@ -3288,6 +3288,18 @@ def list_pdf_figures(pdf_path: str) -> tuple[list, str]:
         if not rows:
             return [], MSG_PDF_FIGURES_FAIL
     if not rows:
+        try:
+            for page_i in _image_pages(reader):
+                rows.append(
+                    {
+                        "page": page_i,
+                        "index": 0,
+                        "label": pdf_figure_label(page_i, 1),
+                    }
+                )
+        except Exception as exc:
+            logging.debug(f"list_pdf_figures scan: {exc}")
+    if not rows:
         return [], MSG_NO_PDF_FIGURE
     count = len(rows)
     if count == 1:
@@ -3299,10 +3311,69 @@ def list_pdf_figures(pdf_path: str) -> tuple[list, str]:
     return rows, sentence
 
 
+def _image_pages(reader) -> list:
+    """Pagine con una foto, anche se il formato non si estrae come JPEG."""
+    found = []
+    for page_i, page in enumerate(reader.pages, 1):
+        xobj = _pdf_xobjects(page)
+        if not xobj:
+            continue
+        for name in list(xobj.keys()):
+            try:
+                obj = xobj[name].get_object()
+            except Exception:
+                continue
+            if _pdf_name(obj.get("/Subtype")) != "/Image":
+                continue
+            if obj.get("/ImageMask"):
+                continue
+            found.append(page_i)
+            break
+    return found
+
+
+def _materialize_rendered_page(pdf_path: str, page: int) -> str:
+    """Disegna la pagina intera. Serve alle scansioni in formato fax."""
+    fd, dest = tempfile.mkstemp(suffix=".png", prefix="rtad_figura_")
+    os.close(fd)
+    try:
+        ok, _msg = render_pdf_page(pdf_path, int(page), dest)
+    except Exception:
+        ok = False
+    if not ok or not os.path.isfile(dest) or os.path.getsize(dest) < 32:
+        try:
+            os.remove(dest)
+        except OSError:
+            pass
+        return ""
+    stem = page_figure_stem(pdf_path, int(page)) + "-figura-1"
+    try:
+        import json
+
+        with open(dest + ".rtad_src.json", "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "pdf": os.path.abspath(pdf_path),
+                    "page": int(page),
+                    "index": 1,
+                    "name": stem,
+                    "title": stem,
+                    "save_stem": stem,
+                },
+                handle,
+                ensure_ascii=False,
+            )
+    except Exception:
+        pass
+    return dest
+
+
 def materialize_pdf_figure(pdf_path: str, page: int, index: int) -> str:
     """Scrive la figura in un file temporaneo. Vuoto se non si legge."""
     if not pdf_path or not os.path.isfile(pdf_path):
         return ""
+    if int(index or 0) == 0:
+        return _materialize_rendered_page(pdf_path, int(page))
     try:
         from pypdf import PdfReader
 

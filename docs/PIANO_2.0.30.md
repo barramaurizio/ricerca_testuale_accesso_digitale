@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.30
 
-Pubblicata il 17/12/2026. GitHub `v2.0.30` / `app-v2.0.30`. Sulla 2.0.29, pubblicata il 16/12/2026: GitHub `v2.0.29` / `app-v2.0.29`, commit `66c8958`, DataStore #13890 via #13891 accettato. Nel lettore PDF, una pagina sola apre il disegno con il numero già scritto.
+Pubblicata il 17/12/2026. GitHub `v2.0.30` / `app-v2.0.30`, commit `5002749`. Sulla 2.0.29, pubblicata il 16/12/2026: GitHub `v2.0.29` / `app-v2.0.29`, commit `66c8958`, DataStore #13890 via #13891 accettato. Nel lettore PDF, una pagina sola apre il disegno con il numero già scritto.
 
 Vale per Standalone e Add-on. Stessa frase a voce e a schermo.
 

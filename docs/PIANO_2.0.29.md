@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.29
 
-Pubblicata il 16/12/2026. GitHub `v2.0.29` / `app-v2.0.29`, commit `66c8958`. Sulla 2.0.28, pubblicata il 14/12/2026: GitHub `v2.0.28` / `app-v2.0.28`, commit `3066aac`. Nel lettore di pagina, per un file .html sul disco, si apre il testo com'è.
+Pubblicata il 16/12/2026. GitHub `v2.0.29` / `app-v2.0.29`, commit `66c8958`. DataStore #13890 via #13891 accettato. Sulla 2.0.28, pubblicata il 14/12/2026: GitHub `v2.0.28` / `app-v2.0.28`, commit `3066aac`. Nel lettore di pagina, per un file .html sul disco, si apre il testo com'è.
 
 Vale per Standalone e Add-on. Stessa frase a voce e a schermo.
 

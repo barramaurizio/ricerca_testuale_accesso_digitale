@@ -164,7 +164,7 @@ except ImportError:
 addonHandler.initTranslation()
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.29"
+APP_VERSION = "2.0.30"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -11082,18 +11082,10 @@ class DocumentStructureFrame(wx.Frame):
         self._pdf_figures = []
         self._pdf_figure_gen = 0
         if (self.file_path or "").lower().endswith(".pdf"):
-            hint_fig = wx.StaticText(
-                panel,
-                label=(
-                    "La figura è una pagina di questo file. "
-                    "Scrivi il numero, da 1 all'ultima. "
-                    "Una voce del sommario che indica una pagina del volume, "
-                    "se non è in questo file, non la apre. "
-                    "Invio sul pulsante Figura di questa pagina, o un clic."
-                ),
-            )
+            hint_fig = wx.StaticText(panel, label=self._figure_hint_sentence())
             try:
                 hint_fig.SetName("Figura")
+                hint_fig.Wrap(720)
             except Exception:
                 pass
             vbox.Add(hint_fig, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
@@ -11109,6 +11101,9 @@ class DocumentStructureFrame(wx.Frame):
                 self.txt_page_figure.SetName("Pagina")
             except Exception:
                 pass
+            if self._file_page_total() == 1:
+                self._figure_page_auto = "1"
+                self.txt_page_figure.ChangeValue("1")
             row_fig.Add(self.txt_page_figure, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
             self.btn_page_figure = wx.Button(panel, label="&Figura di questa pagina")
             btn_fig = self.btn_page_figure
@@ -11412,6 +11407,7 @@ class DocumentStructureFrame(wx.Frame):
             self.lst_outline.SetFocus()
         else:
             self.txt_display.SetFocus()
+        summary, figure_tail = self._figure_open_parts(summary)
         rtad_speak(
             ((resume_lead + " ") if resume_lead else "")
             + summary
@@ -11425,7 +11421,7 @@ class DocumentStructureFrame(wx.Frame):
             "Invio o doppio clic: un link interno va a quel titolo, qui. "
             "Un sito web si apre fuori. Un clic solo seleziona la riga. "
             "Salva la selezione scrive solo il testo selezionato nel riquadro. "
-            "La figura della pagina si apre con Invio sul pulsante Figura di questa pagina, o un clic."
+            + figure_tail
             + (" Alt+U: traduci." if rtad_translate is not None else "")
             + (
                 " " + rtad_textedit.MSG_REPORT_KEYS
@@ -11586,9 +11582,12 @@ class DocumentStructureFrame(wx.Frame):
                 page_bit = f" È la pagina {int(page)} di questo file."
         except (TypeError, ValueError):
             page_bit = ""
-        external = (
-            " La figura della pagina si apre con Invio sul pulsante Figura di questa pagina, o un clic."
-        )
+        if self._file_page_total() == 1:
+            external = " " + self._one_page_figure_sentence()
+        else:
+            external = (
+                " La figura della pagina si apre con Invio sul pulsante Figura di questa pagina, o un clic."
+            )
         if jumped == "section":
             return f"Testo sulla sezione «{title}».{page_bit}"
         if jumped == "index_only":
@@ -11624,11 +11623,14 @@ class DocumentStructureFrame(wx.Frame):
         if page and total and page > total:
             self._sync_figure_page_from_selection()
             where = f"«{title}» indica la pagina {page} del volume. "
-            where += (
-                f"Questo file ha {total} pagine, dalla 1 alla {total}. "
-                f"Per la figura, scrivi un numero da 1 a {total} nel campo Pagina, "
-                "poi Invio sul pulsante Figura di questa pagina, o un clic."
-            )
+            if total == 1:
+                where += self._one_page_figure_sentence()
+            else:
+                where += (
+                    f"Questo file ha {total} pagine, dalla 1 alla {total}. "
+                    f"Per la figura, scrivi un numero da 1 a {total} nel campo Pagina, "
+                    "poi Invio sul pulsante Figura di questa pagina, o un clic."
+                )
             if jumped == "section":
                 where = f"Testo sulla sezione «{title}». " + where
             elif jumped == "index_only":
@@ -11642,6 +11644,45 @@ class DocumentStructureFrame(wx.Frame):
         self._show_section_result(
             self._section_here_sentence(title, jumped, page)
         )
+
+    def _one_page_figure_sentence(self):
+        return (
+            "Questo PDF ha una pagina sola. "
+            "Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. "
+            "Il numero è già 1."
+        )
+
+    def _figure_hint_sentence(self):
+        if self._file_page_total() == 1:
+            return self._one_page_figure_sentence()
+        return (
+            "La figura è una pagina di questo file. "
+            "Scrivi il numero, da 1 all'ultima. "
+            "Una voce del sommario che indica una pagina del volume, "
+            "se non è in questo file, non la apre. "
+            "Invio sul pulsante Figura di questa pagina, o un clic."
+        )
+
+    def _figure_open_parts(self, summary):
+        """Con una pagina sola, la frase in cima è la stessa del campo Pagina."""
+        generic = (
+            "La figura della pagina si apre con Invio sul pulsante "
+            "Figura di questa pagina, o un clic."
+        )
+        if self._file_page_total() != 1:
+            return summary, " " + generic
+        one = self._one_page_figure_sentence()
+        if generic in (summary or ""):
+            summary = summary.replace(generic, one)
+            try:
+                if self.lbl_summary is not None:
+                    self.lbl_summary.SetLabel(summary)
+                    self.lbl_summary.Wrap(680)
+                self.Layout()
+            except Exception:
+                pass
+            return summary, ""
+        return summary, " " + one
 
     def _file_page_total(self):
         cached = getattr(self, "_file_page_total_cache", None)
@@ -11690,6 +11731,15 @@ class DocumentStructureFrame(wx.Frame):
         """Il numero della sezione selezionata entra nel campo Pagina."""
         if self.txt_page_figure is None:
             return
+        if self._file_page_total() == 1:
+            current = (self.txt_page_figure.GetValue() or "").strip()
+            auto = getattr(self, "_figure_page_auto", "")
+            if current and current != auto:
+                return
+            self._figure_page_auto = "1"
+            if current != "1":
+                self.txt_page_figure.ChangeValue("1")
+            return
         page = None
         if self.lst_outline is not None and self.outline:
             sel = self.lst_outline.GetSelection()
@@ -11714,20 +11764,18 @@ class DocumentStructureFrame(wx.Frame):
             if not raw.isdigit():
                 return None, "La pagina non è un numero."
             return int(raw), ""
+        if self._file_page_total() == 1:
+            if self.txt_page_figure is not None:
+                self._figure_page_auto = "1"
+                if (self.txt_page_figure.GetValue() or "").strip() != "1":
+                    self.txt_page_figure.ChangeValue("1")
+            return 1, ""
         if self.lst_outline is not None and self.outline:
             sel = self.lst_outline.GetSelection()
             if sel != wx.NOT_FOUND and 0 <= sel < len(self.outline):
                 page = self._outline_page(self.outline[sel])
                 if page:
                     return page, ""
-        total = 0
-        if rtad_docstruct is not None and self.file_path:
-            try:
-                total = int(rtad_docstruct.pdf_file_page_count(self.file_path) or 0)
-            except Exception:
-                total = 0
-        if total == 1:
-            return 1, ""
         return None, (
             "Scrivi il numero della pagina, oppure seleziona una sezione che indica la pagina, "
             "poi Invio sul pulsante Figura di questa pagina, o un clic."
@@ -11892,6 +11940,15 @@ class DocumentStructureFrame(wx.Frame):
         if total == -1:
             self._show_section_result(
                 "Questo PDF è protetto. Il file di partenza resta com'è."
+            )
+            return
+        if total == 1 and page != 1:
+            if self.txt_page_figure is not None:
+                self._figure_page_auto = "1"
+                self.txt_page_figure.ChangeValue("1")
+            self._show_section_result(
+                f"La pagina {page} non è in questo file. "
+                + self._one_page_figure_sentence()
             )
             return
         if total and (page < 1 or page > total):
@@ -12832,7 +12889,8 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION} dell'Add-on per NVDA!\n\n"
             "Ecco le principali novità di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Nel lettore di pagina, se il file è un .html o uno .htm sul disco, Invio sul pulsante Modifica il testo com'è, o un clic, apre quel file nell'editor, con i tag. Il lettore resta aperto e non scrive il file. Nell'editor, Invio su Salva, o un clic, oppure Ctrl+S, scrive il file. Poi, nel lettore, Invio su Ricarica, o un clic, mostra il testo nuovo. Il pulsante non ha una lettera Alt. Una pagina Internet, un capitolo EPUB, il corpo di un messaggio e un articolo di un feed non hanno questo pulsante: i loro link si aprono già nel lettore, con Invio o con un doppio clic. Un link che è un altro .html sul disco, una volta aperto, ha il pulsante. Invio sul file .html nell'elenco, o un doppio clic, resta il lettore di pagina. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Nel lettore PDF, se il file ha una pagina sola, il campo Pagina mostra già 1. A schermo e a voce: «Questo PDF ha una pagina sola. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. Il numero è già 1.» Se si scrive un altro numero, si sente che quella pagina non è nel file. Con più pagine si scrive il numero, oppure si sceglie una sezione che indica la pagina, come dalla 2.0.10. Se il sommario indica una pagina di un volume e questo file ne ha una sola, si apre la 1. L'elenco Figure del PDF resta quello della 2.0.21. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Resta dalla 2.0.29: Nel lettore di pagina, se il file è un .html o uno .htm sul disco, Invio sul pulsante Modifica il testo com'è, o un clic, apre quel file nell'editor, con i tag. Il lettore resta aperto e non scrive il file. Nell'editor, Invio su Salva, o un clic, oppure Ctrl+S, scrive il file. Poi, nel lettore, Invio su Ricarica, o un clic, mostra il testo nuovo. Il pulsante non ha una lettera Alt. Una pagina Internet, un capitolo EPUB, il corpo di un messaggio e un articolo di un feed non hanno questo pulsante: i loro link si aprono già nel lettore, con Invio o con un doppio clic. Un link che è un altro .html sul disco, una volta aperto, ha il pulsante. Invio sul file .html nell'elenco, o un doppio clic, resta il lettore di pagina. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.28: Con più finestre dello stesso tipo, per esempio più editor, più lettori di pagina o più riproduttori, Ctrl+Tab passa alla successiva. Ctrl+Maiusc+Tab torna alla precedente. Vale solo mentre sei già in RTAD. A schermo, nel titolo della finestra, e a voce, si legge il nome e quante sono, per esempio «Editor di testo — nome — 2 di 3.». Se ce n'è una sola, si sente «C'è solo questa finestra.» Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. Alt+Tab resta quello di Windows. Dalla finestra principale, da un editor e dal lettore del documento, Ctrl+T resta l'editor vuoto. Ctrl+Tab non è Ctrl+T e non è Alt+Tab. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.28: Dalla finestra in cui stai, Ctrl+T apre un'altra finestra vuota dello stesso tipo. Invio sulla stessa voce in Strumenti, o un clic, fa la stessa cosa. Vale per il riproduttore, Taglia e unisci audio/video, Taglia e unisci immagini, Converti audio e video, PDF e testo, Scrivi nel PDF e Confronta file. Quella in cui stai resta com'è. Nel riproduttore, quello che suonava va in pausa. In Converti, Alt+T resta Converti tutti. In Taglia e unisci audio/video, Alt+T resta Tieni. In Taglia e unisci immagini, Alt+T resta Tieni questo taglio. In PDF e testo, Alt+T resta Tieni queste pagine. Ctrl+T non è Alt+T. Nella dettatura, Ctrl+T dice «La dettatura è già aperta.» La fotocamera resta da sola, finché la si chiude. Tutto sull'audio/video e Tutto sull'immagine si avviano una alla volta: finché scegli, le altre finestre aspettano; dopo Avvia la principale torna libera, e una seconda analisi dice «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» Alt+T, sulla finestra principale, resta Tutto il PC. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.28: In Confronta file, Alt+C chiude. Alt+C, oppure Invio sul pulsante Chiudi, o un clic, chiude. Anche Esc chiude. Alt+O, oppure Invio sul pulsante Confronta, o un clic, confronta. Nella scelta dei file, Alt+C cambia cartella: lì non chiude. Alt+C non è Alt+O. Alt+A aggiunge e Alt+L toglie, come prima. Copia non ha una lettera: Invio sul pulsante, o un clic. Vale per la Standalone e per l'Add-on.\n"
@@ -12881,7 +12939,7 @@ class WhatsNewFrame(wx.Frame):
             "• Nel menu del risultato, Invio sulla voce Com'è questa foto, o un clic, giudica la foto già salvata. Com'è questo video fa lo stesso sul video: campiona i fotogrammi e l'audio, e dice se è fermo, se si muove o se traballa, se la luce cala o sfarfalla, se l'audio è silenzio, basso, giusto, troppo alto o saturo. Se il video è muto, la riga lo dice. Gli stessi pulsanti stanno in Tutto sull'immagine e in Tutto sull'audio/video. Non spende la chiave. Tutto sull'immagine resta il racconto di che cosa c'è. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.10: In PDF e testo, Invio sul pulsante Scrivi il PDF, o un clic, scrive le pagine da-a del PDF selezionato. Pagina 1 è la prima del file. Se scrivi solo A, parte dalla prima. Se scrivi solo Da, arriva fino all'ultima. Il file si chiama nome-pagine-3-8. Con almeno due PDF, Invio sul pulsante Unisci i PDF, o un clic, li mette nell'ordine dell'elenco: il file si chiama nome1-pagine-1-13-unione-nome2-pagine-1-8-9-20. Da tre file in su: i primi due, con le loro pagine, e e-N. Se su una riga tieni più intervalli, restano tutti: Invio sul pulsante Tieni queste pagine, o un clic, aggiunge il blocco e non cancella i precedenti. Unisci i PDF e Unisci i testi usano tutti gli intervalli della riga, nell'ordine in cui li hai tenuti. Nell'elenco PDF, nell'ordine, il nome resta quello del file caricato, intero. Dopo Scrivi o Unisci, le pagine tenute si staccano da quella riga. Il nome nuovo sta solo in Fatti. Invio o doppio clic su un fatto lo rimette nell'elenco, se vuoi unire quel file nuovo. Invio sul pulsante Metti da parte, o un clic, toglie la riga dall'elenco di lavoro e la lascia in Da parte. Il file sul disco resta. Invio o doppio clic su una riga di Da parte la rimette nell'elenco. Un clic solo seleziona la riga. Invio sul pulsante Unisci i testi, o un clic, scrive un testo: ogni file è un titolo, sotto ci sono le pagine tenute, per esempio pagine 9-20 di 115. Lo Stato dice le stesse pagine. Vale anche con un solo PDF. Se la pagina non c'è: «La pagina 40 non c'è: questo file ne ha 12.» Un PDF di sole scansioni resta un PDF di quelle pagine. Il testo si crea lo stesso, e dentro c'è solo: «Nessun testo in queste pagine.» Se il PDF di partenza ha una firma, lo Stato dice che il file nuovo non la porta. Il file di partenza resta com'è. Se il nome c'è già, si aggiunge -2. Lo Stato, la barra di stato e Fatti dicono la stessa frase. Nella finestra, Control+Alt+V, oppure Invio sul pulsante Incolla, o un clic, mette il file o la cartella copiati. Le cartelle dentro non si aprono. Sul risultato PDF, nel menu: PDF e testo…. Invio sulla voce, o un clic. Vale nella Standalone e nell'Add-on. Nella Standalone installata, in Esplora file, tasto destro o tasto Applicazioni, Cerca con Accesso Digitale, su un PDF c'è PDF e testo. Invia a ha PDF e testo RTAD. Portable e Add-on: niente Invia a automatico. Nella Standalone installata, in Apri con, c’è Ricerca Testuale Accesso Digitale: Sempre lo rende il lettore predefinito dei PDF. Lo scegli tu, nelle app predefinite di Windows. Portable e Add-on non possono.\n"
             "• Resta dalla 2.0.10: Nel lettore, Invio sul pulsante Salva la selezione, o un clic, scrive solo il testo selezionato: nome-selezione. Nel riquadro, Shift e le frecce, oppure NVDA+F9 e poi NVDA+F10 una volta sola. Se non c'è una selezione: «Nessun testo selezionato. Nel riquadro, Shift e le frecce, oppure NVDA+F9 e poi NVDA+F10 una volta sola. Poi Invio sul pulsante Salva la selezione, o un clic.» Salva testo resta tutto il documento. Vale per ogni documento aperto con Leggi documento, nella Standalone e nell'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
-            "• Resta dalla 2.0.10: Nel lettore, Invio o doppio clic su una sezione del sommario resta qui: va al testo di quella sezione. Non apre l'app predefinita. A schermo e a voce dice la sezione e, se c'è, la pagina di questo file. La figura della pagina si apre qui: scrivi il numero, oppure seleziona una sezione che indica la pagina, poi Invio sul pulsante Figura di questa pagina, o un clic. La pagina si vede nella finestra e il testo disegnato è nel riquadro sotto. Invio sul pulsante Tutto sull'immagine, o un clic, la descrive. Salva testo e Salva immagine scrivono accanto a questo PDF, con il nome del PDF e il numero di pagina: Invio sul pulsante, o un clic. Stampa testo e Stampa immagine mandano alla stampante: Invio sul pulsante, o un clic. Vale per ogni PDF aperto con Leggi documento, nella Standalone e nell'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Resta dalla 2.0.10: Nel lettore, Invio o doppio clic su una sezione del sommario resta qui: va al testo di quella sezione. Non apre l'app predefinita. A schermo e a voce dice la sezione e, se c'è, la pagina di questo file. La figura della pagina si apre qui: con più pagine, scrivi il numero, oppure seleziona una sezione che indica la pagina, poi Invio sul pulsante Figura di questa pagina, o un clic. Se il PDF ha una pagina sola, dalla 2.0.30, il campo Pagina mostra già 1. La pagina si vede nella finestra e il testo disegnato è nel riquadro sotto. Invio sul pulsante Tutto sull'immagine, o un clic, la descrive. Salva testo e Salva immagine scrivono accanto a questo PDF, con il nome del PDF e il numero di pagina: Invio sul pulsante, o un clic. Stampa testo e Stampa immagine mandano alla stampante: Invio sul pulsante, o un clic. Vale per ogni PDF aperto con Leggi documento, nella Standalone e nell'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.9: In Taglia e unisci immagini, Invio sul pulsante In un PDF, o un clic, scrive le immagini dell'elenco in un solo PDF, una per pagina, nell'ordine. Se sulla riga c'è un taglio o un giro, nel PDF entra quello. Con una immagine il file si chiama nome-pdf. Con più immagini si chiama Unito-pdf. Se il nome c'è già, si aggiunge -2. Il file di partenza resta com'è. Lo Stato, la barra di stato e Fatti dicono la stessa frase, con il nome e quante pagine. Nella finestra, Control+Alt+V, oppure Invio sul pulsante Incolla, o un clic, mette il file o la cartella copiati. Le cartelle dentro non si aprono. Sul risultato immagine, nel menu: In un PDF…. Invio sulla voce, o un clic. Vale nella Standalone e nell'Add-on. Nella Standalone installata, in Esplora file, tasto destro o tasto Applicazioni, Cerca con Accesso Digitale: su un'immagine c'è In un PDF; su una cartella, In un PDF (Accesso Digitale). Invia a ha In un PDF RTAD. Portable e Add-on: niente Invia a automatico.\n"
             "• Nel capitolo EPUB, l'elenco Figure sta sotto i link. Invio o doppio clic sulla riga apre Tutto sull'immagine. Un clic solo seleziona. Una figura a sé dice Figura, oppure Figura senza didascalia. Una formula dentro la frase dice formula; in elenco, Formula oppure Formula senza didascalia. Un segno ripetuto dice simbolo e non entra in elenco. Senza figure: Nessuna figura in questo capitolo. Lo stato del capitolo dice anche quante figure. Il report salvato prende il nome dell'immagine nel libro e sta accanto al libro. Vale nella Standalone e nell'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.1. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.8: Strumenti, Riproduttore audio/video. Invio sulla voce, o un clic, apre la finestra. Anche dal menu del risultato, su un audio o un video: Riproduci con RTAD. Invio sulla voce, o un clic. Vale nella Standalone e nell'Add-on.\n"

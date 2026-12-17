@@ -1,0 +1,92 @@
+🌟 Novità della Versione 2.0.30
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+Le prove sulla Standalone e sull'Add-on sono fatte. Il commit corto entra prima del push. Sulla 2.0.29, pubblicata il 16/12/2026: GitHub `v2.0.29` / `app-v2.0.29`, commit `66c8958`, DataStore #13890 via #13891 accettato.
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.30
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.30
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nel lettore PDF, se il file ha una pagina sola, il campo Pagina mostra già 1. A schermo e a voce: «Questo PDF ha una pagina sola. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. Il numero è già 1.» Se si scrive un altro numero, si sente che quella pagina non è nel file. Con più pagine si scrive il numero, oppure si sceglie una sezione che indica la pagina, come dalla 2.0.10. Se il sommario indica una pagina di un volume e questo file ne ha una sola, si apre la 1. L'elenco Figure del PDF resta quello della 2.0.21. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In the PDF reader, when the file has one page only, the Pagina field already shows 1. On screen and by voice: «Questo PDF ha una pagina sola. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. Il numero è già 1.» If you type another number, you hear that page is not in this file. With more pages you type the number, or you select a section that names the page, as since 2.0.10. If the outline names a page of a volume and this file has only one, page 1 opens. The Figure del PDF list stays as since 2.0.21. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.30.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.30
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.30
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.30.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.30.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nel lettore PDF, se il file ha una pagina sola, il campo Pagina mostra già 1. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno.
+
+Summary EN:
+In the PDF reader, when the file has one page only, the Pagina field already shows 1. Enter on Figura di questa pagina, or a click, opens the drawing.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.30/ricerca_testuale_accesso_digitale-2.0.30.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.30
+
+Description:
+Nel lettore PDF, se il file ha una pagina sola, il campo Pagina mostra già 1. A schermo e a voce: «Questo PDF ha una pagina sola. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. Il numero è già 1.» Se si scrive un altro numero, si sente che quella pagina non è nel file. Con più pagine si scrive il numero, oppure si sceglie una sezione che indica la pagina, come dalla 2.0.10. Se il sommario indica una pagina di un volume e questo file ne ha una sola, si apre la 1. L'elenco Figure del PDF resta quello della 2.0.21. Vale per la Standalone e per l'Add-on.
+Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+In the PDF reader, when the file has one page only, the Pagina field already shows 1. On screen and by voice: «Questo PDF ha una pagina sola. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. Il numero è già 1.» If you type another number, you hear that page is not in this file. With more pages you type the number, or you select a section that names the page, as since 2.0.10. If the outline names a page of a volume and this file has only one, page 1 opens. The Figure del PDF list stays as since 2.0.21. Standalone and Add-on.
+Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.

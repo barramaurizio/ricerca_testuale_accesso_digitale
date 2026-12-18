@@ -3426,6 +3426,374 @@ def page_figure_stem(pdf_path: str, page: int) -> str:
     return stem + suffix
 
 
+MSG_PAGE_NO_TEXT = (
+    "Questa pagina non ha un testo suo. "
+    "Invio sul pulsante Leggi le parole, o un clic, mette nel lettore le parole del disegno."
+)
+MSG_PAGE_SAVED = (
+    "Le parole di questa pagina sono già salvate accanto al file. "
+    "Invio sul pulsante Leggi le parole, o un clic, le mette nel lettore."
+)
+MSG_PAGE_HAS_TEXT = "Questa pagina ha già un testo suo."
+MSG_PAGE_TABLE = (
+    "Questa pagina è una tabella. "
+    "Invio sul pulsante Leggi le righe, o un clic, legge le righe."
+)
+MSG_PAGE_NOT_TABLE = "Questa pagina non è una tabella."
+MSG_PAGE_WORDS_WAIT = "Leggo le parole di questa pagina. Attendere prego."
+MSG_PAGE_ROWS_WAIT = "Leggo le righe di questa pagina. Attendere prego."
+MSG_PAGE_WORDS_IN = "Le parole di questa pagina sono nel lettore."
+MSG_PAGE_ROWS_IN = "Le righe di questa pagina sono nel lettore."
+MSG_PAGE_WORDS_FAIL = (
+    "Le parole di questa pagina non si sono lette. Il file di partenza resta com'è."
+)
+MSG_PAGE_NO_DRAWING = "Nessun testo disegnato in questa pagina."
+
+# Sotto questa misura la pagina non ha un testo suo: un numero di pagina non basta.
+_PAGE_TEXT_MIN = 15
+
+
+def saved_page_words_path(pdf_path: str, page: int) -> str:
+    """nome-pagina-N.rtad.txt accanto al PDF, se c'è e non è vuoto."""
+    folder = os.path.dirname(os.path.abspath(pdf_path or ""))
+    if not folder or not os.path.isdir(folder):
+        return ""
+    path = os.path.join(folder, page_figure_stem(pdf_path, int(page)) + ".rtad.txt")
+    try:
+        if os.path.isfile(path) and os.path.getsize(path) > 0:
+            return path
+    except OSError:
+        return ""
+    return ""
+
+
+def saved_page_words(pdf_path: str, page: int) -> str:
+    path = saved_page_words_path(pdf_path, page)
+    if not path:
+        return ""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return (handle.read() or "").strip()
+    except OSError:
+        return ""
+
+
+def _explode_spaced_piece(text: str, x: float, y: float, size: float) -> list:
+    """Una scritta con spazi larghi diventa più parole, ciascuna col suo x."""
+    size = size or 12.0
+    char_w = max(size * 0.45, 3.0)
+    parts = re.split(r"(\s{3,})", text or "")
+    found = []
+    cursor = 0
+    for part in parts:
+        if not part:
+            continue
+        if not part.strip():
+            cursor += len(part)
+            continue
+        shown = " ".join(part.split())
+        if shown:
+            found.append(
+                {
+                    "t": shown,
+                    "x": x + cursor * char_w,
+                    "y": y,
+                    "w": max(len(shown) * char_w, char_w),
+                    "h": size,
+                }
+            )
+        cursor += len(part)
+    return found
+
+
+def page_text_boxes(pdf_path: str, page: int) -> list:
+    """Parole della pagina con la posizione. Lista vuota se non c'è un testo suo."""
+    if not pdf_path or not os.path.isfile(pdf_path):
+        return []
+    try:
+        page_i = int(page)
+    except (TypeError, ValueError):
+        return []
+    if page_i < 1:
+        return []
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(pdf_path)
+        if getattr(reader, "is_encrypted", False):
+            try:
+                if reader.decrypt("") == 0:
+                    return []
+            except Exception:
+                return []
+        pages = list(reader.pages)
+    except Exception as exc:
+        logging.debug(f"page_text_boxes: {exc}")
+        return []
+    if page_i > len(pages):
+        return []
+    page_obj = pages[page_i - 1]
+    boxes = []
+
+    def visitor(text, _cm, tm, _font_dict, font_size):
+        piece = text or ""
+        if not piece.strip():
+            return
+        try:
+            x = float(tm[4])
+            y = float(tm[5])
+        except (TypeError, ValueError, IndexError):
+            return
+        try:
+            size = float(font_size or 12) or 12.0
+        except (TypeError, ValueError):
+            size = 12.0
+        if re.search(r"\s{3,}", piece):
+            boxes.extend(_explode_spaced_piece(piece, x, y, size))
+            return
+        shown = " ".join(piece.split())
+        if not shown:
+            return
+        char_w = max(size * 0.45, 3.0)
+        boxes.append(
+            {
+                "t": shown,
+                "x": x,
+                "y": y,
+                "w": max(len(shown) * char_w, char_w),
+                "h": size,
+            }
+        )
+
+    try:
+        page_obj.extract_text(visitor_text=visitor)
+    except Exception as exc:
+        logging.debug(f"page_text_boxes pagina {page_i}: {exc}")
+        return []
+    return boxes
+
+
+def _letters_in_boxes(boxes) -> int:
+    count = 0
+    for box in boxes or []:
+        for ch in str(box.get("t") or ""):
+            if ch.isalnum():
+                count += 1
+    return count
+
+
+def page_has_own_text(pdf_path: str, page: int, boxes=None) -> bool:
+    """Vero se la pagina ha già parole sue, non solo un numero di pagina."""
+    if boxes is None:
+        boxes = page_text_boxes(pdf_path, page)
+    return _letters_in_boxes(boxes) >= _PAGE_TEXT_MIN
+
+
+def _cluster_word_rows(items, y_down: bool):
+    ordered = sorted(
+        items,
+        key=lambda item: (item["y"] if y_down else -item["y"], item["x"]),
+    )
+    heights = sorted(item["h"] for item in ordered if item["h"] > 0)
+    med_h = heights[len(heights) // 2] if heights else 12.0
+    y_tol = max(med_h * 0.55, 3.0)
+    rows = []
+    cur = []
+    cur_y = None
+    for word in ordered:
+        if cur_y is None or abs(word["y"] - cur_y) <= y_tol:
+            cur.append(word)
+            cur_y = sum(item["y"] for item in cur) / float(len(cur))
+        else:
+            rows.append(sorted(cur, key=lambda item: item["x"]))
+            cur = [word]
+            cur_y = word["y"]
+    if cur:
+        rows.append(sorted(cur, key=lambda item: item["x"]))
+    return rows, med_h
+
+
+def table_lines_from_words(words, y_down: bool = True) -> tuple:
+    """(testo, è una tabella). La prima riga è l'intestazione. Colonne con « | ».
+
+    y_down vero: l'OCR, la Y cresce verso il basso. Falso: il PDF, la Y cresce verso l'alto.
+    """
+    items = []
+    for raw in words or []:
+        if not isinstance(raw, dict):
+            continue
+        text = str(raw.get("t") or raw.get("text") or "").strip()
+        if not text:
+            continue
+        try:
+            x = float(raw.get("x", 0) or 0)
+            y = float(raw.get("y", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        try:
+            height = float(raw.get("h") or raw.get("height") or 0)
+        except (TypeError, ValueError):
+            height = 0.0
+        try:
+            width = float(raw.get("w") or raw.get("width") or 0)
+        except (TypeError, ValueError):
+            width = 0.0
+        if height <= 0:
+            height = 12.0
+        if width <= 0:
+            width = max(height * 0.45 * len(text), height * 0.45)
+        items.append({"t": text, "x": x, "y": y, "w": width, "h": height})
+    if len(items) < 4:
+        return "", False
+    rows, med_h = _cluster_word_rows(items, y_down)
+    if len(rows) < 2:
+        return "", False
+    gaps = []
+    for row in rows:
+        for left, right in zip(row, row[1:]):
+            gap = right["x"] - (left["x"] + left["w"])
+            if gap > 0:
+                gaps.append(gap)
+    if not gaps:
+        return "", False
+    small = [gap for gap in gaps if gap < med_h * 1.15]
+    if small:
+        small.sort()
+        space = small[len(small) // 2]
+        min_col = max(space * 2.8, med_h * 0.9, 6.0)
+    else:
+        min_col = max(med_h * 1.1, 8.0)
+
+    def split_row(row):
+        groups = [[row[0]]]
+        for prev, word in zip(row, row[1:]):
+            gap = word["x"] - (prev["x"] + prev["w"])
+            if gap >= min_col:
+                groups.append([word])
+            else:
+                groups[-1].append(word)
+        return groups
+
+    split = [split_row(row) for row in rows]
+    multi = [groups for groups in split if len(groups) >= 2]
+    if len(multi) < 2:
+        return "", False
+    seconds = []
+    for groups in multi:
+        seconds.append(groups[1][0]["x"])
+    seconds.sort()
+    mid = seconds[len(seconds) // 2]
+    near = [value for value in seconds if abs(value - mid) <= max(med_h * 2.4, 16.0)]
+    if len(near) < 2:
+        return "", False
+    lines = []
+    for groups in split:
+        cells = [" ".join(word["t"] for word in group).strip() for group in groups]
+        cells = [cell for cell in cells if cell]
+        if cells:
+            lines.append(" | ".join(cells))
+    text = "\n".join(lines).strip()
+    if text.count("\n") < 1 or " | " not in text:
+        return "", False
+    return text, True
+
+
+def page_words_hint(pdf_path: str, page: int) -> str:
+    """Frase della pagina, senza leggere il disegno. Vuota se non c'è nulla da dire."""
+    boxes = page_text_boxes(pdf_path, page)
+    if not page_has_own_text(pdf_path, page, boxes):
+        if saved_page_words(pdf_path, page):
+            return MSG_PAGE_SAVED
+        return MSG_PAGE_NO_TEXT
+    _text, is_table = table_lines_from_words(boxes, y_down=False)
+    if is_table:
+        return MSG_PAGE_TABLE
+    return ""
+
+
+def drawing_words(pdf_path: str, page: int) -> dict:
+    """Legge il disegno con Windows OCR. Non scrive il PDF."""
+    fd, dest = tempfile.mkstemp(suffix=".png", prefix="rtad_parole_")
+    os.close(fd)
+    try:
+        ok, msg = render_pdf_page(pdf_path, int(page), dest)
+    except Exception:
+        ok, msg = False, ""
+    if not ok:
+        try:
+            os.remove(dest)
+        except OSError:
+            pass
+        return {
+            "ok": False,
+            "text": "",
+            "words": [],
+            "error": msg or MSG_PAGE_WORDS_FAIL,
+        }
+    text = ""
+    words = []
+    try:
+        import rtad_ocr
+
+        text, words = rtad_ocr.windows_ocr_words(dest)
+    except Exception as exc:
+        logging.debug(f"drawing_words: {exc}")
+        text, words = "", []
+    finally:
+        try:
+            os.remove(dest)
+        except OSError:
+            pass
+    text = (text or "").strip()
+    return {"ok": bool(text or words), "text": text, "words": list(words or []), "error": ""}
+
+
+def read_page_for_reader(pdf_path: str, page: int, rows: bool = False) -> dict:
+    """Cosa mettere nel lettore. replace falso: il testo che c'è resta.
+
+    Il PDF sul disco non si tocca.
+    """
+    boxes = page_text_boxes(pdf_path, page)
+    own = page_has_own_text(pdf_path, page, boxes)
+    if not rows:
+        if own:
+            return {"sentence": MSG_PAGE_HAS_TEXT, "text": "", "replace": False}
+        saved = saved_page_words(pdf_path, page)
+        if saved:
+            return {"sentence": MSG_PAGE_WORDS_IN, "text": saved, "replace": True}
+        drawn = drawing_words(pdf_path, page)
+        if drawn.get("error") and not drawn.get("text"):
+            return {
+                "sentence": drawn.get("error") or MSG_PAGE_WORDS_FAIL,
+                "text": "",
+                "replace": False,
+            }
+        if not (drawn.get("text") or "").strip():
+            return {"sentence": MSG_PAGE_NO_DRAWING, "text": "", "replace": False}
+        return {
+            "sentence": MSG_PAGE_WORDS_IN,
+            "text": drawn.get("text") or "",
+            "replace": True,
+        }
+    if own:
+        text, is_table = table_lines_from_words(boxes, y_down=False)
+        if not is_table:
+            return {"sentence": MSG_PAGE_NOT_TABLE, "text": "", "replace": False}
+        return {"sentence": MSG_PAGE_TABLE, "text": text, "replace": True}
+    drawn = drawing_words(pdf_path, page)
+    if drawn.get("error") and not drawn.get("words") and not drawn.get("text"):
+        return {
+            "sentence": drawn.get("error") or MSG_PAGE_WORDS_FAIL,
+            "text": "",
+            "replace": False,
+        }
+    words = drawn.get("words") or []
+    text, is_table = table_lines_from_words(words, y_down=True)
+    if not is_table:
+        return {"sentence": MSG_PAGE_NOT_TABLE, "text": "", "replace": False}
+    return {"sentence": MSG_PAGE_TABLE, "text": text, "replace": True}
+
+
 def write_page_figure_sidecar(png_path: str, pdf_path: str, page: int) -> None:
     """Accanto al PNG temporaneo: così Salva testo trova PDF e pagina."""
     import json

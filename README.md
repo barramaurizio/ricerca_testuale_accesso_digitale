@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.30)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.31)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,15 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.31
+
+- Se la pagina di un post consegna un testo corto, come «#RomaJuve 🔜», il nome del file è quel testo. Prima un testo più corto di 12 caratteri restava il nome dell'indirizzo. Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on.
+- Nell'editor, la prima volta che riapri un testo già salvato e, con Ctrl+Fine, sei già in fondo, Invio va a capo. Prima il primo Invio restava fermo e il secondo andava a capo. In mezzo al testo Invio va a capo, come già fa. Vale per la Standalone e per l'Add-on.
+- Nel lettore PDF, se la pagina non ha un testo suo, a schermo e a voce: «Questa pagina non ha un testo suo. Invio sul pulsante Leggi le parole, o un clic, mette nel lettore le parole del disegno.» Le parole stanno nel riquadro: Cerca nel testo le trova, Copia testo le copia, il punto di lettura ci si può posare. Se accanto al PDF c'è già nome-pagina-N.rtad.txt, si usano quelle parole, senza rileggere il disegno. Se la pagina ha già un testo suo, si sente «Questa pagina ha già un testo suo.» Il pulsante non ha una lettera Alt. L'elenco Figure del PDF resta quello della 2.0.21. Il PDF sul disco resta com'è. Vale per la Standalone e per l'Add-on.
+- In Scrivi nel PDF, la casella compare sulla riga dov'è il quadrato. Sul reso del 28/11, la casella a metà pagina accanto ai 30 euro, Spazio sulla riga la accende o la spegne, e un clic sulla casella fa la stessa cosa. A schermo e a voce: «Casella accesa, accanto a «…».» oppure «Casella spenta, accanto a «…».» Nella 2.0.13 restava spenta, perché il nome del campo non è quella riga. Una casella già accesa dalla 2.0.13, accanto alla sua frase, resta così. Un quadrato lontano da ogni riga non compare. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.
+- Nel lettore PDF, se la pagina è una tabella, a schermo e a voce: «Questa pagina è una tabella. Invio sul pulsante Leggi le righe, o un clic, legge le righe.» La prima riga è l'intestazione, poi ogni riga con le colonne separate da « | ». Cerca nel testo trova una cella. Salva testo scrive quelle righe. Se le parole non stanno in colonne, si sente «Questa pagina non è una tabella.» Il pulsante non ha una lettera Alt e sta accanto a Leggi le parole. Il PDF sul disco resta com'è. Vale per la Standalone e per l'Add-on.
+- Nel lettore PDF, Invio sul pulsante Salva testo, o un clic, scrive il testo del riquadro. A schermo, subito: «Testo salvato in …», con tutto il percorso. La voce parte dopo quattro decimi di secondo, nella Standalone e nell'Add-on, così il nome del pulsante non la copre. Se quel nome c'è già, la finestra propone nome (1).rtad.txt. Si può ancora scrivere il nome di prima e sostituirlo. Vale anche per le parole messe nel lettore da Leggi le parole e da Leggi le righe. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.30
 
@@ -538,6 +547,15 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.31
+
+- If a post page delivers a short text, such as «#RomaJuve 🔜», the file name is that text. Before, a text shorter than 12 characters stayed the name of the address. A site name or a sign-in invitation does not become the name. Standalone and Add-on.
+- In the editor, the first time you reopen a saved text and, with Ctrl+End, you are already at the end, Enter goes to a new line. Before, the first Enter stayed put and the second one went to a new line. In the middle of the text, Enter already goes to a new line. Standalone and Add-on.
+- In the PDF reader, when the page has no text of its own, on screen and by voice: «Questa pagina non ha un testo suo. Invio sul pulsante Leggi le parole, o un clic, mette nel lettore le parole del disegno.» The words are in the text box: search finds them, copy copies them, a reading mark can sit on them. If nome-pagina-N.rtad.txt is already beside the PDF, those words are used, without reading the drawing again. If the page already has its own text, you hear «Questa pagina ha già un testo suo.» The button has no Alt letter. The Figure del PDF list stays as since 2.0.21. The PDF on disk stays as it is. Standalone and Add-on.
+- In Scrivi nel PDF, the checkbox appears on the row where the square is. On the 28/11 return form, the checkbox halfway down the page beside the 30 euros, Space on the row turns it on or off, and a click on the checkbox does the same. On screen and by voice: «Casella accesa, accanto a «…».» or «Casella spenta, accanto a «…».» In 2.0.13 it stayed off, because the field name is not that row. A checkbox that 2.0.13 already turns on, beside its own phrase, stays that way. A square far from every row does not appear. The original file stays as it is. Standalone and Add-on.
+- In the PDF reader, when the page is a table, on screen and by voice: «Questa pagina è una tabella. Invio sul pulsante Leggi le righe, o un clic, legge le righe.» The first row is the header, then each row with the columns separated by « | ». Search in the text finds a cell. Save text writes those rows. If the words are not in columns, you hear «Questa pagina non è una tabella.» The button has no Alt letter and sits beside Leggi le parole. The PDF on disk stays as it is. Standalone and Add-on.
+- In the PDF reader, Enter on Salva testo, or a click, writes the text in the box. On screen, at once: «Testo salvato in …», with the full path. The voice starts after four tenths of a second, in the Standalone and in the Add-on, so the button name does not cover it. If that name already exists, the window proposes name (1).rtad.txt. You can still type the previous name and replace it. It also applies to the words put in the reader by Leggi le parole and by Leggi le righe. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.30
 

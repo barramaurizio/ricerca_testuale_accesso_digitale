@@ -160,7 +160,7 @@ except ImportError:
     rtad_picker = None
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.30"
+APP_VERSION = "2.0.31"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_REPO_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -11409,11 +11409,16 @@ class ImageInfoFrame(wx.Frame):
             return
         image_dir, image_stem = self._image_text_save_target()
         if image_dir and image_stem:
+            default_file = f"{image_stem}.rtad.txt"
+            try:
+                default_file = rtad_chat.free_save_name(image_dir, default_file)
+            except Exception:
+                pass
             dlg = wx.FileDialog(
                 self,
                 "Salva testo report",
                 defaultDir=image_dir,
-                defaultFile=f"{image_stem}.rtad.txt",
+                defaultFile=default_file,
                 wildcard="Testo (*.txt)|*.txt|Tutti i file (*.*)|*.*",
                 style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
             )
@@ -11440,11 +11445,16 @@ class ImageInfoFrame(wx.Frame):
             or load_last_save_dir("report")
             or os.path.expanduser("~")
         )
+        default_file = f"{stem}.rtad.txt"
+        try:
+            default_file = rtad_chat.free_save_name(default_dir, default_file)
+        except Exception:
+            pass
         dlg = wx.FileDialog(
             self,
             "Salva testo report",
             defaultDir=default_dir,
-            defaultFile=f"{stem}.rtad.txt",
+            defaultFile=default_file,
             wildcard="Testo (*.txt)|*.txt|Tutti i file (*.*)|*.*",
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
         )
@@ -13520,6 +13530,7 @@ class DocumentStructureFrame(wx.Frame):
         self.links = list(self.struct.get("links") or [])
         self._find_needle = ""
         self._last_focus_ctrl = None
+        self.lbl_save_result = None
         self._saved_insert = 0
         self._ignore_enter_until = 0.0
         report = ""
@@ -13561,6 +13572,10 @@ class DocumentStructureFrame(wx.Frame):
 
         self.txt_page_figure = None
         self.btn_page_figure = None
+        self.btn_page_words = None
+        self.btn_page_rows = None
+        self.lbl_page_words = None
+        self._page_hint_token = 0
         self.btn_print_pdf = None
         self.btn_print_choice = None
         self._figure_busy = False
@@ -13597,6 +13612,13 @@ class DocumentStructureFrame(wx.Frame):
             btn_fig = self.btn_page_figure
             btn_fig.Bind(wx.EVT_BUTTON, self.on_page_figure)
             row_fig.Add(btn_fig, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+            self.btn_page_words = wx.Button(panel, label="Leggi le parole")
+            self.btn_page_words.Bind(wx.EVT_BUTTON, self.on_page_words)
+            row_fig.Add(self.btn_page_words, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+            self.btn_page_rows = wx.Button(panel, label="Leggi le righe")
+            self.btn_page_rows.Bind(wx.EVT_BUTTON, self.on_page_rows)
+            row_fig.Add(self.btn_page_rows, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+            self.txt_page_figure.Bind(wx.EVT_TEXT, self._on_page_field)
             self.btn_print_pdf = wx.Button(panel, label="Stampa il PDF (&Y)")
             self.btn_print_pdf.Bind(wx.EVT_BUTTON, self.on_print_pdf)
             row_fig.Add(self.btn_print_pdf, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
@@ -13604,6 +13626,13 @@ class DocumentStructureFrame(wx.Frame):
             self.btn_print_choice.Bind(wx.EVT_BUTTON, self.on_print_pdf_choice)
             row_fig.Add(self.btn_print_choice, 0, wx.ALIGN_CENTER_VERTICAL)
             vbox.Add(row_fig, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+            self.lbl_page_words = wx.StaticText(panel, label="")
+            try:
+                self.lbl_page_words.SetName("Parole della pagina")
+                self.lbl_page_words.Wrap(720)
+            except Exception:
+                pass
+            vbox.Add(self.lbl_page_words, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 8)
             hint_print = wx.StaticText(
                 panel,
                 label=(
@@ -13863,6 +13892,12 @@ class DocumentStructureFrame(wx.Frame):
         if self.lbl_ext_status is not None:
             vbox.Add(self.lbl_ext_status, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
         vbox.Add(hbox, 0, wx.ALIGN_CENTER | wx.ALL, 5)
+        self.lbl_save_result = wx.StaticText(panel, label="")
+        try:
+            self.lbl_save_result.SetName("Esito salvataggio")
+        except Exception:
+            pass
+        vbox.Add(self.lbl_save_result, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 8)
 
         panel.SetSizer(vbox)
         if self.lbl_reading is not None:
@@ -13882,6 +13917,8 @@ class DocumentStructureFrame(wx.Frame):
             self.txt_display,
             self.txt_page_figure,
             self.btn_page_figure,
+            self.btn_page_words,
+            self.btn_page_rows,
         ):
             if ctrl is not None:
                 ctrl.Bind(wx.EVT_SET_FOCUS, self._on_reader_child_focus)
@@ -13897,6 +13934,10 @@ class DocumentStructureFrame(wx.Frame):
         else:
             self.txt_display.SetFocus()
         summary, figure_tail = self._figure_open_parts(summary)
+        words_hint = ""
+        if (self.file_path or "").lower().endswith(".pdf"):
+            words_hint = self._page_words_sentence()
+            self._show_page_words_label(words_hint)
         speak_accessible(
             ((resume_lead + " ") if resume_lead else "")
             + summary
@@ -13911,6 +13952,7 @@ class DocumentStructureFrame(wx.Frame):
             "Un sito web si apre fuori. Un clic solo seleziona la riga. "
             "Salva la selezione scrive solo il testo selezionato nel riquadro. "
             + figure_tail
+            + ((" " + words_hint) if words_hint else "")
             + (" Alt+U: traduci." if rtad_translate is not None else "")
             + (
                 " " + rtad_textedit.MSG_REPORT_KEYS
@@ -14507,6 +14549,155 @@ class DocumentStructureFrame(wx.Frame):
 
         threading.Thread(target=_work, daemon=True).start()
 
+    def _show_page_words_label(self, sentence):
+        label = getattr(self, "lbl_page_words", None)
+        if label is None:
+            return
+        try:
+            label.SetLabel(sentence or "")
+            label.Wrap(720)
+            self.Layout()
+        except Exception:
+            pass
+
+    def _page_words_sentence(self):
+        if rtad_docstruct is None or not (self.file_path or "").lower().endswith(".pdf"):
+            return ""
+        page, _err = self._figure_page_number()
+        if not page:
+            return ""
+        try:
+            return rtad_docstruct.page_words_hint(self.file_path, page) or ""
+        except Exception:
+            return ""
+
+    def _on_page_field(self, event):
+        event.Skip()
+        token = int(getattr(self, "_page_hint_token", 0) or 0) + 1
+        self._page_hint_token = token
+
+        def later(kept=token):
+            if kept != getattr(self, "_page_hint_token", 0):
+                return
+            sentence = self._page_words_sentence()
+            self._show_page_words_label(sentence)
+            if sentence:
+                speak_accessible(sentence)
+
+        wx.CallLater(400, later)
+
+    def _put_reader_text(self, text):
+        shown = (text or "").strip()
+        if not shown:
+            return
+        try:
+            self.txt_display.SetValue(shown)
+            self.txt_display.SetInsertionPoint(0)
+            self.txt_display.SetFocus()
+        except Exception:
+            pass
+
+    def _checked_reader_page(self):
+        """(pagina, errore). Stessi confini del campo Pagina."""
+        if getattr(self, "_figure_busy", False):
+            return None, "Disegno la pagina. Attendere prego."
+        page, err = self._figure_page_number()
+        if not page:
+            return None, err or "La pagina non è un numero."
+        if rtad_docstruct is None:
+            return None, "Le parole di questa pagina non si sono lette. Il file di partenza resta com'è."
+        total = rtad_docstruct.pdf_file_page_count(self.file_path)
+        if total == -1:
+            return None, "Questo PDF è protetto. Il file di partenza resta com'è."
+        if total == 1 and page != 1:
+            if self.txt_page_figure is not None:
+                self._figure_page_auto = "1"
+                self.txt_page_figure.ChangeValue("1")
+            return None, (
+                f"La pagina {page} non è in questo file. "
+                + self._one_page_figure_sentence()
+            )
+        if total and (page < 1 or page > total):
+            return None, (
+                f"La pagina {page} non è in questo file: ne ha {total}, dalla 1 alla {total}. "
+                f"Scrivi un numero da 1 a {total} nel campo Pagina."
+            )
+        return page, ""
+
+    def _speak_page(self, sentence):
+        """La riga è subito. La voce aspetta quattro decimi, e la precedente non parte.
+
+        «Leggo le righe» non resta attaccata a «non è una tabella».
+        """
+        sentence = (sentence or "").strip()
+        if not sentence:
+            return
+        try:
+            if self.lbl_summary is not None:
+                self.lbl_summary.SetLabel(sentence)
+                self.lbl_summary.Wrap(680)
+        except Exception:
+            pass
+        token = int(getattr(self, "_page_say_token", 0) or 0) + 1
+        self._page_say_token = token
+
+        def later(expected=token, text=sentence):
+            if expected != getattr(self, "_page_say_token", 0):
+                return
+            speak_accessible(text, replace=True)
+
+        wx.CallLater(400, later)
+
+    def on_page_words(self, event=None):
+        self._load_page_into_reader(rows=False)
+
+    def on_page_rows(self, event=None):
+        self._load_page_into_reader(rows=True)
+
+    def _load_page_into_reader(self, rows: bool):
+        page, err = self._checked_reader_page()
+        if not page:
+            self._show_section_result(err or "La pagina non è un numero.")
+            return
+        self._figure_busy = True
+        wait = (
+            rtad_docstruct.MSG_PAGE_ROWS_WAIT
+            if rows
+            else rtad_docstruct.MSG_PAGE_WORDS_WAIT
+        )
+        self._speak_page(wait)
+        pdf_path = self.file_path
+
+        def _work():
+            try:
+                result = rtad_docstruct.read_page_for_reader(pdf_path, page, rows=rows)
+            except Exception:
+                result = {
+                    "sentence": rtad_docstruct.MSG_PAGE_WORDS_FAIL,
+                    "text": "",
+                    "replace": False,
+                }
+
+            def _done():
+                self._figure_busy = False
+                sentence = (result.get("sentence") or "").strip()
+                loaded = (result.get("text") or "").strip()
+                if result.get("replace") and loaded:
+                    self._put_reader_text(loaded)
+                self._show_page_words_label(sentence)
+                spoken = sentence
+                if result.get("replace") and loaded:
+                    lines = loaded.splitlines()
+                    if len(loaded) <= 1800 and len(lines) <= 30:
+                        spoken = (sentence + " " + loaded).strip()
+                    else:
+                        spoken = f"{sentence} Righe: {len(lines)}."
+                self._speak_page(spoken or rtad_docstruct.MSG_PAGE_WORDS_FAIL)
+
+            wx.CallAfter(_done)
+
+        threading.Thread(target=_work, daemon=True).start()
+
     def _say_link(self, sentence):
         try:
             if self.lbl_link_result is not None:
@@ -14941,10 +15132,37 @@ class DocumentStructureFrame(wx.Frame):
         else:
             speak_accessible("Impossibile aprire gli appunti.")
 
+    def _say_saved(self, sentence):
+        """La riga è subito a schermo. La voce aspetta quattro decimi.
+
+        La chiusura di Salva rimette il focus su Salva testo e ne dice il nome.
+        Quel nome copre «salvato in» se la frase parte subito. Stesso attimo
+        di video e immagini, in _say_keep.
+        """
+        sentence = (sentence or "").strip()
+        if not sentence:
+            return
+        try:
+            if self.lbl_save_result is not None:
+                self.lbl_save_result.SetLabel(sentence)
+                self.lbl_save_result.Wrap(720)
+                self.Layout()
+        except Exception:
+            pass
+        token = int(getattr(self, "_save_say_token", 0) or 0) + 1
+        self._save_say_token = token
+
+        def later(expected=token, text=sentence):
+            if getattr(self, "_save_say_token", 0) != expected:
+                return
+            speak_accessible(text, replace=True)
+
+        wx.CallLater(400, later)
+
     def on_save_text(self, event=None):
         text = self.txt_display.GetValue() or ""
         if not text.strip():
-            speak_accessible("Niente da salvare.")
+            self._say_saved("Niente da salvare.")
             return
         stem = report_save_stem_for_path(self.file_path)
         default_dir = ""
@@ -14954,11 +15172,16 @@ class DocumentStructureFrame(wx.Frame):
                 default_dir = cand
         if not default_dir:
             default_dir = load_last_save_dir("document") or os.path.expanduser("~")
+        default_file = f"{stem}.rtad.txt"
+        try:
+            default_file = rtad_chat.free_save_name(default_dir, default_file)
+        except Exception:
+            pass
         dlg = wx.FileDialog(
             self,
             "Salva testo documento",
             defaultDir=default_dir,
-            defaultFile=f"{stem}.rtad.txt",
+            defaultFile=default_file,
             wildcard="Testo (*.txt)|*.txt|Tutti i file (*.*)|*.*",
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
         )
@@ -14973,9 +15196,9 @@ class DocumentStructureFrame(wx.Frame):
                 f.write(text)
             save_last_media_report_dir(path)
             save_last_save_dir("document", path)
-            speak_accessible(f"Testo salvato: {os.path.basename(path)}")
+            self._say_saved(f"Testo salvato in {path}.")
         except Exception as e:
-            speak_accessible(f"Salvataggio non riuscito: {e}")
+            self._say_saved(f"Salvataggio non riuscito: {e}")
 
     def on_save_passage(self, event=None):
         """Scrive solo il testo selezionato, accanto al file."""
@@ -15376,7 +15599,13 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION}!\n\n"
             "Ecco le novità principali di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Nel lettore PDF, se il file ha una pagina sola, il campo Pagina mostra già 1. A schermo e a voce: «Questo PDF ha una pagina sola. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. Il numero è già 1.» Se si scrive un altro numero, si sente che quella pagina non è nel file. Con più pagine si scrive il numero, oppure si sceglie una sezione che indica la pagina, come dalla 2.0.10. Se il sommario indica una pagina di un volume e questo file ne ha una sola, si apre la 1. L'elenco Figure del PDF resta quello della 2.0.21. Vale per la Standalone e per l'Add-on.\n"
+            "• Se la pagina di un post consegna un testo corto, come «#RomaJuve 🔜», il nome del file è quel testo. Prima un testo più corto di 12 caratteri restava il nome dell'indirizzo. Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on.\n"
+            "• Nell'editor, la prima volta che riapri un testo già salvato e, con Ctrl+Fine, sei già in fondo, Invio va a capo. Prima il primo Invio restava fermo e il secondo andava a capo. In mezzo al testo Invio va a capo, come già fa. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel lettore PDF, se la pagina non ha un testo suo, a schermo e a voce: «Questa pagina non ha un testo suo. Invio sul pulsante Leggi le parole, o un clic, mette nel lettore le parole del disegno.» Le parole stanno nel riquadro: Cerca nel testo le trova, Copia testo le copia, il punto di lettura ci si può posare. Se accanto al PDF c'è già nome-pagina-N.rtad.txt, si usano quelle parole, senza rileggere il disegno. Se la pagina ha già un testo suo, si sente «Questa pagina ha già un testo suo.» Il pulsante non ha una lettera Alt. L'elenco Figure del PDF resta quello della 2.0.21. Il PDF sul disco resta com'è. Vale per la Standalone e per l'Add-on.\n"
+            "• In Scrivi nel PDF, la casella compare sulla riga dov'è il quadrato. Sul reso del 28/11, la casella a metà pagina accanto ai 30 euro, Spazio sulla riga la accende o la spegne, e un clic sulla casella fa la stessa cosa. A schermo e a voce: «Casella accesa, accanto a «…».» oppure «Casella spenta, accanto a «…».» Nella 2.0.13 restava spenta, perché il nome del campo non è quella riga. Una casella già accesa dalla 2.0.13, accanto alla sua frase, resta così. Un quadrato lontano da ogni riga non compare. Il file di partenza resta com'è. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel lettore PDF, se la pagina è una tabella, a schermo e a voce: «Questa pagina è una tabella. Invio sul pulsante Leggi le righe, o un clic, legge le righe.» La prima riga è l'intestazione, poi ogni riga con le colonne separate da « | ». Cerca nel testo trova una cella. Salva testo scrive quelle righe. Se le parole non stanno in colonne, si sente «Questa pagina non è una tabella.» Il pulsante non ha una lettera Alt e sta accanto a Leggi le parole. Il PDF sul disco resta com'è. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel lettore PDF, Invio sul pulsante Salva testo, o un clic, scrive il testo del riquadro. A schermo, subito: «Testo salvato in …», con tutto il percorso. La voce parte dopo quattro decimi di secondo, nella Standalone e nell'Add-on, così il nome del pulsante non la copre. Se quel nome c'è già, la finestra propone nome (1).rtad.txt. Si può ancora scrivere il nome di prima e sostituirlo. Vale anche per le parole messe nel lettore da Leggi le parole e da Leggi le righe. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.30: Nel lettore PDF, se il file ha una pagina sola, il campo Pagina mostra già 1. A schermo e a voce: «Questo PDF ha una pagina sola. Invio sul pulsante Figura di questa pagina, o un clic, apre il disegno. Il numero è già 1.» Se si scrive un altro numero, si sente che quella pagina non è nel file. Con più pagine si scrive il numero, oppure si sceglie una sezione che indica la pagina, come dalla 2.0.10. Se il sommario indica una pagina di un volume e questo file ne ha una sola, si apre la 1. L'elenco Figure del PDF resta quello della 2.0.21. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.29: Nel lettore di pagina, se il file è un .html o uno .htm sul disco, Invio sul pulsante Modifica il testo com'è, o un clic, apre quel file nell'editor, con i tag. Il lettore resta aperto e non scrive il file. Nell'editor, Invio su Salva, o un clic, oppure Ctrl+S, scrive il file. Poi, nel lettore, Invio su Ricarica, o un clic, mostra il testo nuovo. Il pulsante non ha una lettera Alt. Una pagina Internet, un capitolo EPUB, il corpo di un messaggio e un articolo di un feed non hanno questo pulsante: i loro link si aprono già nel lettore, con Invio o con un doppio clic. Un link che è un altro .html sul disco, una volta aperto, ha il pulsante. Invio sul file .html nell'elenco, o un doppio clic, resta il lettore di pagina. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.28: Con più finestre dello stesso tipo, per esempio più editor, più lettori di pagina o più riproduttori, Ctrl+Tab passa alla successiva. Ctrl+Maiusc+Tab torna alla precedente. Vale solo mentre sei già in RTAD. A schermo, nel titolo della finestra, e a voce, si legge il nome e quante sono, per esempio «Editor di testo — nome — 2 di 3.». Se ce n'è una sola, si sente «C'è solo questa finestra.» Un clic sulla finestra, o sulla sua icona nella barra di Windows, porta davanti quella. Alt+Tab resta quello di Windows. Dalla finestra principale, da un editor e dal lettore del documento, Ctrl+T resta l'editor vuoto. Ctrl+Tab non è Ctrl+T e non è Alt+Tab. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.28: Dalla finestra in cui stai, Ctrl+T apre un'altra finestra vuota dello stesso tipo. Invio sulla stessa voce in Strumenti, o un clic, fa la stessa cosa. Vale per il riproduttore, Taglia e unisci audio/video, Taglia e unisci immagini, Converti audio e video, PDF e testo, Scrivi nel PDF e Confronta file. Quella in cui stai resta com'è. Nel riproduttore, quello che suonava va in pausa. In Converti, Alt+T resta Converti tutti. In Taglia e unisci audio/video, Alt+T resta Tieni. In Taglia e unisci immagini, Alt+T resta Tieni questo taglio. In PDF e testo, Alt+T resta Tieni queste pagine. Ctrl+T non è Alt+T. Nella dettatura, Ctrl+T dice «La dettatura è già aperta.» La fotocamera resta da sola, finché la si chiude. Tutto sull'audio/video e Tutto sull'immagine si avviano una alla volta: finché scegli, le altre finestre aspettano; dopo Avvia la principale torna libera, e una seconda analisi dice «Analisi già in corso. Attendi il risultato, poi potrai avviarne un'altra.» Alt+T, sulla finestra principale, resta Tutto il PC. Vale per la Standalone e per l'Add-on.\n"
@@ -15624,6 +15853,10 @@ class WhatsNewFrame(wx.Frame):
         self.txt_display = wx.TextCtrl(
             panel, value=text_content, style=wx.TE_MULTILINE | wx.TE_READONLY
         )
+        try:
+            self.txt_display.SetName("Novità della versione")
+        except Exception:
+            pass
         vbox.Add(self.txt_display, 1, wx.EXPAND | wx.ALL, 8)
 
         hbox_btns = wx.BoxSizer(wx.HORIZONTAL)
@@ -15640,6 +15873,7 @@ class WhatsNewFrame(wx.Frame):
         self._icon_tries = 0
         self.Centre()
         self.txt_display.SetFocus()
+        wx.CallAfter(self.txt_display.SetFocus)
         self.Bind(wx.EVT_CHAR_HOOK, self.on_char_hook)
         self.Bind(wx.EVT_ACTIVATE, self._on_activate)
         self.Bind(wx.EVT_ICONIZE, self._on_iconize)

@@ -2564,6 +2564,23 @@ def _parse_windows_ocr_payload(raw: str) -> str:
     return text
 
 
+def windows_ocr_words(path: str) -> tuple:
+    """(testo in ordine di lettura, parole con box). Solo Windows OCR.
+
+    L'Add-on non usa EasyOCR. Se il motore non consegna i riquadri, il testo
+    può restare e la lista delle parole è vuota.
+    """
+    words = _ocr_windows_words(path)
+    text = rebuild_ocr_reading_order(words) if words else ""
+    if text or words:
+        return text, list(words)
+    try:
+        fallback, _err = _run_powershell_ocr(path)
+    except Exception:
+        fallback = ""
+    return (fallback or "").strip(), []
+
+
 def _ocr_windows_words(path: str) -> list:
     """Parole OCR Windows con box (per probe / debug). Lista vuota se non disponibile."""
     if not path or not os.path.isfile(path):
@@ -5024,11 +5041,33 @@ def _download_url_bytes(url: str, timeout: int):
     return data, ctype, final_url
 
 
+# Un post corto, come «#RomaJuve 🔜» (11), è il nome. Un nome di sito o un
+# invito ad accedere no: quelli stanno nell'elenco, non in una soglia a 12.
+_POST_NAME_MIN = 2
+_POST_SITE_OR_INVITE = {
+    "x", "twitter", "facebook", "instagram", "tiktok",
+    "whatsapp", "youtube", "linkedin", "google", "telegram",
+    "reddit", "pinterest", "snapchat", "threads", "github",
+    "home", "login", "log in", "sign in", "sign up", "signup",
+    "accedi", "registrati", "iscriviti", "entra",
+    "immagine", "photo", "foto", "image",
+}
+_POST_WALLS = (
+    "log in to", "sign in to", "sign up to", "accedi per", "accedi a",
+    "this post is unavailable", "contenuto non disponibile",
+    "see this post", "watch on tiktok", "create account", "crea account",
+)
+_POST_DOMAIN_RE = re.compile(
+    r"(?:www\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s]*)?"
+)
+
+
 def post_piece(text: str, limit: int = 240) -> str:
     """Pezzo del commento per il nome file, se la pagina ha consegnato proprio quello.
 
     Stesso tetto dei video / titolo pagina (~240). Un nome di sito, un invito
-    ad accedere o un indirizzo da solo non sono il post.
+    ad accedere o un indirizzo da solo non sono il post. Un testo corto sì:
+    «#RomaJuve 🔜» è il nome del file.
     """
     raw = html.unescape(text or "")
     raw = re.sub(r"\s+", " ", raw).strip()
@@ -5040,32 +5079,25 @@ def post_piece(text: str, limit: int = 240) -> str:
     if wrapped:
         raw = wrapped.group(1).strip()
     raw = raw.strip(" \"'“”«»")
-    if len(raw) < 12:
+    if len(raw) < _POST_NAME_MIN:
         return ""
     low = raw.casefold()
-    if low in {
-        "x", "twitter", "facebook", "instagram", "tiktok",
-        "home", "login", "log in", "sign up", "accedi",
-        "immagine", "photo", "foto",
-    }:
+    if low in _POST_SITE_OR_INVITE:
         return ""
-    if low.startswith(("http://", "https://")):
+    if low.startswith(("http://", "https://", "www.")):
+        return ""
+    if _POST_DOMAIN_RE.fullmatch(low):
         return ""
     if re.fullmatch(rf".{{1,{int(limit)}}}\s+on\s+(?:x|twitter)", low):
         return ""
-    walls = (
-        "log in to", "sign up to", "accedi per", "accedi a",
-        "this post is unavailable", "contenuto non disponibile",
-        "see this post", "watch on tiktok",
-    )
-    if any(wall in low for wall in walls):
+    if any(wall in low for wall in _POST_WALLS):
         return ""
     raw = re.sub(r'[<>:"/\\|?*\r\n]+', " ", raw)
     raw = re.sub(r"\s+", " ", raw).strip(" .-_")
     if len(raw) > limit:
         cut = raw[:limit].rsplit(" ", 1)[0].strip(" .-_")
         raw = cut or raw[:limit].strip(" .-_")
-    if len(raw) < 12:
+    if len(raw) < _POST_NAME_MIN:
         return ""
     return raw
 

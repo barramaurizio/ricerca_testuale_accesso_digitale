@@ -1,0 +1,22 @@
+---
+description: Annuncio di un salvataggio, a schermo e a voce, con i quattro decimi
+alwaysApply: true
+---
+
+# RTAD — l'annuncio del salvataggio resta
+
+Una voce nuova che dice che un file è stato salvato, scritto, copiato o che il salvataggio non è riuscito, si controlla prima di chiudere la versione. Vale per Standalone e Add-on. Stessa frase a schermo e a voce.
+
+## A schermo
+
+La frase sta in uno StaticText visibile, con un nome, come «Esito salvataggio». Si scrive subito, con tutto il percorso: «Testo salvato in D:\cartella\nome.rtad.txt.» Il solo nome del file non basta.
+
+## A voce
+
+Nella Standalone `speak_accessible` parte subito. La chiusura della finestra Salva rimette il focus sul pulsante e ne dice il nome. Quel nome copre la frase. La voce aspetta quattro decimi, `wx.CallLater(400, ...)`, come `_say_keep` per video e immagini. Non si scende sotto i quattro decimi.
+
+Nell'Add-on `rtad_speak` aspetta già quattro decimi. Non si aggiunge un secondo attimo. La riga a schermo è subito, come nella Standalone.
+
+## Esempio del buco
+
+Salva testo nel lettore PDF, dopo Leggi le parole, diceva solo il nome del file e solo a voce. Nella Standalone partiva subito e il pulsante Salva testo la copriva. La riga «Testo salvato in …» con il percorso, e la voce dopo quattro decimi, è la 2.0.31.

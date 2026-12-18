@@ -1815,7 +1815,7 @@ def _append_checks(page, page_index: int, page_w: float, page_h: float, rows: li
 
 
 def _checks_beside(rows) -> list:
-    """Accende solo la casella la cui frase è la riga più vicina. Le altre restano spente."""
+    """La casella sta sulla riga più vicina al quadrato. Una lontana resta spenta."""
     lines = [row for row in rows if getattr(row, "kind", "") == "riga"]
     actions = []
     for box in rows:
@@ -1836,8 +1836,9 @@ def _checks_beside(rows) -> list:
         limit = max(float(box.h or 0), float(nearest.size or 12), 12.0) * 1.1
         if best > limit:
             continue
-        if not _phrase_beside(nearest.text, box.field):
-            continue
+        # La riga è quella del quadrato, anche se il nome del campo è un'altra
+        # frase. La 2.0.13 chiedeva che il nome stesse nella riga: la casella
+        # accanto ai 30 euro restava spenta.
         on_state = getattr(box, "on_state", "") or "/Yes"
         current = getattr(box, "check_state", "") or "/Off"
         phrase = " ".join((nearest.text or box.field or "").split())
@@ -3136,10 +3137,10 @@ def _install_dialog():
                 wx.StaticText(
                     self._panel,
                     label=(
-                        "Caselle accanto alla frase. "
+                        "Caselle accanto alla riga. "
                         "Tab, dalla pagina in sola lettura, arriva alla casella. "
                         "Maiusc+Tab, dalla pagina in modifica, ci arriva lo stesso. "
-                        "Spazio la accende o la spegne in tutte e due, sulla riga della frase. "
+                        "Spazio la accende o la spegne in tutte e due, sulla riga dov'è il quadrato. "
                         "Un clic sulla casella fa la stessa cosa. "
                         "Si continua sulla pagina. "
                         "Alt+E resta il salvataggio di tutta la pagina."
@@ -3176,10 +3177,18 @@ def _install_dialog():
             self.Layout()
 
         def _check_for_line(self, line_text: str):
+            folded = _fold_phrase(line_text)
+            if not folded:
+                return None
             for item in self._check_items:
                 phrase = item["phrase"]
                 field = item["action"].get("field") or ""
-                if _fold_phrase(line_text) == _fold_phrase(phrase) or _phrase_beside(line_text, field):
+                shown = _fold_phrase(str(phrase or "").rstrip("…"))
+                if (
+                    folded == _fold_phrase(phrase)
+                    or (shown and len(shown) >= 8 and folded.startswith(shown))
+                    or _phrase_beside(line_text, field)
+                ):
                     return item
             return None
 

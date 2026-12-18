@@ -1121,6 +1121,21 @@ class TextEditorFrame(wx.Frame):
         self._status_armed = False
         self._say(phrase + " " + MSG_STATUS_COPIED)
 
+    def _enter_at_end(self) -> bool:
+        """Vero se il cursore è già in fondo, senza una selezione."""
+        try:
+            start, end = self.text.GetSelection()
+        except Exception:
+            return False
+        if start != end:
+            return False
+        try:
+            last = int(self.text.GetLastPosition())
+            point = int(self.text.GetInsertionPoint())
+        except Exception:
+            return False
+        return last >= 0 and point >= last
+
     def _on_char(self, event):
         key = event.GetKeyCode()
         if key == wx.WXK_ESCAPE and not event.ControlDown() and not event.AltDown():
@@ -1167,6 +1182,17 @@ class TextEditorFrame(wx.Frame):
             focus = wx.Window.FindFocus()
             if self.lst_marks is not None and focus is self.lst_marks:
                 self.on_mark_go()
+                return
+            # Il riquadro di Windows, la prima volta che il cursore è già in
+            # fondo a un testo riaperto, si tiene il primo Invio. Lo inserisce
+            # l'editor. In mezzo al testo il riquadro va a capo da solo.
+            if (
+                focus is self.text
+                and not event.ControlDown()
+                and not event.AltDown()
+                and self._enter_at_end()
+            ):
+                self.text.WriteText("\n")
                 return
         if (
             key == ord("P")

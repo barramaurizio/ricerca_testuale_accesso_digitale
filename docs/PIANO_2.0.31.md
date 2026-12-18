@@ -1,10 +1,10 @@
 # Piano RTAD 2.0.31
 
-Non è iniziata. Il piano è pronto: la chat nuova parte da qui. Ultima pubblicata: `2.0.30` il 17/12/2026, GitHub `v2.0.30` / `app-v2.0.30`, commit `5002749`, DataStore #13938 via #13939 accettato. Piano `docs/PIANO_2.0.30.md`.
+Pubblicata il 18/12/2026. GitHub `v2.0.31` / `app-v2.0.31`. Il commit corto entra prima del push. Sulla 2.0.30, pubblicata il 17/12/2026: GitHub `v2.0.30` / `app-v2.0.30`, commit `5002749`, DataStore #13938 via #13939 accettato. Piano `docs/PIANO_2.0.30.md`.
 
-Tre cose, in quest'ordine, nella stessa versione. Vale per Standalone e Add-on. La stessa frase a voce e a schermo. Invio e un clic stanno nella stessa frase. Il numero resta `2.0.31`.
+Cinque cose, Standalone e Add-on. La stessa frase a voce e a schermo. Invio e un clic stanno nella stessa frase. Il numero è `2.0.31`.
 
-Le guide, le novità e `docs/NOTE_RILASCIO_` si scrivono quando la versione si fa.
+Oltre alle tre sotto, il nome del file è il testo corto del post, come «#RomaJuve 🔜», e nell'editor il primo Invio in fondo a un testo riaperto va a capo. Un nome di sito o un invito ad accedere non diventa il nome. Nel lettore, Invio su Salva testo, o un clic, scrive a schermo subito «Testo salvato in …», con tutto il percorso. La voce parte dopo quattro decimi di secondo, nella Standalone e nell'Add-on. Se il nome c'è già, la finestra propone nome (1).rtad.txt.
 
 ## 1. Le parole del disegno entrano nel lettore
 
@@ -65,4 +65,4 @@ Prova: la ricevuta Amazon `C:\Users\barra\Downloads\invoice.pdf` e la ricevuta Y
 
 ## Prompt per la chat nuova
 
-RTAD. Ultima pubblicata 2.0.30 il 17/12/2026: GitHub v2.0.30 / app-v2.0.30, commit 5002749, DataStore #13938 via #13939 accettato. Non hotfixarla. Prossima 2.0.31, non è iniziata. Il piano è docs/PIANO_2.0.31.md. Tre cose, in quest'ordine, Standalone e Add-on, stessa frase a voce e a schermo. 1. Nel lettore PDF, se la pagina non ha un testo suo, Invio su Leggi le parole, o un clic, mette nel lettore le parole del disegno. Se accanto al file c'è già nome-pagina-N.rtad.txt, si usano quelle. Il pulsante non ha una lettera Alt. L'elenco Figure del PDF resta quello della 2.0.21. 2. In Scrivi nel PDF, la casella a metà pagina accanto ai 30 euro, su new new ASSISTENZA-RESO.pdf, si accende con Spazio sulla riga, o un clic. La 2.0.13 la lasciava spenta. 3. Se la pagina è una tabella, Invio su Leggi le righe, o un clic, legge le righe: la prima è l'intestazione. Il pulsante non ha una lettera Alt. L'operatore resta monitorato e non è una versione.
+RTAD. Ultima pubblicata 2.0.31 il 18/12/2026: GitHub v2.0.31 / app-v2.0.31. Il commit corto entra prima del push. Sulla 2.0.30: GitHub v2.0.30 / app-v2.0.30, commit 5002749, DataStore #13938 via #13939 accettato. Non hotfixarla. Prossima 2.0.32, non è iniziata. Il piano è docs/PIANO_2.0.31.md. Cinque cose, Standalone e Add-on. 1. Il nome del file è il testo corto del post, come «#RomaJuve 🔜». Un nome di sito o un invito ad accedere non diventa il nome. 2. Nell'editor, il primo Invio in fondo a un testo riaperto va a capo. 3. Nel lettore PDF, se la pagina non ha un testo suo, Invio su Leggi le parole, o un clic, mette nel lettore le parole del disegno. Se accanto al file c'è già nome-pagina-N.rtad.txt, si usano quelle. Il pulsante non ha una lettera Alt. L'elenco Figure del PDF resta quello della 2.0.21. 4. In Scrivi nel PDF, la casella a metà pagina accanto ai 30 euro si accende con Spazio sulla riga, o un clic. La 2.0.13 la lasciava spenta. 5. Se la pagina è una tabella, Invio su Leggi le righe, o un clic, legge le righe: la prima è l'intestazione. Il pulsante non ha una lettera Alt. L'operatore resta monitorato e non è una versione.

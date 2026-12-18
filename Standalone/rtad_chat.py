@@ -65,10 +65,14 @@ def free_save_name(folder: str, filename: str) -> str:
     folder = folder or ""
     if not folder or not os.path.isdir(folder):
         return filename
-    if filename.lower().endswith(".chat.txt"):
-        base = filename[: -len(".chat.txt")]
-        ext = ".chat.txt"
-    else:
+    lower = filename.lower()
+    base = ext = ""
+    for tail in (".chat.txt", ".rtad.txt"):
+        if lower.endswith(tail):
+            base = filename[: -len(tail)]
+            ext = filename[-len(tail) :]
+            break
+    if not ext:
         base, ext = os.path.splitext(filename)
     candidate = filename
     n = 1

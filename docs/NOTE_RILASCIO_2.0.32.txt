@@ -1,0 +1,90 @@
+🌟 Novità della Versione 2.0.32
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.32
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.32
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Dalla notte tra il 18 e il 19 dicembre 2026 la pagina normale di un post di X non consegna più la foto. Con Ctrl+Alt+V, o Descrivi da URL, si incolla l'indirizzo del post. RTAD chiede la pagina come l'anteprima di un link. Le foto tornano, fino a 40, con le caselle, come dalla 2.0.3. Spazio sulla casella, o un clic, accende o spegne. Invio sul pulsante Scarica e descrivi, o un clic, prende le selezionate. Il nome del file è il commento del post, anche se è corto, come dalla 2.0.31. Un post con solo il video consegna anche la copertina, l'immagine che si vede accanto al video. A schermo e a voce: «Il post ha un video e un'immagine. L'indirizzo resta in elenco, come per un video: dopo lo scarico il menu del tasto applicazioni o del tasto destro ha tutte le voci, compreso Audio/video e Tutto sull'audio/video. Ora la descrizione dell'immagine.» Se il post non ha una foto sua né la copertina del video, e la pagina consegna l'immagine del collegamento, si prende quella. Se la pagina non consegna ancora la foto, a schermo e a voce: «La pagina non consegna un'immagine.» L'indirizzo resta in elenco. Il nome del video è il commento intero. Vale per la Standalone e per l'Add-on.
+- Salva immagine, Salva video, Salva audio e gli altri scarichi: se quel nome c'è già nella cartella, la finestra propone nome (1), poi (2). Vale anche quando un'immagine o un video nuovo torna con lo stesso nome. Invio sul pulsante Salva immagine, Salva video o Salva audio, o un clic, salva con il nome proposto. Si può ancora scrivere il nome di prima e sostituirlo. Se il nome ha già (1), il successivo è (2). Il testo resta accanto al file appena salvato. Nella finestra: «Se quel nome c'è già, la finestra propone nome (1). Si può ancora scrivere il nome di prima e sostituirlo.» Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- Since the night between 18 and 19 December 2026, the normal page of an X post no longer delivers the photo. With Ctrl+Alt+V, or Descrivi da URL, you paste the post address. RTAD asks for the page the way a link preview does. The photos come back, up to 40, with the checkboxes, as since 2.0.3. Space on the checkbox, or a click, turns it on or off. Enter on the button Scarica e descrivi, or a click, takes the selected ones. The file name is the post comment, even when it is short, as since 2.0.31. A post with only the video also delivers the cover, the image you see beside the video. On screen and by voice: «Il post ha un video e un'immagine. L'indirizzo resta in elenco, come per un video: dopo lo scarico il menu del tasto applicazioni o del tasto destro ha tutte le voci, compreso Audio/video e Tutto sull'audio/video. Ora la descrizione dell'immagine.» If the post has no photo of its own and no video cover, and the page delivers the image of the link, that image is taken. If the page still does not deliver the photo, on screen and by voice: «La pagina non consegna un'immagine.» The address stays in the list. The video name is the full comment. Standalone and Add-on.
+- Salva immagine, Salva video, Salva audio and the other downloads: if that name is already in the folder, the window proposes name (1), then (2). This also applies when a new image or video comes back with the same name. Enter on the button Salva immagine, Salva video or Salva audio, or a click, saves with the proposed name. You can still type the previous name and replace it. If the name already has (1), the next one is (2). The text stays beside the file just saved. In the window: «Se quel nome c'è già, la finestra propone nome (1). Si può ancora scrivere il nome di prima e sostituirlo.» Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.32.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.32
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.32
+
+Descrizione:
+stessa della release Add-on (i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.32.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.32.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Le foto di un post di X tornano, con il nome del commento. Un post con solo il video consegna anche la copertina. Se il post non ha una foto sua, si prende l'immagine del collegamento. Se il nome del file c'è già, la finestra propone nome (1).
+
+Summary EN:
+The photos of an X post come back, with the comment as the name. A post with only the video also delivers the cover. If the post has no photo of its own, the image of the link is taken. If the file name already exists, the window proposes name (1).
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.32/ricerca_testuale_accesso_digitale-2.0.32.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.32
+
+Description:
+Le foto di un post di X tornano, con il nome del commento. Un post con solo il video consegna anche la copertina, e l'indirizzo resta in elenco per il video. Se il post non ha una foto sua, si prende l'immagine del collegamento.
+Se il nome del file c'è già, Salva immagine, Salva video e Salva audio propongono nome (1), poi (2). Si può ancora scrivere il nome di prima e sostituirlo.

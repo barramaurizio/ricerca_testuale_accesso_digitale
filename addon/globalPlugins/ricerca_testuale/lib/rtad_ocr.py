@@ -4790,6 +4790,15 @@ _WEB_UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/120.0.0.0 Safari/537.36 RTAD/1.6.5"
 )
+# Dalla notte tra il 18 e il 19/12/2026 X manda la pagina corta a una
+# richiesta normale. L'anteprima di un link riceve ancora commento e foto.
+_X_PREVIEW_UA = "Twitterbot/1.0"
+_X_POST_HOSTS = {
+    "x.com",
+    "mobile.x.com",
+    "twitter.com",
+    "mobile.twitter.com",
+}
 _WEB_MAX_BYTES = MAX_OCR_IMAGE_BYTES
 _TEMP_IMAGE_PREFIXES = (
     "rtad_web_", "rtad_clip_", "rtad_cap_", "rtad_ocr_", "rtad_pdf_",
@@ -5111,13 +5120,21 @@ def prefer_longer_title(page_text: str, source_title: str) -> str:
     cur = re.sub(r"\s+", " ", (source_title or "")).strip()
     if not piece:
         return cur
+    cut = cur.endswith("...") or cur.endswith("…")
     bare = cur
     while bare.endswith("...") or bare.endswith("…"):
         bare = bare[:-3] if bare.endswith("...") else bare[:-1]
         bare = bare.rstrip()
     tail = bare.split(" - ", 1)[1].strip() if " - " in bare else bare
     tail = tail.rstrip(" .-_")
-    if tail and tail in piece and len(piece) > len(tail):
+    # Il commento toglie i due punti, che nel nome file non possono stare.
+    # yt-dlp li tiene, e il pezzo tagliato non coincide più. Se il titolo
+    # è tagliato e la pagina ha consegnato il commento, il nome è il commento.
+    if cut and piece:
+        return piece
+    plain_tail = re.sub(r'[<>:"/\\|?*]+', " ", tail)
+    plain_tail = re.sub(r"\s+", " ", plain_tail).strip(" .-_")
+    if plain_tail and plain_tail in piece and len(piece) > len(plain_tail):
         return piece
     return cur
 
@@ -5144,16 +5161,159 @@ def post_text_from_html(html_text: str) -> str:
     return ""
 
 
+def _is_x_status_url(url: str) -> bool:
+    """True se l'indirizzo è un post di X, anche la pagina di una foto."""
+    raw = (url or "").strip()
+    if not raw.lower().startswith(("http://", "https://")):
+        return False
+    try:
+        parsed = urllib.parse.urlparse(raw)
+    except Exception:
+        return False
+    host = (parsed.netloc or "").lower().split(":")[0]
+    if host.startswith("www."):
+        host = host[4:]
+    if host not in _X_POST_HOSTS:
+        return False
+    return "/status/" in (parsed.path or "").lower()
+
+
+def _x_status_base(url: str) -> str:
+    """Indirizzo del post, senza /photo/N e senza coda."""
+    raw = (url or "").strip()
+    try:
+        parsed = urllib.parse.urlparse(raw)
+    except Exception:
+        return ""
+    path = parsed.path or ""
+    found = re.search(r"(/[^/]+/status/\d+)", path, re.I)
+    if not found:
+        return ""
+    host = parsed.netloc or "x.com"
+    scheme = parsed.scheme or "https"
+    return f"{scheme}://{host}{found.group(1)}"
+
+
+def _x_media_urls(html_text: str) -> list:
+    """Solo le foto del post. L'anteprima e l'immagine del profilo restano fuori."""
+    found = []
+    seen = set()
+    for match in re.finditer(
+        r"https://pbs\.twimg\.com/media/[A-Za-z0-9_\-]+(?:\?[^\"'\s<>]*)?",
+        html_text or "",
+        re.I,
+    ):
+        url = prefer_post_image_url(match.group(0))
+        key = _media_image_key(url)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        found.append(url)
+    return found
+
+
+def _x_card_urls(html_text: str) -> list:
+    """Immagine del collegamento, quando il post non ha una foto sua."""
+    found = []
+    seen = set()
+    for match in re.finditer(
+        r"https://pbs\.twimg\.com/card_img/[^\"'\s<>]+",
+        html_text or "",
+        re.I,
+    ):
+        url = prefer_post_image_url(match.group(0).replace("&amp;", "&"))
+        key = _media_image_key(url)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        found.append(url)
+    return found
+
+
+def _x_cover_urls(html_text: str) -> list:
+    """Copertina del video. È l'immagine che si vede accanto al video."""
+    found = []
+    seen = set()
+    for match in re.finditer(
+        r"https://pbs\.twimg\.com/(?:amplify_video_thumb|ext_tw_video_thumb|"
+        r"tweet_video_thumb)/[^\"'\s<>]+",
+        html_text or "",
+        re.I,
+    ):
+        url = prefer_post_image_url(match.group(0).replace("&amp;", "&"))
+        key = _media_image_key(url)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        found.append(url)
+    return found
+
+
+def x_post_image_urls(page_url: str, html_text: str, limit: int = 40) -> list:
+    """Foto del post di X, nell'ordine. Poi la copertina del video, se c'è.
+
+    La pagina del post consegna la prima. Le altre stanno in /photo/2,
+    /photo/3, finché una pagina non ne aggiunge una nuova.
+    Se non c'è né foto né copertina, resta l'immagine del collegamento.
+    """
+    if limit < 1:
+        return []
+    found = _x_media_urls(html_text)
+    base = _x_status_base(page_url)
+    if base:
+        number = 2
+        while len(found) < limit and number <= limit:
+            more_html = _fetch_html(f"{base}/photo/{number}", timeout=12)
+            keys = {_media_image_key(item) for item in found}
+            added = False
+            for item in _x_media_urls(more_html):
+                key = _media_image_key(item)
+                if not key or key in keys:
+                    continue
+                found.append(item)
+                keys.add(key)
+                added = True
+                if len(found) >= limit:
+                    break
+            if not added:
+                break
+            number += 1
+    keys = {_media_image_key(item) for item in found}
+    for item in _x_cover_urls(html_text):
+        key = _media_image_key(item)
+        if not key or key in keys:
+            continue
+        found.append(item)
+        keys.add(key)
+        if len(found) >= limit:
+            break
+    if not found:
+        for item in _x_card_urls(html_text):
+            key = _media_image_key(item)
+            if not key or key in keys:
+                continue
+            found.append(item)
+            keys.add(key)
+            if len(found) >= limit:
+                break
+    return found[:limit]
+
+
 def _fetch_html(page_url: str, timeout: int = 8, max_bytes: int = 400_000) -> str:
-    """Legge il testo della pagina. Se arriva un file, stringa vuota."""
+    """Legge il testo della pagina. Se arriva un file, stringa vuota.
+
+    Un post di X si chiede come l'anteprima di un link: la richiesta
+    normale, dalla notte tra il 18 e il 19/12/2026, non porta la foto.
+    """
     url = (page_url or "").strip()
     if not url.lower().startswith(("http://", "https://")):
         return ""
+    agent = _X_PREVIEW_UA if _is_x_status_url(url) else _WEB_UA
     try:
         req = urllib.request.Request(
             url,
             headers={
-                "User-Agent": _WEB_UA,
+                "User-Agent": agent,
                 "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
             },
             method="GET",
@@ -5237,7 +5397,13 @@ def prefer_post_image_url(url: str) -> str:
     if host.startswith("www."):
         host = host[4:]
     path = parsed.path or ""
-    if "pbs.twimg.com" in host and "/media/" in path:
+    if "pbs.twimg.com" in host and (
+        "/media/" in path
+        or "/amplify_video_thumb/" in path
+        or "/ext_tw_video_thumb/" in path
+        or "/tweet_video_thumb/" in path
+        or "/card_img/" in path
+    ):
         query = urllib.parse.parse_qs(parsed.query, keep_blank_values=False)
         query["format"] = ["jpg"]
         query["name"] = ["large"]
@@ -5631,10 +5797,13 @@ def page_has_video(html_text: str) -> bool:
     if not text:
         return False
     low = text.lower()
-    # X / Twitter: stream e player, non solo amplify_video_thumb.
+    # X / Twitter: stream e player. Dalla notte tra il 18 e il 19/12/2026
+    # la pagina dell'anteprima porta la copertina del video, non il flusso.
     if "video.twimg.com/" in low:
         return True
     if "ext_tw_video" in low:
+        return True
+    if "amplify_video_thumb/" in low or "tweet_video_thumb/" in low:
         return True
     if "amplify_video/" in low and ".m3u8" in low:
         return True
@@ -5918,7 +6087,10 @@ def resolve_pasted_image(url: str, download: bool = True) -> dict:
         out["kind"] = "post"
         html_text = _fetch_html(raw, timeout=12)
         post = post_text_from_html(html_text)
-        images = image_urls_from_html(html_text, limit=_POST_IMAGE_LIMIT)
+        if _is_x_status_url(raw):
+            images = x_post_image_urls(raw, html_text, limit=_POST_IMAGE_LIMIT)
+        else:
+            images = image_urls_from_html(html_text, limit=_POST_IMAGE_LIMIT)
         out["page_url"] = raw
         out["post_text"] = post
         out["image_urls"] = list(images)

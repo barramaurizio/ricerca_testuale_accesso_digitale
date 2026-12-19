@@ -54,6 +54,23 @@ def main():
     )
     chosen = rtad_ocr.prefer_longer_title(full, short)
     check(chosen.endswith("s8gGq9pIiO"), "il video prende il commento intero")
+    colon_short = (
+        "JuventusFC - Un ospite speciale questa sera all'Allianz Stadium "
+        "nel prepartita: Al..."
+    )
+    colon_full = (
+        "Un ospite speciale questa sera all'Allianz Stadium nel prepartita: "
+        "Alex Sandro #JuveMonza"
+    )
+    colon_name = rtad_ocr.prefer_longer_title(colon_full, colon_short)
+    check(
+        "Alex Sandro" in colon_name and not colon_name.endswith("Al..."),
+        "anche con i due punti il video prende il commento intero",
+    )
+    check(
+        rtad_ocr.post_piece("#RomaJuve 🔜") == "#RomaJuve 🔜",
+        "un post corto resta il nome",
+    )
     check(
         rtad_ocr.prefer_longer_title("", "Titolo intero del video")
         == "Titolo intero del video",
@@ -79,6 +96,49 @@ def main():
     check(rtad_ocr.is_social_post_url(page), "indirizzo del post")
     check(rtad_ocr.is_likely_image_url(img), "indirizzo della foto")
     check(not rtad_ocr.is_social_post_url(img), "la foto non è il post")
+    cover_html = (
+        "https://pbs.twimg.com/amplify_video_thumb/1/img/abc"
+        "?format=webp&amp;name=medium "
+        "https://pbs.twimg.com/amplify_video_thumb/1/img/abc"
+        "?format=webp&amp;name=large"
+    )
+    covers = rtad_ocr._x_cover_urls(cover_html)
+    check(len(covers) == 1, "la copertina del video è una")
+    check(
+        "format=jpg" in covers[0] and "name=large" in covers[0],
+        "la copertina si prende grande",
+    )
+    check(
+        rtad_ocr._x_media_urls(cover_html) == [],
+        "la copertina non è una foto del post",
+    )
+    check(
+        rtad_ocr.x_post_image_urls("", cover_html) == covers,
+        "senza foto del post resta la copertina",
+    )
+    card_html = (
+        "https://pbs.twimg.com/card_img/9/abc?format=jpg&amp;name=medium "
+        "https://pbs.twimg.com/profile_images/1/face_normal.jpg"
+    )
+    cards = rtad_ocr._x_card_urls(card_html)
+    check(len(cards) == 1, "l'immagine del collegamento è una")
+    check(
+        "format=jpg" in cards[0] and "name=large" in cards[0],
+        "l'immagine del collegamento si prende grande",
+    )
+    check(
+        rtad_ocr.x_post_image_urls("", card_html) == cards,
+        "senza foto e senza copertina resta l'immagine del collegamento",
+    )
+    mixed = (
+        "https://pbs.twimg.com/media/AbCdEf123?format=jpg&name=small "
+        + card_html
+    )
+    mixed_urls = rtad_ocr.x_post_image_urls("", mixed)
+    check(
+        len(mixed_urls) == 1 and "/media/" in mixed_urls[0],
+        "con la foto del post l'immagine del collegamento resta fuori",
+    )
 
     folder = tempfile.mkdtemp(prefix="rtad202_")
     other = os.path.join(folder, "a")
@@ -121,6 +181,26 @@ def main():
     aside = rtad_chat.save_current(base, session)
     check(aside != dest, "non sovrascrive")
     check(rtad_chat.take_notice() == rtad_chat.NOTICE_BOTH_CHANGED, "frase a voce")
+    names = tempfile.mkdtemp(prefix="rtad202_name_")
+    open(os.path.join(names, "post.jpg"), "wb").close()
+    check(
+        rtad_chat.free_save_name(names, "post.jpg") == "post (1).jpg",
+        "immagine con lo stesso nome prende (1)",
+    )
+    open(os.path.join(names, "post (1).jpg"), "wb").close()
+    check(
+        rtad_chat.free_save_name(names, "post.jpg") == "post (2).jpg",
+        "la seconda copia prende (2)",
+    )
+    open(os.path.join(names, "post (1).rtad.txt"), "w", encoding="utf-8").close()
+    check(
+        rtad_chat.free_save_name(names, "post (1).rtad.txt") == "post (2).rtad.txt",
+        "un nome già con (1) passa a (2)",
+    )
+    check(
+        rtad_chat.free_save_name(names, "post.mp4") == "post.mp4",
+        "un nome libero resta",
+    )
     with open(dest, "r", encoding="utf-8") as handle:
         still = json.load(handle)
     check(

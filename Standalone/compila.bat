@@ -1,6 +1,6 @@
 @echo off
 echo ======================================================
-echo Compilazione Ricerca Testuale Accesso Digitale v2.0.31
+echo Compilazione Ricerca Testuale Accesso Digitale v2.0.32
 echo ======================================================
 
 REM Prerequisiti Python (stessa python del PATH):

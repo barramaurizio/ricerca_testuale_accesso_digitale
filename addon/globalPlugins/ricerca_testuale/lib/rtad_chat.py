@@ -60,7 +60,11 @@ MAX_ATTACHMENTS = 12
 
 
 def free_save_name(folder: str, filename: str) -> str:
-    """Nome libero nella cartella: se c'è già, aggiunge (1), (2), …"""
+    """Nome libero nella cartella: se c'è già, aggiunge (1), (2), …
+
+    Se il nome ha già (1) e quel file c'è, il successivo è (2),
+    non (1) (1).
+    """
     filename = (filename or "file.txt").strip() or "file.txt"
     folder = folder or ""
     if not folder or not os.path.isdir(folder):
@@ -74,11 +78,18 @@ def free_save_name(folder: str, filename: str) -> str:
             break
     if not ext:
         base, ext = os.path.splitext(filename)
-    candidate = filename
-    n = 1
+    if not os.path.exists(os.path.join(folder, filename)):
+        return filename
+    numbered = re.match(r"^(.*) \((\d+)\)$", base)
+    if numbered and numbered.group(1).strip():
+        base = numbered.group(1)
+        n = int(numbered.group(2)) + 1
+    else:
+        n = 1
+    candidate = f"{base} ({n}){ext}"
     while os.path.exists(os.path.join(folder, candidate)):
-        candidate = f"{base} ({n}){ext}"
         n += 1
+        candidate = f"{base} ({n}){ext}"
         if n > 999:
             break
     return candidate

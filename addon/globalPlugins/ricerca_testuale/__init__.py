@@ -112,6 +112,11 @@ except ImportError:
     rtad_dictate = None
 
 try:
+    import rtad_record
+except ImportError:
+    rtad_record = None
+
+try:
     import rtad_image
 except ImportError:
     rtad_image = None
@@ -164,7 +169,7 @@ except ImportError:
 addonHandler.initTranslation()
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.32"
+APP_VERSION = "2.0.33"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -13115,7 +13120,9 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION} dell'Add-on per NVDA!\n\n"
             "Ecco le principali novità di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Dalla notte tra il 18 e il 19 dicembre 2026 la pagina normale di un post di X non consegna più la foto. Con Ctrl+Alt+V, o Descrivi da URL, si incolla l'indirizzo del post. RTAD chiede la pagina come l'anteprima di un link. Le foto tornano, fino a 40, con le caselle, come dalla 2.0.3. Spazio sulla casella, o un clic, accende o spegne. Invio sul pulsante Scarica e descrivi, o un clic, prende le selezionate. Il nome del file è il commento del post, anche se è corto, come dalla 2.0.31. Un post con solo il video consegna anche la copertina, l'immagine che si vede accanto al video. A schermo e a voce: «Il post ha un video e un'immagine. L'indirizzo resta in elenco, come per un video: dopo lo scarico il menu del tasto applicazioni o del tasto destro ha tutte le voci, compreso Audio/video e Tutto sull'audio/video. Ora la descrizione dell'immagine.» Se il post non ha una foto sua né la copertina del video, e la pagina consegna l'immagine del collegamento, si prende quella. Se la pagina non consegna ancora la foto, a schermo e a voce: «La pagina non consegna un'immagine.» L'indirizzo resta in elenco. Il nome del video è il commento intero. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Se il commento di un post è una sola emoji, come 🫂 o 🎯, il nome del file è quell'emoji. Prima un testo di un carattere restava il nome dell'indirizzo, e a schermo e a voce: «La pagina non consegna il testo del post. Il nome resta quello dell'indirizzo.» Vale per Salva immagine e per il video. I due post di prova sono https://x.com/ilbianconerocom/status/2134381744115872037 (commento 🫂) e https://x.com/juventusfc/status/2134423545513951557 (commento 🎯). Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• In Strumenti, Invio sulla voce Registratore audio, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti, come la dettatura. Ciò che senti usa il Missaggio stereo degli altoparlanti, non le cuffie. Il microfono, gli altoparlanti o le cuffie si scelgono nell'elenco Dispositivo. Formato: MP3 è già scelto. Freccia su e freccia giù scelgono anche M4A, WAV, FLAC, OGG, Opus o WMA. Per un formato diverso da WAV serve ffmpeg. Alt+O, oppure Invio sul pulsante Registra, o un clic, inizia. In registrazione il pulsante Pausa è già pronto, in cima. Spazio, oppure Invio su Pausa, o un clic, mette in pausa. Un Tab porta a Ferma. In pausa il pulsante è Riprendi: Spazio, Invio, o un clic, riparte. In pausa, Da dove e Dispositivo restano disponibili. Freccia su e freccia giù, oppure un clic, cambiano il microfono, Ciò che senti, o il dispositivo. Riprendi continua la stessa registrazione da lì. Mentre registri, senza pausa, Da dove e Dispositivo restano fermi. Pausa non apre il salvataggio. Invio su Ferma, un doppio clic, o un clic, ferma del tutto e apre la finestra per salvare. Mentre registri, le altre finestre di RTAD restano utilizzabili. Dopo il salvataggio il registratore resta aperto e i pulsanti restano. Il riproduttore può restare aperto. Se la finestra è ridotta a icona, Alt+Tab, oppure Invio sull'icona Registratore audio, o un clic, la riporta. Invio su Registra, o un clic, inizia un'altra registrazione. La lettera S, o un clic sullo Stato, dice il tempo. Invio sul pulsante Metti segnalibro, o un clic, salva il punto. Pausa e Ferma non lo creano. Alt+X, oppure Invio su Salva, o un clic, scrive il file. A schermo, subito: «Audio salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Se quel nome c'è già, la finestra propone nome (1). Il nome resta entro 255 caratteri. La cartella è l'ultima usata dal registratore. Al salvataggio il livello sale verso -1 dB, dal microfono e da Ciò che senti, senza arrivare al taglio. Poi chiede se ascoltare subito. Invio su Ascolta subito, o un clic, apre il file nel riproduttore. Invio su Dopo, o un clic, resta sul registratore. Invio su Chiudi, o un clic, chiude la domanda. Esc resta sul registratore. Il file resta salvato e in elenco. La dettatura resta quella che scrive il testo. Nella Standalone installata, in Esplora file, sul vuoto o su una cartella: Registra con RTAD. Invia a ha Registratore RTAD. Portable e Add-on: niente menu di Esplora file automatico. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.32: Dalla notte tra il 18 e il 19 dicembre 2026 la pagina normale di un post di X non consegna più la foto. Con Ctrl+Alt+V, o Descrivi da URL, si incolla l'indirizzo del post. RTAD chiede la pagina come l'anteprima di un link. Le foto tornano, fino a 40, con le caselle, come dalla 2.0.3. Spazio sulla casella, o un clic, accende o spegne. Invio sul pulsante Scarica e descrivi, o un clic, prende le selezionate. Il nome del file è il commento del post, anche se è corto, come dalla 2.0.31. Un post con solo il video consegna anche la copertina, l'immagine che si vede accanto al video. A schermo e a voce: «Il post ha un video e un'immagine. L'indirizzo resta in elenco, come per un video: dopo lo scarico il menu del tasto applicazioni o del tasto destro ha tutte le voci, compreso Audio/video e Tutto sull'audio/video. Ora la descrizione dell'immagine.» Se il post non ha una foto sua né la copertina del video, e la pagina consegna l'immagine del collegamento, si prende quella. Se la pagina non consegna ancora la foto, a schermo e a voce: «La pagina non consegna un'immagine.» L'indirizzo resta in elenco. Il nome del video è il commento intero. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Salva immagine, Salva video, Salva audio e gli altri scarichi: se quel nome c'è già nella cartella, la finestra propone nome (1), poi (2). Vale anche quando un'immagine o un video nuovo torna con lo stesso nome. Invio sul pulsante Salva immagine, Salva video o Salva audio, o un clic, salva con il nome proposto. Si può ancora scrivere il nome di prima e sostituirlo. Se il nome ha già (1), il successivo è (2). Il testo resta accanto al file appena salvato. Nella finestra: «Se quel nome c'è già, la finestra propone nome (1). Si può ancora scrivere il nome di prima e sostituirlo.» Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.31: Se la pagina di un post consegna un testo corto, come «#RomaJuve 🔜», il nome del file è quel testo. Prima un testo più corto di 12 caratteri restava il nome dell'indirizzo. Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.31: Nell'editor, la prima volta che riapri un testo già salvato e, con Ctrl+Fine, sei già in fondo, Invio va a capo. Prima il primo Invio restava fermo e il secondo andava a capo. In mezzo al testo Invio va a capo, come già fa. Vale per la Standalone e per l'Add-on.\n"
@@ -13710,7 +13717,7 @@ class ShortcutsFrame(wx.Frame):
             "  - Alt + Q : Nuova conversazione Gemini, anche senza un file\n"
             "  - Alt + A : Allega file. Elenco per data, i più recenti in cima\n"
             "  - Strumenti, Confronta file… : da due a dodici file. Anche nel menu del risultato\n"
-            "  - Strumenti, Dettatura vocale… : Invio sulla voce, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti. Alt+O ascolta, Alt+U pausa, Alt+D riprende, Alt+E ferma. Ctrl+F cerca nel testo. Alt+Y trova la parola dopo. Alt+Maiusc+Y trova la parola prima. Alt+X salva. La finestra resta aperta. Vale per la Standalone e per l'Add-on.\n  - Strumenti, Fotocamera… : Invio sulla voce, o un clic, apre la fotocamera. La mano parla quando cambia luce, contrasto, colore, nitidezza, volto, distanza o stabilità. Spazio sulla lista Misure, o Invio sul pulsante Com'è ora, o un clic, ripete tutto. Quando è pronto dice la frase e, se la casella è spuntata, fa un breve suono. Alt+S, oppure Invio su Scatta, o un clic, salva nome-scatto. Alt+V registra e ferma. Nella Standalone installata, in Esplora file, Cerca con Accesso Digitale: Com'è questa foto, Com'è questo video, e sul vuoto Fotocamera (Accesso Digitale). Nella lista Parametri, su e giù scelgono; freccia destra alza, freccia sinistra abbassa; Home rimette automatico. Sul risultato: Com'è questa foto, oppure Com'è questo video.\n"
+            "  - Strumenti, Registratore audio… : Invio sulla voce, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti. Alt+O registra, Spazio o Alt+U pausa, Alt+D riprende, Alt+E ferma. S dice il tempo. Alt+X salva. Poi chiede se ascoltare subito. La dettatura resta quella che scrive il testo. Nella Standalone installata: sul vuoto o su una cartella, Registra con RTAD; Invia a → Registratore RTAD. Vale per la Standalone e per l'Add-on.\n  - Strumenti, Dettatura vocale… : Invio sulla voce, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti. Alt+O ascolta, Alt+U pausa, Alt+D riprende, Alt+E ferma. Ctrl+F cerca nel testo. Alt+Y trova la parola dopo. Alt+Maiusc+Y trova la parola prima. Alt+X salva. La finestra resta aperta. Vale per la Standalone e per l'Add-on.\n  - Strumenti, Fotocamera… : Invio sulla voce, o un clic, apre la fotocamera. La mano parla quando cambia luce, contrasto, colore, nitidezza, volto, distanza o stabilità. Spazio sulla lista Misure, o Invio sul pulsante Com'è ora, o un clic, ripete tutto. Quando è pronto dice la frase e, se la casella è spuntata, fa un breve suono. Alt+S, oppure Invio su Scatta, o un clic, salva nome-scatto. Alt+V registra e ferma. Nella Standalone installata, in Esplora file, Cerca con Accesso Digitale: Com'è questa foto, Com'è questo video, e sul vuoto Fotocamera (Accesso Digitale). Nella lista Parametri, su e giù scelgono; freccia destra alza, freccia sinistra abbassa; Home rimette automatico. Sul risultato: Com'è questa foto, oppure Com'è questo video.\n"
             "  - Strumenti, Taglia e unisci audio/video… : Invio sulla voce, o un clic, apre la finestra. Due numeri, 1:20, sono un minuto e 20 secondi. Tre numeri, 01:20:50, sono un'ora, 20 minuti e 50 secondi. Se scrivi solo la Fine, il tratto parte dall'inizio. Se scrivi solo l'Inizio, il tratto arriva fino alla fine del file. Il file unito si chiama nome1-unione-nome2. Da tre file in su: i primi due e e-N. Se il nome c'è già, si aggiunge -2. Lo Stato, la barra di stato e Fatti dicono la stessa frase, con il nome di ogni file. Dall'elenco, Alt e la lettera del pulsante fa la stessa cosa: A Aggiungi, K Aggiungi cartella, S Sposta su, G Sposta giù, M Rimuovi, C Ascolta, F Ferma, T Tieni, O Togli, L Altro tratto, E Esegui, U Unisci. Invio sul pulsante Aggiungi cartella, o un clic, mette gli audio e i video di quella cartella. Le cartelle dentro non si aprono. Invio sul pulsante Esegui, o un clic, taglia la riga selezionata. Invio sul pulsante Unisci, o un clic, unisce almeno due file. Il file di partenza resta com'è.\n"
             "  - Strumenti, Taglia e unisci immagini… : Invio sulla voce, o un clic, apre la finestra. L'anteprima è più alta. Il file scritto resta a misura intera. Invio sul pulsante Un quarto a destra, Un quarto a sinistra o Mezzo giro, o un clic, gira l'immagine. Invio sul pulsante Esegui, o un clic, scrive nome-giro-un-quarto-a-destra, nome-giro-un-quarto-a-sinistra o nome-giro-mezzo-giro. Anche dal menu del risultato, su un'immagine: Taglia e unisci. Invio sul pulsante Metà sinistra, Metà destra, Metà sopra, Metà sotto o Centro, o un clic, tiene quel taglio. Col mouse, trascina un rettangolo sull'immagine: al rilascio i quattro numeri, sinistra, alto, larghezza e altezza, si riempiono. Invio sul pulsante Esegui, o un clic, scrive il taglio. Invio sul pulsante Uno sotto l'altro o Uno accanto all'altro, o un clic, unisce almeno due immagini. Invio sul pulsante Aggiungi cartella, o un clic, mette le immagini di quella cartella. Le cartelle dentro non si aprono. Il file di partenza resta com'è.\n"
             "  - Strumenti, Scrivi nel PDF… : Invio sulla voce, o un clic, apre la finestra. Anche dal menu del risultato, su un PDF: Scrivi nel PDF. Pagina 1 è la prima del file. Lo Stato dice la riga e il carattere del cursore. Invio sul pulsante, o un clic, fa la stessa cosa di Alt e la lettera. Il file nuovo si chiama nome-scritto. Il file di partenza resta com'è. La firma elettronica p7m resta di Aruba Sign. Nella Standalone installata, in Esplora file: Scrivi nel PDF. Invia a: Scrivi nel PDF RTAD. Portable e Add-on: niente menu di Esplora file automatico.\n  - Strumenti, PDF e testo… : Invio sulla voce, o un clic, apre la finestra. Anche dal menu del risultato, su un PDF: PDF e testo. Da e A sono le pagine. Pagina 1 è la prima del file. Invio sul pulsante Scrivi il PDF, o un clic, scrive nome-pagine-3-8. Invio sul pulsante Unisci i PDF, o un clic, unisce almeno due PDF: nome1-unione-nome2. Invio sul pulsante Unisci i testi, o un clic, scrive un testo con il nome di ogni file come titolo. Nel lettore, Invio sul pulsante Salva la selezione, o un clic, scrive solo il testo selezionato: nome-selezione. Nella Standalone installata, in Esplora file: PDF e testo. Invia a: PDF e testo RTAD. Portable e Add-on: niente Invia a automatico. Nella Standalone installata, in Apri con, c’è Ricerca Testuale Accesso Digitale: Sempre lo rende il lettore predefinito dei PDF. Lo scegli tu, nelle app predefinite di Windows. Portable e Add-on non possono.\n"
@@ -14476,6 +14483,8 @@ class SearchFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.on_camera_dialog, item_camera)
         item_dictate = tools_menu.Append(wx.ID_ANY, "Dettatura vocale…")
         self.Bind(wx.EVT_MENU, self.on_dictate_dialog, item_dictate)
+        item_record = tools_menu.Append(wx.ID_ANY, "Registratore audio…")
+        self.Bind(wx.EVT_MENU, self.on_record_dialog, item_record)
         item_player_default = tools_menu.Append(
             wx.ID_ANY, "Imposta riproduttore predefinito in &Windows…"
         )
@@ -16255,6 +16264,11 @@ class SearchFrame(wx.Frame):
         if rtad_dictate is not None:
             try:
                 rtad_dictate.force_close_dialogs()
+            except Exception:
+                pass
+        if rtad_record is not None:
+            try:
+                rtad_record.force_close_dialogs()
             except Exception:
                 pass
         self._stop_icon_poll()
@@ -21294,6 +21308,37 @@ class SearchFrame(wx.Frame):
         except Exception as exc:
             logging.exception("on_dictate_dialog")
             speak_accessible(f"Errore nella dettatura: {exc}")
+
+    def on_record_dialog(self, event=None):
+        """Strumenti → registratore audio (2.0.33)."""
+        if rtad_record is None:
+            speak_accessible("Modulo registratore non disponibile.", force=True)
+            return
+        try:
+            opened = rtad_record.open_dialog(
+                self,
+                lambda text: speak_accessible(text, force=True),
+                config_dir=CONFIG_DIR,
+                on_saved=self._record_saved,
+                open_player=self._record_open_player,
+                delay_save_voice=False,
+            )
+            _yield_to_modal(opened)
+        except Exception as exc:
+            logging.exception("on_record_dialog")
+            speak_accessible(f"Errore nel registratore: {exc}", force=True)
+
+    def _record_saved(self, path):
+        if not path or not os.path.isfile(path):
+            return
+        try:
+            self.show_shell_target_in_list(path, announce=False, take_focus=False)
+        except Exception:
+            logging.exception("record in elenco")
+
+    def _record_open_player(self, path):
+        if path and os.path.isfile(path):
+            self.on_player_dialog(path=path)
 
     def on_camera_dialog(self, event=None):
         """Strumenti → fotocamera (2.0.11)."""

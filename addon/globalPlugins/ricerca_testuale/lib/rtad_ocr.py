@@ -5052,7 +5052,31 @@ def _download_url_bytes(url: str, timeout: int):
 
 # Un post corto, come «#RomaJuve 🔜» (11), è il nome. Un nome di sito o un
 # invito ad accedere no: quelli stanno nell'elenco, non in una soglia a 12.
+# Una sola emoji, come 🫂 o 🎯, è un carattere: Windows il file lo accetta.
 _POST_NAME_MIN = 2
+
+
+def _one_emoji_name(raw: str) -> bool:
+    """Una sola emoji, anche con il selettore di presentazione."""
+    text = (raw or "").strip()
+    if not text:
+        return False
+    cores = []
+    for char in text:
+        code = ord(char)
+        if code in (0xFE0E, 0xFE0F, 0x200D) or 0x1F3FB <= code <= 0x1F3FF:
+            continue
+        cores.append(char)
+    if len(cores) != 1:
+        return False
+    code = ord(cores[0])
+    return (
+        0x1F000 <= code <= 0x1FAFF
+        or 0x2600 <= code <= 0x27BF
+        or 0x2300 <= code <= 0x23FF
+        or 0x2B50 <= code <= 0x2B55
+        or code in (0x00A9, 0x00AE, 0x203C, 0x2049, 0x2122, 0x2139, 0x3030, 0x303D, 0x3297, 0x3299)
+    )
 _POST_SITE_OR_INVITE = {
     "x", "twitter", "facebook", "instagram", "tiktok",
     "whatsapp", "youtube", "linkedin", "google", "telegram",
@@ -5088,7 +5112,7 @@ def post_piece(text: str, limit: int = 240) -> str:
     if wrapped:
         raw = wrapped.group(1).strip()
     raw = raw.strip(" \"'“”«»")
-    if len(raw) < _POST_NAME_MIN:
+    if len(raw) < _POST_NAME_MIN and not _one_emoji_name(raw):
         return ""
     low = raw.casefold()
     if low in _POST_SITE_OR_INVITE:
@@ -5106,7 +5130,7 @@ def post_piece(text: str, limit: int = 240) -> str:
     if len(raw) > limit:
         cut = raw[:limit].rsplit(" ", 1)[0].strip(" .-_")
         raw = cut or raw[:limit].strip(" .-_")
-    if len(raw) < _POST_NAME_MIN:
+    if len(raw) < _POST_NAME_MIN and not _one_emoji_name(raw):
         return ""
     return raw
 
@@ -5120,6 +5144,8 @@ def prefer_longer_title(page_text: str, source_title: str) -> str:
     cur = re.sub(r"\s+", " ", (source_title or "")).strip()
     if not piece:
         return cur
+    if _one_emoji_name(piece) and piece not in cur:
+        return piece
     cut = cur.endswith("...") or cur.endswith("…")
     bare = cur
     while bare.endswith("...") or bare.endswith("…"):

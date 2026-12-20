@@ -119,6 +119,9 @@ def main() -> int:
         ROOT / "Standalone" / "rtad_dictate.py", LIB / "rtad_dictate.py"
     )
     shutil.copy2(
+        ROOT / "Standalone" / "rtad_record.py", LIB / "rtad_record.py"
+    )
+    shutil.copy2(
         ROOT / "Standalone" / "rtad_whisper.py", LIB / "rtad_whisper.py"
     )
     shutil.copy2(
@@ -219,6 +222,11 @@ def main() -> int:
             "rtad_dictate.py",
             ROOT / "Standalone" / "rtad_dictate.py",
             LIB / "rtad_dictate.py",
+        ),
+        (
+            "rtad_record.py",
+            ROOT / "Standalone" / "rtad_record.py",
+            LIB / "rtad_record.py",
         ),
         (
             "rtad_whisper.py",

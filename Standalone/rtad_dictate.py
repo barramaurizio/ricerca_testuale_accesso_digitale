@@ -986,6 +986,10 @@ def _guid(text: str) -> _GUID:
 
 
 class _WAVEFORMATEX(Structure):
+    # Windows tiene 18 byte. Senza pack ctypes ne mette 20, e il tipo
+    # del suono (float o PCM) si legge 4 byte più in là: il microfono
+    # arriva distorto, a strappi.
+    _pack_ = 1
     _fields_ = [
         ("wFormatTag", c_uint16),
         ("nChannels", c_uint16),
@@ -998,6 +1002,7 @@ class _WAVEFORMATEX(Structure):
 
 
 class _WAVEFORMATEXTENSIBLE(Structure):
+    _pack_ = 1
     _fields_ = [
         ("Format", _WAVEFORMATEX),
         ("Samples", c_uint16),
@@ -1401,13 +1406,23 @@ def _process_loopback_client():
 
 
 def _decode(raw: bytes, channels: int, bits: int, kind: int):
-    if bits == 32 and kind == _FLOAT:
+    # WASAPI, in condivisione, manda quasi sempre float a 32 bit.
+    # Solo il PCM intero dichiarato resta intero.
+    if bits == 32 and kind != _PCM:
         count = len(raw) // 4
         return struct.unpack("<" + "f" * count, raw[: count * 4])
     if bits == 16:
         count = len(raw) // 2
         values = struct.unpack("<" + "h" * count, raw[: count * 2])
         return [item / 32768.0 for item in values]
+    if bits == 24:
+        out = []
+        for index in range(0, len(raw) - 2, 3):
+            value = raw[index] | (raw[index + 1] << 8) | (raw[index + 2] << 16)
+            if value >= 0x800000:
+                value -= 0x1000000
+            out.append(value / 8388608.0)
+        return out
     if bits == 32:
         count = len(raw) // 4
         values = struct.unpack("<" + "i" * count, raw[: count * 4])
@@ -1611,6 +1626,8 @@ class WasapiCapture:
                 self.kind = int(ext.SubFormat.Data1)
             elif int(fmt.wFormatTag) == 3:
                 self.kind = _FLOAT
+            if self.bits == 32 and self.kind != _PCM:
+                self.kind = _FLOAT
         capture = c_void_p()
         hr = _vcall(
             client,
@@ -1677,6 +1694,41 @@ class WasapiCapture:
                     on_samples(mono)
 
         worker = threading.Thread(target=convert, name="rtad-audio-decode", daemon=True)
+        worker.start()
+        try:
+            while not stop_event.is_set():
+                raw = self._pull_packet()
+                if raw is None:
+                    time.sleep(0.01)
+                    continue
+                if raw == b"":
+                    break
+                packets.put(raw)
+                time.sleep(0)
+        finally:
+            packets.put(None)
+            worker.join(timeout=3)
+
+    def read_pcm(self, stop_event, on_pcm) -> None:
+        """Svuota l'audio di continuo, alla frequenza e ai canali del dispositivo.
+
+        La dettatura resta a 16 kHz mono. Il registratore tiene il suono com'è.
+        """
+        packets = queue.Queue()
+
+        def convert() -> None:
+            while True:
+                raw = packets.get()
+                if raw is None:
+                    return
+                try:
+                    decoded = _decode(raw, self.channels, self.bits, self.kind)
+                except Exception:
+                    continue
+                if decoded:
+                    on_pcm(decoded, self.channels, self.rate)
+
+        worker = threading.Thread(target=convert, name="rtad-audio-pcm", daemon=True)
         worker.start()
         try:
             while not stop_event.is_set():

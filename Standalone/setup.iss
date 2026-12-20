@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F24C28D-4D3A-421A-93B4-855584C1C400}}
 AppName=Ricerca Testuale Accesso Digitale
-AppVersion=2.0.32
+AppVersion=2.0.33
 AppPublisher=Maurizio Barra (Accesso Digitale)
 AppPublisherURL=https://paypal.me/AccessoDigitale
 AppSupportURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
@@ -9,7 +9,7 @@ AppUpdatesURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
 DefaultDirName={autopf}\Ricerca Testuale Accesso Digitale
 DefaultGroupName=Ricerca Testuale Accesso Digitale
 DisableProgramGroupPage=yes
-OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.32
+OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.33
 OutputDir=InstallerOutput
 Compression=lzma
 SolidCompression=yes
@@ -38,6 +38,7 @@ Name: "{userappdata}\Microsoft\Windows\SendTo\PDF e testo RTAD"; Filename: "{app
 Name: "{userappdata}\Microsoft\Windows\SendTo\Scrivi nel PDF RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--pdf-write"
 Name: "{userappdata}\Microsoft\Windows\SendTo\Mano sulla foto o video RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--hand"
 Name: "{userappdata}\Microsoft\Windows\SendTo\Fotocamera RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--camera"
+Name: "{userappdata}\Microsoft\Windows\SendTo\Registratore RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--record"
 
 [Registry]
 ; --- INTEGRAZIONE CARTELLE ---
@@ -46,9 +47,16 @@ Name: "{userappdata}\Microsoft\Windows\SendTo\Fotocamera RTAD"; Filename: "{app}
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleCamera"; ValueType: string; ValueData: "Fotocamera (Accesso Digitale)"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleCamera"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleCamera\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --camera"
+; Sfondo del desktop e di una cartella: apre il registratore audio.
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleRecord"; ValueType: string; ValueData: "Registra con RTAD (Accesso Digitale)"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleRecord"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleRecord\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --record"
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitale"; ValueType: string; ValueData: "Cerca con Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitale"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitale\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleRecord"; ValueType: string; ValueData: "Registra con RTAD (Accesso Digitale)"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleRecord"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleRecord\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --record"
 ; Batch immagini cartella (1.6.6)
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleBatch"; ValueType: string; ValueData: "Analizza immagini di questa cartella (Accesso Digitale)"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleBatch"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""

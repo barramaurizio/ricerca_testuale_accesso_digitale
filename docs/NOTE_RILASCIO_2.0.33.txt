@@ -1,0 +1,90 @@
+🌟 Novità della Versione 2.0.33
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.33
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.33
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Se il commento di un post è una sola emoji, come 🫂 o 🎯, il nome del file è quell'emoji. Prima un testo di un carattere restava il nome dell'indirizzo, e a schermo e a voce: «La pagina non consegna il testo del post. Il nome resta quello dell'indirizzo.» Vale per Salva immagine e per il video. I due post di prova sono https://x.com/ilbianconerocom/status/2134381744115872037 (commento 🫂) e https://x.com/juventusfc/status/2134423545513951557 (commento 🎯). Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on.
+- In Strumenti, Invio sulla voce Registratore audio, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti, come la dettatura. Ciò che senti usa il Missaggio stereo degli altoparlanti, non le cuffie. Il microfono, gli altoparlanti o le cuffie si scelgono nell'elenco Dispositivo. Formato: MP3 è già scelto. Freccia su e freccia giù scelgono anche M4A, WAV, FLAC, OGG, Opus o WMA. Per un formato diverso da WAV serve ffmpeg. Alt+O, oppure Invio sul pulsante Registra, o un clic, inizia. In registrazione il pulsante Pausa è già pronto, in cima. Spazio, oppure Invio su Pausa, o un clic, mette in pausa. Un Tab porta a Ferma. In pausa il pulsante è Riprendi: Spazio, Invio, o un clic, riparte. In pausa, Da dove e Dispositivo restano disponibili. Freccia su e freccia giù, oppure un clic, cambiano il microfono, Ciò che senti, o il dispositivo. Riprendi continua la stessa registrazione da lì. Mentre registri, senza pausa, Da dove e Dispositivo restano fermi. Pausa non apre il salvataggio. Invio su Ferma, un doppio clic, o un clic, ferma del tutto e apre la finestra per salvare. Mentre registri, le altre finestre di RTAD restano utilizzabili. Dopo il salvataggio il registratore resta aperto e i pulsanti restano. Il riproduttore può restare aperto. Se la finestra è ridotta a icona, Alt+Tab, oppure Invio sull'icona Registratore audio, o un clic, la riporta. Invio su Registra, o un clic, inizia un'altra registrazione. La lettera S, o un clic sullo Stato, dice il tempo. Invio sul pulsante Metti segnalibro, o un clic, salva il punto. Pausa e Ferma non lo creano. Alt+X, oppure Invio su Salva, o un clic, scrive il file. A schermo, subito: «Audio salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Se quel nome c'è già, la finestra propone nome (1). Il nome resta entro 255 caratteri. La cartella è l'ultima usata dal registratore. Al salvataggio il livello sale verso -1 dB, dal microfono e da Ciò che senti, senza arrivare al taglio. Poi chiede se ascoltare subito. Invio su Ascolta subito, o un clic, apre il file nel riproduttore. Invio su Dopo, o un clic, resta sul registratore. Invio su Chiudi, o un clic, chiude la domanda. Esc resta sul registratore. Il file resta salvato e in elenco. La dettatura resta quella che scrive il testo. Nella Standalone installata, in Esplora file, sul vuoto o su una cartella: Registra con RTAD. Invia a ha Registratore RTAD. Portable e Add-on: niente menu di Esplora file automatico. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- If the comment of a post is a single emoji, such as 🫂 or 🎯, the file name is that emoji. Before, a one-character text stayed the name of the address, and on screen and by voice: «La pagina non consegna il testo del post. Il nome resta quello dell'indirizzo.» This applies to Salva immagine and to the video. The two test posts are https://x.com/ilbianconerocom/status/2134381744115872037 (comment 🫂) and https://x.com/juventusfc/status/2134423545513951557 (comment 🎯). A site name or a login invitation does not become the name. Standalone and Add-on.
+- In Strumenti, Enter on Registratore audio, or a click, opens the window. Da dove: Microfono, or Ciò che senti, as in dictation. Ciò che senti uses the speakers' Stereo Mix, not the headphones. The microphone, the speakers or the headphones are chosen in the list Dispositivo. Formato: MP3 is already chosen. Up and down arrows also choose M4A, WAV, FLAC, OGG, Opus or WMA. A format other than WAV needs ffmpeg. Alt+O, or Enter on Registra, or a click, starts. While recording, the Pausa button is already ready, at the top. Space, or Enter on Pausa, or a click, pauses. One Tab goes to Ferma. When paused the button is Riprendi: Space, Enter, or a click, continues. When paused, Da dove and Dispositivo stay available. Up and down arrows, or a click, change the microphone, Ciò che senti, or the device. Riprendi continues the same recording from there. While recording, without pause, Da dove and Dispositivo stay still. Pausa does not open save. Enter on Ferma, a double click, or a click, stops completely and opens the save window. While you record, the other RTAD windows stay usable. After save the recorder stays open and the buttons stay. The player can stay open. If the window is minimized, Alt+Tab, or Enter on the Registratore audio icon, or a click, brings it back. Enter on Registra, or a click, starts another recording. The letter S, or a click on Stato, says the time. Enter on Metti segnalibro, or a click, saves the point. Pausa and Ferma do not create it. Alt+X, or Enter on Salva, or a click, writes the file. On screen, at once: «Audio salvato in …», with the full path. In the Standalone the voice starts after four tenths of a second. If that name is already there, the window proposes name (1). The name stays within 255 characters. The folder is the last one used by the recorder. On save the level rises toward -1 dB, from the microphone and from Ciò che senti, without reaching the clip. Then it asks whether to listen at once. Enter on Ascolta subito, or a click, opens the file in the player. Enter on Dopo, or a click, stays on the recorder. Enter on Chiudi, or a click, closes the question. Esc stays on the recorder. The file stays saved and in the list. Dictation stays the one that writes the text. In the installed Standalone, in File Explorer, on empty space or on a folder: Registra con RTAD. Send to has Registratore RTAD. Portable and Add-on: no automatic File Explorer menu. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.2. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.33.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.33
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.33
+
+Descrizione:
+stessa della release Add-on (i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.33.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.33.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Se il commento di un post è una sola emoji, il nome del file è quell'emoji. In Strumenti c'è il Registratore audio: microfono o Ciò che senti, pausa, riprendi, ferma, e il file si salva in MP3 o in un altro formato.
+
+Summary EN:
+If the comment of a post is a single emoji, the file name is that emoji. In Strumenti there is the audio recorder: microphone or Ciò che senti, pause, resume, stop, and the file is saved as MP3 or another format.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.33/ricerca_testuale_accesso_digitale-2.0.33.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.33
+
+Description:
+Se il commento di un post è una sola emoji, come 🫂 o 🎯, il nome del file è quell'emoji. Vale per Salva immagine e per il video.
+In Strumenti c'è il Registratore audio: microfono o Ciò che senti, pausa, riprendi, ferma. Pausa non apre il salvataggio. Ferma apre la finestra per salvare. Il file si salva in MP3 o in un altro formato, poi chiede se ascoltare subito.

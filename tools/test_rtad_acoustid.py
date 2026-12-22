@@ -120,6 +120,16 @@ def main() -> int:
     assert (start, end) == (10, 20), (start, end)
     whole = ac.resolve_stretch("x.mp3", 3, {}, 180)
     assert whole == (0.0, 180), whole
+    clipped = ac.clip_fingerprint_stretch(0.0, 733.57, 360)
+    assert clipped == (0.0, 120.0), clipped
+    near_end = ac.clip_fingerprint_stretch(600.0, 733.57, 730)
+    assert near_end == (600.0, 720.0), near_end
+    short_clip = ac.clip_fingerprint_stretch(10.0, 20.0, 12)
+    assert short_clip == (10.0, 20.0), short_clip
+    from_start = ac.fingerprint_window(
+        "x.mp3", 360, {"segments": [{"start": 300.0, "end": 480.0}]}, 900
+    )
+    assert from_start == (300.0, 420.0), from_start
 
     with tempfile.TemporaryDirectory() as tmp:
         media = os.path.join(tmp, "unione.mp3")

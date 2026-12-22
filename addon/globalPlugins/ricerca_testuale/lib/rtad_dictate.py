@@ -1478,9 +1478,17 @@ def _program_layouts():
 class WasapiCapture:
     """Legge il microfono, oppure l'audio dei programmi, senza aprire gli altoparlanti."""
 
-    def __init__(self, render: bool, ident: str = ""):
+    def __init__(
+        self,
+        render: bool,
+        ident: str = "",
+        prefer_programs: bool = False,
+        device_loopback: bool = False,
+    ):
         self.render = bool(render)
         self.ident = ident or ""
+        self.prefer_programs = bool(prefer_programs)
+        self.device_loopback = bool(device_loopback)
         self.enum = None
         self.device = None
         self.client = None
@@ -1536,16 +1544,26 @@ class WasapiCapture:
         self.via = "microfono"
         mix_id = ""
         if self.render:
-            mix_id = _stereo_mix_id()
-            if mix_id:
-                self.via = "missaggio"
-            else:
+            if self.device_loopback:
+                # Loopback del dispositivo: stereo vero, e il volume di ascolto non entra.
+                self.via = "uscita"
+            elif self.prefer_programs:
                 got = _process_loopback_client()
-                if not got:
-                    raise CaptureError(MSG_NO_OUT)
-                self.client = got[0]
-                self._loop_keep = got[1:]
-                self.via = "programmi"
+                if got:
+                    self.client = got[0]
+                    self._loop_keep = got[1:]
+                    self.via = "programmi"
+            if self.via not in ("programmi", "uscita"):
+                mix_id = _stereo_mix_id()
+                if mix_id:
+                    self.via = "missaggio"
+                else:
+                    got = _process_loopback_client()
+                    if not got:
+                        raise CaptureError(MSG_NO_OUT)
+                    self.client = got[0]
+                    self._loop_keep = got[1:]
+                    self.via = "programmi"
         if not self.client:
             self.enum = _enumerator()
             try:
@@ -1554,6 +1572,11 @@ class WasapiCapture:
             except CaptureError:
                 _release(self.enum)
                 self.enum = None
+                if self.device_loopback and self.via == "uscita":
+                    self.device_loopback = False
+                    self.prefer_programs = True
+                    self.start()
+                    return
                 raise
             client = c_void_p()
             hr = _vcall(
@@ -1567,6 +1590,12 @@ class WasapiCapture:
                 byref(client),
             )
             if _com_fail(hr) or not client:
+                if self.device_loopback and self.via == "uscita":
+                    self.close()
+                    self.device_loopback = False
+                    self.prefer_programs = True
+                    self.start()
+                    return
                 self.close()
                 raise CaptureError(MSG_NO_OUT if self.render else MSG_NO_MIC)
             self.client = client
@@ -1582,6 +1611,12 @@ class WasapiCapture:
             fmt_ptr = c_void_p()
             hr = _vcall(client, 8, ctypes.HRESULT, [POINTER(c_void_p)], byref(fmt_ptr))
             if _com_fail(hr) or not fmt_ptr:
+                if self.device_loopback and self.via == "uscita":
+                    self.close()
+                    self.device_loopback = False
+                    self.prefer_programs = True
+                    self.start()
+                    return
                 self.close()
                 raise CaptureError(MSG_NO_OUT if self.render else MSG_NO_MIC)
             self.fmt_ptr = fmt_ptr
@@ -1612,6 +1647,12 @@ class WasapiCapture:
             self.close()
             raise CaptureError(MSG_OUT_BUSY if self.render else MSG_MIC_BUSY)
         if self.via != "programmi" and _com_fail(hr):
+            if self.device_loopback and self.via == "uscita":
+                self.close()
+                self.device_loopback = False
+                self.prefer_programs = True
+                self.start()
+                return
             self.close()
             raise CaptureError(MSG_NO_OUT if self.render else MSG_NO_MIC)
         if self.via != "programmi":
@@ -3107,10 +3148,14 @@ class _DictateDialog:
 
             def _fill_devices(self) -> None:
                 render = self._hear()
-                try:
-                    items = list_endpoints(render)
-                except Exception:
-                    items = []
+                items = []
+                for _attempt in range(2):
+                    try:
+                        items = list_endpoints(render)
+                    except Exception:
+                        items = []
+                    if items:
+                        break
                 if render:
                     self.outs = items
                 else:
@@ -3172,8 +3217,8 @@ class _DictateDialog:
                 save_draft(fixed)
 
             def _on_source(self, _event) -> None:
-                self._remember()
                 self._fill_devices()
+                self._remember()
                 self._apply_mark()
 
             def _remember(self) -> None:

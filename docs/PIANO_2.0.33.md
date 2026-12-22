@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.33
 
-Pubblicata il 20/12/2026. GitHub `v2.0.33` / `app-v2.0.33`, commit `8591630`. Sulla 2.0.32, pubblicata il 19/12/2026: GitHub `v2.0.32` / `app-v2.0.32`, commit `bb2e983`, DataStore #14000 via #14001 accettato. Piano `docs/PIANO_2.0.32.md`. Non hotfixare la 2.0.32.
+Pubblicata il 20/12/2026. GitHub `v2.0.33` / `app-v2.0.33`, commit `8591630`, DataStore #14027 via #14028 accettato. Sulla 2.0.32, pubblicata il 19/12/2026: GitHub `v2.0.32` / `app-v2.0.32`, commit `bb2e983`, DataStore #14000 via #14001 accettato. Piano `docs/PIANO_2.0.32.md`. Non hotfixare la 2.0.32.
 
 Una cosa, Standalone e Add-on. La stessa frase a voce e a schermo. Invio e un clic stanno nella stessa frase. Il numero è `2.0.33`.
 
@@ -32,9 +32,10 @@ L'operatore resta monitorato e non è questa versione. Si riprende solo se la sc
 
 La 2.0.33 è il nome di una sola emoji e il registratore audio. Il resto viene dopo, una versione alla volta.
 
-1. Registratore video. La fotocamera della 2.0.11 resta quella che dice l'inquadratura. Il registratore salva il video e lo apre nel riproduttore. Registrare lo schermo sta con la condivisione, non qui. Poi, appena possibile, audio e video insieme.
-2. Condivisione della finestra, quando c'è il portatile. Codice, riga visibile, Esc ferma. La voce arriva sul PC di chi assiste. Sull'altro PC resta spenta, con la casella «Voce anche qui».
-3. Assistenza: premere i pulsanti di quella finestra RTAD, inviare un file, autorizzazioni dell'account concesse da chi è lì.
-4. Un tasto passa da un PC all'altro. Un altro inverte i ruoli. Poi, se serve, mouse e tastiera su tutto Windows, solo finché la sessione resta aperta.
+1. Registrazioni audio programmate, `2.0.34`. Ora di inizio e durata, in ore, minuti e secondi. Da dove, formato e cartella, come il registratore. All'ora detta parte, alla fine ferma e salva. Nella stessa versione il salvataggio lungo ha più tempo dei 10 minuti di adesso. Piano `docs/PIANO_2.0.34.md`.
+2. Registratore video, `2.0.35`. La fotocamera della 2.0.11 resta quella che dice l'inquadratura. Il registratore salva il video e lo apre nel riproduttore. Registrare lo schermo sta con la condivisione, non qui. Poi, appena possibile, audio e video insieme.
+3. Condivisione della finestra, quando c'è il portatile. Codice, riga visibile, Esc ferma. La voce arriva sul PC di chi assiste. Sull'altro PC resta spenta, con la casella «Voce anche qui».
+4. Assistenza: premere i pulsanti di quella finestra RTAD, inviare un file, autorizzazioni dell'account concesse da chi è lì.
+5. Un tasto passa da un PC all'altro. Un altro inverte i ruoli. Poi, se serve, mouse e tastiera su tutto Windows, solo finché la sessione resta aperta.
 
 La condivisione aspetta il portatile. Il registratore si prova su questo PC.

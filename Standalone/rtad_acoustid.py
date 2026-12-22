@@ -7,10 +7,11 @@ Due strade, nella stessa scheda del riproduttore.
    Il file unito porta accanto un elenco dei tratti. Mentre suona, la scheda
    dice il brano in cui sei. Resta sul PC, senza rete.
 
-2. Dal suono, con AcoustID. Se titolo e autore non ci sono, e c'è la chiave
-   dell'utente e c'è fpcalc, si prende il tratto in cui sei (l'inizio di quel
-   brano, non un punto a caso e non tutto il file lungo) e si chiede titolo
-   e autore. Serve la rete. fpcalc resta esterno, come ffmpeg.
+    2. Dal suono, con AcoustID. Se titolo e autore non ci sono, e c'è la chiave
+   dell'utente e c'è fpcalc, si prende l'inizio del tratto in cui sei, al
+   massimo 2 minuti, e si passa al servizio anche la durata di quel tratto.
+   AcoustID riconosce un file o un brano intero, non un pezzo a metà come
+   Shazam. Serve la rete. fpcalc resta esterno, come ffmpeg.
 
 La chiave dell'applicazione è del programma. Chi usa RTAD incolla solo la
 chiave dell'utente. Sta sul PC, nella cartella comune RTAD. Senza quella
@@ -556,6 +557,52 @@ def resolve_stretch(path: str, sec: float, info: dict, file_duration: float) -> 
     return 0.0, duration
 
 
+def clip_fingerprint_stretch(start: float, end: float, moment: float) -> tuple[float, float]:
+    """AcoustID ascolta l'inizio del tratto, al massimo 2 minuti. Non un pezzo a metà."""
+    start = float(start or 0)
+    end = float(end or 0)
+    if end - start > _FINGERPRINT_SEC:
+        end = start + _FINGERPRINT_SEC
+    return start, end
+
+
+def _widen_stretch(path: str, start: float, end: float, moment: float, duration: float) -> tuple[float, float]:
+    """Un buco breve non è un brano: unisce i tratti vicini, restando sul punto in cui sei."""
+    if end - start >= 30.0 or duration <= 0:
+        return start, end
+    spans = _silence_spans(path, duration) if duration > _WHOLE_FILE_SEC else [(0.0, duration)]
+    if not spans:
+        return start, end
+    index = 0
+    for pos, (left, right) in enumerate(spans):
+        if left - 0.05 <= moment < right or (left <= start and end <= right + 0.05):
+            index = pos
+            break
+    left, right = spans[index]
+    while right - left < 30.0 and (index > 0 or index + 1 < len(spans)):
+        prev_len = (left - spans[index - 1][0]) if index > 0 else 10**9
+        next_len = (spans[index + 1][1] - right) if index + 1 < len(spans) else 10**9
+        if index > 0 and (index + 1 >= len(spans) or prev_len <= next_len):
+            index -= 1
+            left = spans[index][0]
+        elif index + 1 < len(spans):
+            index += 1
+            right = spans[index][1]
+        else:
+            break
+    return left, right
+
+
+def fingerprint_window(path: str, sec: float, info: dict, file_duration: float) -> tuple[float, float]:
+    start, end = resolve_stretch(path, sec, info, file_duration)
+    duration = float(file_duration or 0)
+    moment = max(0.0, float(sec or 0))
+    if duration > 0:
+        moment = min(moment, max(0.0, duration - 0.01))
+    start, end = _widen_stretch(path, start, end, moment, duration)
+    return clip_fingerprint_stretch(start, end, sec)
+
+
 def _fingerprint(path: str, start: float, length: float) -> tuple[str, str]:
     """Impronta del tratto, dall'inizio del brano. Ritorna (fingerprint, errore)."""
     fp = fpcalc_exe()
@@ -567,16 +614,14 @@ def _fingerprint(path: str, start: float, length: float) -> tuple[str, str]:
     wav = ""
     source = path
     try:
-        if start > 0.05:
-            ff = ffmpeg_exe()
-            if not ff:
-                return "", "noffmpeg"
+        ff = ffmpeg_exe()
+        if ff:
             handle = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
             wav = handle.name
             handle.close()
             proc = subprocess.run(
                 [
-                    ff, "-y", "-ss", f"{start:.3f}", "-i", path,
+                    ff, "-y", "-ss", f"{max(0.0, start):.3f}", "-i", path,
                     "-t", f"{length:.3f}",
                     "-vn", "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", wav,
                 ],
@@ -587,6 +632,8 @@ def _fingerprint(path: str, start: float, length: float) -> tuple[str, str]:
             if proc.returncode != 0 or not os.path.isfile(wav) or os.path.getsize(wav) < 1000:
                 return "", "cut"
             source = wav
+        elif start > 0.05:
+            return "", "noffmpeg"
         calc = subprocess.run(
             [fp, "-json", "-length", str(int(_FINGERPRINT_SEC)), source],
             capture_output=True,
@@ -656,7 +703,15 @@ def lookup_fingerprint(fingerprint: str, duration: float) -> dict:
 
 def identify(path: str, sec: float, info: dict, file_duration: float) -> dict:
     """Chiede il brano del tratto in cui sei. Non tocca la rete se mancano i pezzi."""
-    start, end = resolve_stretch(path, sec, info, file_duration)
+    stretch_start, stretch_end = resolve_stretch(path, sec, info, file_duration)
+    duration = float(file_duration or 0)
+    moment = max(0.0, float(sec or 0))
+    if duration > 0:
+        moment = min(moment, max(0.0, duration - 0.01))
+    stretch_start, stretch_end = _widen_stretch(
+        path, stretch_start, stretch_end, moment, duration
+    )
+    start, end = clip_fingerprint_stretch(stretch_start, stretch_end, sec)
     base = {
         "start": start,
         "end": end,
@@ -680,7 +735,9 @@ def identify(path: str, sec: float, info: dict, file_duration: float) -> dict:
     if not fingerprint:
         base["offline"] = True
         return base
-    found = lookup_fingerprint(fingerprint, length)
+    # La durata è quella del tratto, non i soli 120 secondi dell'impronta.
+    track_seconds = max(length, stretch_end - stretch_start)
+    found = lookup_fingerprint(fingerprint, track_seconds)
     found["start"] = start
     found["end"] = end
     return found

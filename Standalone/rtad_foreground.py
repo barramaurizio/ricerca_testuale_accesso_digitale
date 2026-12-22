@@ -54,9 +54,11 @@ def _modal_question(ignore=None):
         if win is ignore:
             continue
         try:
-            if not isinstance(win, wx.Dialog) or not win.IsShown():
+            if not win.IsShown():
                 continue
-            if win.IsModal() or getattr(win, "_rtad_question", False):
+            if isinstance(win, wx.Dialog) and (win.IsModal() or getattr(win, "_rtad_question", False)):
+                return win
+            if getattr(win, "_rtad_question", False):
                 return win
         except Exception:
             continue
@@ -255,14 +257,10 @@ def _send_alt():
 
 
 def _app_activate(hwnd):
-    """La shell di Windows porta la finestra davanti, se il resto non basta."""
+    """La shell di Windows porta davanti questa finestra, non un'altra dello stesso processo."""
     try:
         import win32com.client
-        pid = ctypes.c_ulong()
-        ctypes.windll.user32.GetWindowThreadProcessId(int(hwnd), ctypes.byref(pid))
         shell = win32com.client.Dispatch("WScript.Shell")
-        if pid.value and shell.AppActivate(int(pid.value)):
-            return int(ctypes.windll.user32.GetForegroundWindow() or 0) == int(hwnd)
         title = ctypes.create_unicode_buffer(512)
         ctypes.windll.user32.GetWindowTextW(int(hwnd), title, 512)
         if title.value and shell.AppActivate(title.value):
@@ -477,7 +475,13 @@ def present_opened(win, yield_to_modal=None):
     except Exception:
         hwnd, fg = 0, 0
     tries = int(getattr(win, "_rtad_fg_tries", 0) or 0)
-    if hwnd and fg != hwnd and tries < 2:
+    same_process_other = bool(
+        fg
+        and hwnd
+        and fg != hwnd
+        and _pid_of(fg) == int(ctypes.windll.kernel32.GetCurrentProcessId() or 0)
+    )
+    if hwnd and fg != hwnd and tries < 2 and not same_process_other:
         try:
             win._rtad_fg_tries = tries + 1
             wx.CallLater(400, present_opened, win, yield_to_modal)

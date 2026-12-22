@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.33)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.34)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,10 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.34
+
+- Nel registratore audio, Registrazione programmata: data, ora di inizio e ora di fine, in ore, minuti e secondi. La durata la calcola RTAD. Spazio sulla casella Ogni giorno, o un clic, la accende o la spegne. Invio sul pulsante Programma, o un clic, la mette in elenco e in attesa. Si possono mettere più programmazioni. L'elenco le mostra. Il riepilogo dice ciò che è già avvenuto, quella in corso e ciò che è ancora in attesa. Se c'è già qualcosa in elenco, dopo dice solo: Per aggiungerne un'altra. Completa data, ora di inizio e ora di fine. In attesa, lo Stato dice quanto manca alla prossima, e si aggiorna da solo. Alt+P, oppure la lettera S, oppure un clic sullo Stato, lo dice a voce. All'ora detta parte da sola. All'ora di fine ferma e salva, senza la finestra Salva. A schermo e a voce: «Audio salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Le registrazioni programmate si chiamano Prima Programmazione, Seconda Programmazione, e così via, nell'ordine in cui si salvano. Poi la data e l'ora. Il conto riparte ogni giorno. Il Nome del file vale per la registrazione a mano. Poi chiede se ascoltare subito. La domanda dice il nome e il percorso di quel file. Invio su Ascolta subito, o un clic, apre il file nel riproduttore. Invio su Dopo, o un clic, resta sul registratore. Invio su Chiudi, o un clic, chiude questa domanda. Esc chiude questa domanda. Il file resta salvato. Se finisce un'altra registrazione, si apre un'altra domanda, con il nome e il percorso di quel file. La domanda di prima resta aperta. Le programmazioni in attesa restano anche se chiudi RTAD o riavvii Windows. Alla riapertura RTAD le riprende. La Standalone deve essere aperta all'ora detta. Nell'Add-on NVDA deve essere aperto. Se Ogni giorno è acceso, dopo il salvataggio la stessa programmazione torna per il giorno dopo. Se chiudi solo il registratore, Invio su Lascia in attesa e chiudi, o un clic, lascia l'attesa. Il salvataggio lungo ha il tempo che serve, più dei 10 minuti di prima. Il file temporaneo può andare oltre le 6 ore. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.33
 
@@ -557,6 +561,10 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.34
+
+- In the audio recorder, Registrazione programmata: date, start time and end time, in hours, minutes and seconds. RTAD calculates the duration. Space on the Ogni giorno checkbox, or a click, turns it on or off. Enter on the Programma button, or a click, puts it in the list and in waiting. You can set more than one schedule. The list shows them. The summary says what has already happened, the one in progress and what is still waiting. If something is already in the list, afterwards it only says: Per aggiungerne un'altra. Completa data, ora di inizio e ora di fine. While waiting, Stato says how long until the next one, and it updates by itself. Alt+P, or the letter S, or a click on Stato, says it by voice. At the set time it starts by itself. At the end time it stops and saves, without the Salva window. On screen and by voice: «Audio salvato in …», with the full path. In the Standalone the voice starts after four tenths of a second. Scheduled recordings are named Prima Programmazione, Seconda Programmazione, and so on, in the order they are saved. Then the date and the time. The count starts again every day. Nome del file is for a manual recording. Then it asks whether to listen at once. The question says the name and the path of that file. Enter on Ascolta subito, or a click, opens the file in the player. Enter on Dopo, or a click, stays on the recorder. Enter on Chiudi, or a click, closes this question. Esc closes this question. The file stays saved. If another recording finishes, another question opens, with the name and the path of that file. The earlier question stays open. Waiting schedules stay even if you close RTAD or restart Windows. When RTAD opens again, it takes them back. The Standalone must be open at the set time. In the Add-on NVDA must be open. If Ogni giorno is on, after the save the same schedule comes back for the next day. If you close only the recorder, Enter on Lascia in attesa e chiudi, or a click, leaves the wait. A long save has the time it needs, more than the 10 minutes of before. The temporary file can go past 6 hours. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.33
 

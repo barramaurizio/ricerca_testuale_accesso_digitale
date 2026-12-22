@@ -169,7 +169,7 @@ except ImportError:
 addonHandler.initTranslation()
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.33"
+APP_VERSION = "2.0.34"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -8633,6 +8633,51 @@ def _is_rtad_frame(win):
     return title.startswith(_RTAD_FRAME_PREFIXES)
 
 
+def _release_foreign_owned():
+    """Una finestra di un altro Add-on non resta attaccata alla finestra di RTAD."""
+    owners = set()
+    try:
+        windows = list(wx.GetTopLevelWindows())
+    except Exception:
+        return
+    for win in windows:
+        try:
+            if _is_rtad_frame(win):
+                hwnd = int(win.GetHandle() or 0)
+                if hwnd:
+                    owners.add(hwnd)
+        except Exception:
+            continue
+    if not owners:
+        return
+    user32 = ctypes.windll.user32
+    set_owner = getattr(user32, "SetWindowLongPtrW", None) or user32.SetWindowLongW
+    for win in windows:
+        try:
+            if _is_rtad_frame(win):
+                continue
+            hwnd = int(win.GetHandle() or 0)
+        except Exception:
+            continue
+        if not hwnd:
+            continue
+        try:
+            owner = int(user32.GetWindow(hwnd, 4) or 0)
+        except Exception:
+            owner = 0
+        if owner not in owners:
+            continue
+        try:
+            set_owner(hwnd, -8, 0)
+        except Exception:
+            pass
+        try:
+            style = int(user32.GetWindowLongW(hwnd, -20) or 0)
+            user32.SetWindowLongW(hwnd, -20, style | 0x00040000)
+        except Exception:
+            pass
+
+
 def _enable_stuck_frames(ignore=None):
     """A domanda chiusa, solo le finestre di RTAD tornano utilizzabili."""
     if _modal_dialog(ignore) is not None:
@@ -8727,6 +8772,12 @@ def _install_open_foreground():
                     was = False
                 result = orig_show(self, show)
                 try:
+                    if show:
+                        wx.CallAfter(_release_foreign_owned)
+                        wx.CallLater(250, _release_foreign_owned)
+                except Exception:
+                    pass
+                try:
                     if (
                         show
                         and not was
@@ -8781,7 +8832,7 @@ def _present_later(win, delay=250):
                 hwnd = 0
             if hwnd and fg == hwnd:
                 return
-            if fg and fg != seen and _pid(fg) != os.getpid():
+            if fg and fg != seen and fg != hwnd:
                 return
         try:
             import rtad_foreground
@@ -13120,8 +13171,9 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION} dell'Add-on per NVDA!\n\n"
             "Ecco le principali novità di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Se il commento di un post è una sola emoji, come 🫂 o 🎯, il nome del file è quell'emoji. Prima un testo di un carattere restava il nome dell'indirizzo, e a schermo e a voce: «La pagina non consegna il testo del post. Il nome resta quello dell'indirizzo.» Vale per Salva immagine e per il video. I due post di prova sono https://x.com/ilbianconerocom/status/2134381744115872037 (commento 🫂) e https://x.com/juventusfc/status/2134423545513951557 (commento 🎯). Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
-            "• In Strumenti, Invio sulla voce Registratore audio, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti, come la dettatura. Ciò che senti usa il Missaggio stereo degli altoparlanti, non le cuffie. Il microfono, gli altoparlanti o le cuffie si scelgono nell'elenco Dispositivo. Formato: MP3 è già scelto. Freccia su e freccia giù scelgono anche M4A, WAV, FLAC, OGG, Opus o WMA. Per un formato diverso da WAV serve ffmpeg. Alt+O, oppure Invio sul pulsante Registra, o un clic, inizia. In registrazione il pulsante Pausa è già pronto, in cima. Spazio, oppure Invio su Pausa, o un clic, mette in pausa. Un Tab porta a Ferma. In pausa il pulsante è Riprendi: Spazio, Invio, o un clic, riparte. In pausa, Da dove e Dispositivo restano disponibili. Freccia su e freccia giù, oppure un clic, cambiano il microfono, Ciò che senti, o il dispositivo. Riprendi continua la stessa registrazione da lì. Mentre registri, senza pausa, Da dove e Dispositivo restano fermi. Pausa non apre il salvataggio. Invio su Ferma, un doppio clic, o un clic, ferma del tutto e apre la finestra per salvare. Mentre registri, le altre finestre di RTAD restano utilizzabili. Dopo il salvataggio il registratore resta aperto e i pulsanti restano. Il riproduttore può restare aperto. Se la finestra è ridotta a icona, Alt+Tab, oppure Invio sull'icona Registratore audio, o un clic, la riporta. Invio su Registra, o un clic, inizia un'altra registrazione. La lettera S, o un clic sullo Stato, dice il tempo. Invio sul pulsante Metti segnalibro, o un clic, salva il punto. Pausa e Ferma non lo creano. Alt+X, oppure Invio su Salva, o un clic, scrive il file. A schermo, subito: «Audio salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Se quel nome c'è già, la finestra propone nome (1). Il nome resta entro 255 caratteri. La cartella è l'ultima usata dal registratore. Al salvataggio il livello sale verso -1 dB, dal microfono e da Ciò che senti, senza arrivare al taglio. Poi chiede se ascoltare subito. Invio su Ascolta subito, o un clic, apre il file nel riproduttore. Invio su Dopo, o un clic, resta sul registratore. Invio su Chiudi, o un clic, chiude la domanda. Esc resta sul registratore. Il file resta salvato e in elenco. La dettatura resta quella che scrive il testo. Nella Standalone installata, in Esplora file, sul vuoto o su una cartella: Registra con RTAD. Invia a ha Registratore RTAD. Portable e Add-on: niente menu di Esplora file automatico. Vale per la Standalone e per l'Add-on.\n"
+            "• Nel registratore audio, Registrazione programmata: data, ora di inizio e ora di fine, in ore, minuti e secondi. La durata la calcola RTAD. Spazio sulla casella Ogni giorno, o un clic, la accende o la spegne. Invio sul pulsante Programma, o un clic, la mette in elenco e in attesa. Si possono mettere più programmazioni. L'elenco le mostra. Il riepilogo dice ciò che è già avvenuto, quella in corso e ciò che è ancora in attesa. Se c'è già qualcosa in elenco, dopo dice solo: Per aggiungerne un'altra. Completa data, ora di inizio e ora di fine. In attesa, lo Stato dice quanto manca alla prossima, e si aggiorna da solo. Alt+P, oppure la lettera S, oppure un clic sullo Stato, lo dice a voce. All'ora detta parte da sola. All'ora di fine ferma e salva, senza la finestra Salva. A schermo e a voce: «Audio salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Le registrazioni programmate si chiamano Prima Programmazione, Seconda Programmazione, e così via, nell'ordine in cui si salvano. Poi la data e l'ora. Il conto riparte ogni giorno. Il Nome del file vale per la registrazione a mano. Poi chiede se ascoltare subito. La domanda dice il nome e il percorso di quel file. Invio su Ascolta subito, o un clic, apre il file nel riproduttore. Invio su Dopo, o un clic, resta sul registratore. Invio su Chiudi, o un clic, chiude questa domanda. Esc chiude questa domanda. Il file resta salvato. Se finisce un'altra registrazione, si apre un'altra domanda, con il nome e il percorso di quel file. La domanda di prima resta aperta. Le programmazioni in attesa restano anche se chiudi RTAD o riavvii Windows. Alla riapertura RTAD le riprende. La Standalone deve essere aperta all'ora detta. Nell'Add-on NVDA deve essere aperto. Se Ogni giorno è acceso, dopo il salvataggio la stessa programmazione torna per il giorno dopo. Se chiudi solo il registratore, Invio su Lascia in attesa e chiudi, o un clic, lascia l'attesa. Il salvataggio lungo ha il tempo che serve, più dei 10 minuti di prima. Il file temporaneo può andare oltre le 6 ore. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.3. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Resta dalla 2.0.33: Se il commento di un post è una sola emoji, come 🫂 o 🎯, il nome del file è quell'emoji. Prima un testo di un carattere restava il nome dell'indirizzo, e a schermo e a voce: «La pagina non consegna il testo del post. Il nome resta quello dell'indirizzo.» Vale per Salva immagine e per il video. I due post di prova sono https://x.com/ilbianconerocom/status/2134381744115872037 (commento 🫂) e https://x.com/juventusfc/status/2134423545513951557 (commento 🎯). Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Resta dalla 2.0.33: In Strumenti, Invio sulla voce Registratore audio, o un clic, apre la finestra. Da dove: Microfono, oppure Ciò che senti, come la dettatura. Ciò che senti usa il Missaggio stereo degli altoparlanti, non le cuffie. Il microfono, gli altoparlanti o le cuffie si scelgono nell'elenco Dispositivo. Formato: MP3 è già scelto. Freccia su e freccia giù scelgono anche M4A, WAV, FLAC, OGG, Opus o WMA. Per un formato diverso da WAV serve ffmpeg. Alt+O, oppure Invio sul pulsante Registra, o un clic, inizia. In registrazione il pulsante Pausa è già pronto, in cima. Spazio, oppure Invio su Pausa, o un clic, mette in pausa. Un Tab porta a Ferma. In pausa il pulsante è Riprendi: Spazio, Invio, o un clic, riparte. In pausa, Da dove e Dispositivo restano disponibili. Freccia su e freccia giù, oppure un clic, cambiano il microfono, Ciò che senti, o il dispositivo. Riprendi continua la stessa registrazione da lì. Mentre registri, senza pausa, Da dove e Dispositivo restano fermi. Pausa non apre il salvataggio. Invio su Ferma, un doppio clic, o un clic, ferma del tutto e apre la finestra per salvare. Mentre registri, le altre finestre di RTAD restano utilizzabili. Dopo il salvataggio il registratore resta aperto e i pulsanti restano. Il riproduttore può restare aperto. Se la finestra è ridotta a icona, Alt+Tab, oppure Invio sull'icona Registratore audio, o un clic, la riporta. Invio su Registra, o un clic, inizia un'altra registrazione. La lettera S, o un clic sullo Stato, dice il tempo. Invio sul pulsante Metti segnalibro, o un clic, salva il punto. Pausa e Ferma non lo creano. Alt+X, oppure Invio su Salva, o un clic, scrive il file. A schermo, subito: «Audio salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Se quel nome c'è già, la finestra propone nome (1). Il nome resta entro 255 caratteri. La cartella è l'ultima usata dal registratore. Al salvataggio il livello sale verso -1 dB, dal microfono e da Ciò che senti, senza arrivare al taglio. Poi chiede se ascoltare subito. Invio su Ascolta subito, o un clic, apre il file nel riproduttore. Invio su Dopo, o un clic, resta sul registratore. Invio su Chiudi, o un clic, chiude la domanda. Esc resta sul registratore. Il file resta salvato e in elenco. La dettatura resta quella che scrive il testo. Nella Standalone installata, in Esplora file, sul vuoto o su una cartella: Registra con RTAD. Invia a ha Registratore RTAD. Portable e Add-on: niente menu di Esplora file automatico. Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.32: Dalla notte tra il 18 e il 19 dicembre 2026 la pagina normale di un post di X non consegna più la foto. Con Ctrl+Alt+V, o Descrivi da URL, si incolla l'indirizzo del post. RTAD chiede la pagina come l'anteprima di un link. Le foto tornano, fino a 40, con le caselle, come dalla 2.0.3. Spazio sulla casella, o un clic, accende o spegne. Invio sul pulsante Scarica e descrivi, o un clic, prende le selezionate. Il nome del file è il commento del post, anche se è corto, come dalla 2.0.31. Un post con solo il video consegna anche la copertina, l'immagine che si vede accanto al video. A schermo e a voce: «Il post ha un video e un'immagine. L'indirizzo resta in elenco, come per un video: dopo lo scarico il menu del tasto applicazioni o del tasto destro ha tutte le voci, compreso Audio/video e Tutto sull'audio/video. Ora la descrizione dell'immagine.» Se il post non ha una foto sua né la copertina del video, e la pagina consegna l'immagine del collegamento, si prende quella. Se la pagina non consegna ancora la foto, a schermo e a voce: «La pagina non consegna un'immagine.» L'indirizzo resta in elenco. Il nome del video è il commento intero. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Salva immagine, Salva video, Salva audio e gli altri scarichi: se quel nome c'è già nella cartella, la finestra propone nome (1), poi (2). Vale anche quando un'immagine o un video nuovo torna con lo stesso nome. Invio sul pulsante Salva immagine, Salva video o Salva audio, o un clic, salva con il nome proposto. Si può ancora scrivere il nome di prima e sostituirlo. Se il nome ha già (1), il successivo è (2). Il testo resta accanto al file appena salvato. Nella finestra: «Se quel nome c'è già, la finestra propone nome (1). Si può ancora scrivere il nome di prima e sostituirlo.» Vale per la Standalone e per l'Add-on.\n"
             "• Resta dalla 2.0.31: Se la pagina di un post consegna un testo corto, come «#RomaJuve 🔜», il nome del file è quel testo. Prima un testo più corto di 12 caratteri restava il nome dell'indirizzo. Un nome di sito o un invito ad accedere non diventa il nome. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.2. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
@@ -16251,6 +16303,11 @@ class SearchFrame(wx.Frame):
         stay = True
         try:
             stay = rtad_textedit is not None and not rtad_textedit.confirm_quit()
+            if not stay and rtad_record is not None:
+                try:
+                    stay = not rtad_record.confirm_close_dialogs()
+                except Exception:
+                    stay = True
         finally:
             self._asking_quit = False
         if stay:
@@ -23678,6 +23735,69 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             rtad_cycle.install(speak_accessible, hook_keys=True)
         except Exception:
             pass
+        try:
+            wx.CallLater(1200, self._resume_record_schedules)
+        except Exception:
+            pass
+
+    def _rtad_search_frame(self):
+        for window in list(wx.GetTopLevelWindows()):
+            try:
+                if isinstance(window, SearchFrame) and not window.IsBeingDeleted():
+                    return window
+            except Exception:
+                continue
+        return None
+
+    def _record_saved_now(self, path):
+        frame = self._rtad_search_frame()
+        if frame is not None:
+            frame._record_saved(path)
+
+    def _record_open_player_now(self, path):
+        if not path or not os.path.isfile(path):
+            speak_accessible("Il file non c'è più.", force=True)
+            return
+        frame = self._rtad_search_frame()
+        if frame is not None:
+            frame._record_open_player(path)
+            return
+        if rtad_player is None:
+            speak_accessible("Modulo riproduttore non disponibile.", force=True)
+            return
+        opened = rtad_player.open_dialog(
+            None,
+            lambda text: speak_accessible(text, force=True),
+            path=path,
+            config_dir=CONFIG_DIR,
+            clipboard_paths=paths_from_windows_clipboard,
+        )
+        _yield_to_modal(opened)
+
+    def _resume_record_schedules(self):
+        if rtad_record is None:
+            return
+        try:
+            speak = lambda text: speak_accessible(text, force=True)
+            frame = self._rtad_search_frame()
+            rtad_record.start_watch(
+                speak,
+                CONFIG_DIR,
+                self._record_saved_now,
+                self._record_open_player_now,
+                False,
+            )
+            if rtad_record.load_schedules():
+                rtad_record.resume_pending(
+                    frame,
+                    speak,
+                    CONFIG_DIR,
+                    self._record_saved_now,
+                    self._record_open_player_now,
+                    False,
+                )
+        except Exception:
+            logging.exception("resume record schedules")
 
     def chooseNVDAObjectOverlayClasses(self, obj, clsList):
         """La riga evidenziata dell'elenco non si dice fuori schermo."""
@@ -23830,6 +23950,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             frame.Show()
             frame.Raise()
             frame.txt_query.SetFocus()
+            wx.CallAfter(_release_foreign_owned)
             if check_first_run_update():
                 wx.CallLater(600, frame.show_whats_new_dialog)
         except Exception as e:

@@ -1,0 +1,88 @@
+🌟 Novità della Versione 2.0.34
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.34
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.34
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nel registratore audio, Registrazione programmata: data, ora di inizio e ora di fine, in ore, minuti e secondi. La durata la calcola RTAD. Spazio sulla casella Ogni giorno, o un clic, la accende o la spegne. Invio sul pulsante Programma, o un clic, la mette in elenco e in attesa. Si possono mettere più programmazioni. L'elenco le mostra. Il riepilogo dice ciò che è già avvenuto, quella in corso e ciò che è ancora in attesa. Se c'è già qualcosa in elenco, dopo dice solo: Per aggiungerne un'altra. Completa data, ora di inizio e ora di fine. In attesa, lo Stato dice quanto manca alla prossima, e si aggiorna da solo. Alt+P, oppure la lettera S, oppure un clic sullo Stato, lo dice a voce. All'ora detta parte da sola. All'ora di fine ferma e salva, senza la finestra Salva. A schermo e a voce: «Audio salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Le registrazioni programmate si chiamano Prima Programmazione, Seconda Programmazione, e così via, nell'ordine in cui si salvano. Poi la data e l'ora. Il conto riparte ogni giorno. Il Nome del file vale per la registrazione a mano. Poi chiede se ascoltare subito. La domanda dice il nome e il percorso di quel file. Invio su Ascolta subito, o un clic, apre il file nel riproduttore. Invio su Dopo, o un clic, resta sul registratore. Invio su Chiudi, o un clic, chiude questa domanda. Esc chiude questa domanda. Il file resta salvato. Se finisce un'altra registrazione, si apre un'altra domanda, con il nome e il percorso di quel file. La domanda di prima resta aperta. Le programmazioni in attesa restano anche se chiudi RTAD o riavvii Windows. Alla riapertura RTAD le riprende. La Standalone deve essere aperta all'ora detta. Nell'Add-on NVDA deve essere aperto. Se Ogni giorno è acceso, dopo il salvataggio la stessa programmazione torna per il giorno dopo. Se chiudi solo il registratore, Invio su Lascia in attesa e chiudi, o un clic, lascia l'attesa. Il salvataggio lungo ha il tempo che serve, più dei 10 minuti di prima. Il file temporaneo può andare oltre le 6 ore. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.3. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In the audio recorder, Registrazione programmata: date, start time and end time, in hours, minutes and seconds. RTAD calculates the duration. Space on the Ogni giorno checkbox, or a click, turns it on or off. Enter on the Programma button, or a click, puts it in the list and in waiting. You can set more than one schedule. The list shows them. The summary says what has already happened, the one in progress and what is still waiting. If something is already in the list, afterwards it only says: Per aggiungerne un'altra. Completa data, ora di inizio e ora di fine. While waiting, Stato says how long until the next one, and it updates by itself. Alt+P, or the letter S, or a click on Stato, says it by voice. At the set time it starts by itself. At the end time it stops and saves, without the Salva window. On screen and by voice: «Audio salvato in …», with the full path. In the Standalone the voice starts after four tenths of a second. Scheduled recordings are named Prima Programmazione, Seconda Programmazione, and so on, in the order they are saved. Then the date and the time. The count starts again every day. Nome del file is for a manual recording. Then it asks whether to listen at once. The question says the name and the path of that file. Enter on Ascolta subito, or a click, opens the file in the player. Enter on Dopo, or a click, stays on the recorder. Enter on Chiudi, or a click, closes this question. Esc closes this question. The file stays saved. If another recording finishes, another question opens, with the name and the path of that file. The earlier question stays open. Waiting schedules stay even if you close RTAD or restart Windows. When RTAD opens again, it takes them back. The Standalone must be open at the set time. In the Add-on NVDA must be open. If Ogni giorno is on, after the save the same schedule comes back for the next day. If you close only the recorder, Enter on Lascia in attesa e chiudi, or a click, leaves the wait. A long save has the time it needs, more than the 10 minutes of before. The temporary file can go past 6 hours. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.3. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.34.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.34
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.34
+
+Descrizione:
+stessa della release Add-on (i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.34.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.34.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nel registratore audio si può programmare una registrazione: data, ora di inizio e ora di fine. All'ora detta parte, alla fine salva, e il file si chiama Prima Programmazione, Seconda Programmazione, e così via.
+
+Summary EN:
+In the audio recorder you can schedule a recording: date, start time and end time. At the set time it starts, at the end it saves, and the file is named Prima Programmazione, Seconda Programmazione, and so on.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.34/ricerca_testuale_accesso_digitale-2.0.34.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.34
+
+Description:
+Nel registratore audio si può programmare una registrazione: data, ora di inizio e ora di fine. All'ora detta parte, alla fine salva, e il file si chiama Prima Programmazione, Seconda Programmazione, e così via.
+Le programmazioni in attesa restano se chiudi RTAD o riavvii Windows. Ogni giorno, dopo il salvataggio, la stessa programmazione torna per il giorno dopo.

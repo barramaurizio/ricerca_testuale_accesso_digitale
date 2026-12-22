@@ -1684,7 +1684,7 @@ def bake_listen_volume(src: str, dest: str, user_vol: int) -> bool:
         if ff:
             af = _listen_volume_af(vol)
             ok, _err = _run(
-                [ff, "-y", "-i", src, "-af", af, "-ac", "1", "-ar", "22050", dest],
+                [ff, "-y", "-i", src, "-af", af, "-ac", "2", dest],
                 None,
                 timeout=600,
             )
@@ -2058,9 +2058,7 @@ def preview_wav_from(
         f"{take:.3f}",
         "-vn",
         "-ac",
-        "1",
-        "-ar",
-        "22050",
+        "2",
         dest,
     ]
     ok, _err = _run(args, cancel, timeout=600)
@@ -2107,7 +2105,7 @@ def preview_wav(
             [
                 ff, "-y", "-i", piece.path,
                 "-filter_complex", graph,
-                "-map", "[a]", "-ac", "1", "-ar", "22050", dest,
+                "-map", "[a]", "-ac", "2", dest,
             ],
             cancel,
             timeout=120,
@@ -2134,7 +2132,7 @@ def preview_wav(
     # Base a volume naturale; frecce su/giù cuociono il volume sul wav di play.
     ok, _err = _run(
         _seek_args(piece.path, start, take)
-        + ["-vn", "-ac", "1", "-ar", "22050", dest],
+        + ["-vn", "-ac", "2", dest],
         cancel,
         timeout=600,
     )

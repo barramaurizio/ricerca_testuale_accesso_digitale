@@ -104,7 +104,11 @@ MSG_NEED_DURATION = "Manca l'ora di fine. Metti ore, minuti e secondi, poi Invio
 MSG_SCHEDULED_BUSY = (
     "C'è una registrazione programmata. "
     "Invio su Togli programmazione, o un clic, toglie quella scelta. "
+    "Invio su Modifica programmazione, o un clic, la porta nei campi. "
     "Invio su Annulla tutte, o un clic, toglie tutte le attese."
+)
+MSG_SCHEDULE_SKIP_BUSY = (
+    "C'è già una registrazione. La registrazione programmata non parte."
 )
 MSG_SCHEDULE_NONE = "Non c'è una registrazione programmata."
 MSG_SCHEDULE_CANCEL = "Tutte le programmazioni annullate."
@@ -136,9 +140,22 @@ MSG_EMPTY_SCHEDULES = "Nessuna registrazione programmata."
 MSG_BAD_DATE = "Questa data non esiste. Controlla giorno, mese e anno."
 MSG_PAST_WHEN = "Questa data e ora sono già passate."
 MSG_NEED_SCHEDULE = "Non c'è una programmazione da togliere."
+MSG_NEED_EDIT = (
+    "Scegli una programmazione nell'elenco, "
+    "poi Spazio o Invio sul pulsante Modifica programmazione, o un clic. "
+    "Invio sulla riga, o un doppio clic, fa la stessa cosa."
+)
+MSG_EDIT = (
+    "Programmazione nei campi. {label} "
+    "Cambia ciò che serve, poi Invio sul pulsante Aggiorna programmazione, o un clic. "
+    "Il fuoco è su Data, giorno."
+)
+MSG_EDITED = "Programmazione modificata. {label}"
 MSG_DROPPED = "Programmazione tolta."
 MSG_DROPPED_LEFT = "Programmazione tolta. Ne restano {n}."
 MSG_ADDED = "Programmazione aggiunta. {label}"
+SCHEDULE_PREOPEN_SEC = 30
+MSG_SCHEDULE_OTHER = "Le programmazioni le segue già l'altro RTAD aperto."
 MSG_START_GROUP = "Ora di inizio. Ore, minuti e secondi."
 MSG_END_GROUP = "Ora di fine. Ore, minuti e secondi."
 MSG_DATE_GROUP = "Data. Giorno, mese e anno."
@@ -198,7 +215,12 @@ INSTRUCTION = (
     "Riprendi continua la stessa registrazione da lì. "
     "Mentre registri, senza pausa, Da dove e Dispositivo restano fermi. "
     "Pausa non apre il salvataggio. "
-    "Invio su Ferma, un doppio clic, Alt+E, oppure Spazio su Ferma, ferma del tutto e apre la finestra per salvare.\n"
+    "Invio su Ferma, un doppio clic, Alt+E, oppure Spazio su Ferma, ferma del tutto e apre la finestra per salvare. "
+    "Si apre la finestra Salva di RTAD. Il fuoco è già su Nome file, e il nome proposto è selezionato. "
+    "Si scrive il nome. Tab e Maiusc+Tab passano da un campo all'altro. "
+    "Invio sul pulsante Salva, o un clic, scrive il file. "
+    "Esc, oppure Invio sul pulsante Annulla, o un clic, lascia la registrazione da salvare. "
+    "Alt+Tab non serve. Chi vede: un clic su Nome file, si scrive il nome, un clic su Salva.\n"
     "Mentre registri, le altre finestre di RTAD restano utilizzabili: documenti, immagini, riproduttore. "
     "Dopo il salvataggio il registratore resta aperto e i pulsanti restano. "
     "Il riproduttore può restare aperto. "
@@ -242,9 +264,16 @@ INSTRUCTION = (
     "Invio sul pulsante Programma, o un clic, la mette in elenco e in attesa. "
     "Si possono mettere più programmazioni. L'elenco le mostra. "
     "In attesa, lo Stato dice quanto manca. Si aggiorna da solo. "
+    "In attesa, Alt+O, oppure Invio sul pulsante Registra, o un clic, registra lo stesso. "
+    "Se all'ora detta c'è già una registrazione, o una registrazione ferma e non ancora salvata, "
+    "la programmata non parte. A schermo e a voce: "
+    "«C'è già una registrazione. La registrazione programmata non parte.» "
     "La lettera S, oppure Alt+P, oppure un clic sullo Stato, lo dice a voce. "
     "In registrazione programmata lo Stato dice anche quanto manca alla fine. "
     "Invio sul pulsante Togli programmazione, o un clic, toglie solo quella scelta nell'elenco. "
+    "Spazio o Invio sul pulsante Modifica programmazione, o un clic, porta nei campi quella scelta nell'elenco. "
+    "Invio sulla riga dell'elenco, o un doppio clic, fa la stessa cosa. Il fuoco va su Data, giorno. "
+    "Cambi ciò che serve. Poi Invio sul pulsante Aggiorna programmazione, o un clic, la riscrive al suo posto. "
     "Invio sul pulsante Annulla tutte, o un clic, toglie tutte le attese. "
     "In tutti e due i casi la programmazione tolta non resta in elenco e non parte. "
     "All'ora detta parte da sola. All'ora di fine ferma e salva, senza la finestra Salva. "
@@ -255,9 +284,14 @@ INSTRUCTION = (
     "Se finisce un'altra registrazione, si apre un'altra domanda, con il nome e il percorso di quel file. "
     "La domanda di prima resta aperta. "
     "Le programmazioni in attesa restano anche se chiudi RTAD o riavvii Windows. "
-    "Alla riapertura RTAD le riprende. La Standalone deve essere aperta all'ora detta. "
+    "Alla riapertura RTAD le riprende. "
+    "Se restano in attesa programmazioni sia del registratore audio sia del registratore video, "
+    "alla riapertura si aprono tutte e due le finestre. Ciascuna parte alla sua ora. "
+    "La Standalone deve essere aperta all'ora detta. "
     "Nell'Add-on NVDA deve essere aperto. "
     "Se chiudi solo il registratore, puoi lasciare l'attesa: Invio su Lascia in attesa e chiudi, o un clic. "
+    "Circa 30 secondi prima dell'ora il registratore si riapre da solo. All'ora detta parte. "
+    "Se la Standalone e l'Add-on sono aperti insieme, le programmazioni le segue uno solo. "
     "Nella stessa domanda: Invio su Annulla tutte e chiudi, o un clic, toglie le attese e chiude. "
     "Invio su Resta, o un clic, lascia aperto il registratore. Esc fa Resta. "
     "Se la registrazione programmata è già partita, chiede se continuare. "
@@ -268,14 +302,14 @@ INSTRUCTION = (
     "Se Ogni giorno è spento e quella data e ora sono già passate, lo dice e non parte. "
     "Se Ogni giorno è acceso e l'ora di oggi è già passata, la prima volta è domani. "
     "L'ora di fine è l'orologio, anche se metti in pausa: per una trasmissione conta quando finisce. "
-    "Mentre aspetta e mentre registra, il PC non va in sospensione. "
+    "Mentre aspetta e mentre registra, il PC non va in sospensione e lo schermo resta acceso. "
     "La Standalone deve restare aperta. Nell'Add-on vale mentre NVDA è aperto.\n"
     "Non c'è un timer che ferma una registrazione a mano. "
     "Il file temporaneo, a 48 kHz stereo, può andare oltre le 6 ore: "
     "quando un WAV è pieno se ne apre un altro, e al salvataggio diventano un file solo. "
     "Il tetto vero è lo spazio sul disco: circa 700 MB all'ora per la copia temporanea. "
     "Il salvataggio lungo ha il tempo che serve, più dei 10 minuti di prima.\n"
-    "Il registratore video viene dopo."
+    "Il registratore video è in Strumenti, Registratore video."
 )
 
 SOURCE_MIC = "Microfono"
@@ -300,6 +334,7 @@ _SAVE_TIMEOUT_MIN = 600
 _DISK_MARGIN = 64 * 1024 * 1024
 _ES_CONTINUOUS = 0x80000000
 _ES_SYSTEM_REQUIRED = 0x00000001
+_ES_DISPLAY_REQUIRED = 0x00000002
 _ES_AWAYMODE_REQUIRED = 0x00000040
 
 
@@ -510,10 +545,150 @@ def schedule_label(item: dict) -> str:
     if not isinstance(end, datetime):
         end = start + timedelta(seconds=duration)
     daily = " Ogni giorno." if item.get("daily") else ""
-    return (
-        f"{start.strftime('%d-%m-%Y %H:%M:%S')} → {end.strftime('%d-%m-%Y %H:%M:%S')}. "
-        f"Durata {format_clock(duration)}.{daily}"
+    bits = [
+        f"{start.strftime('%d-%m-%Y %H:%M:%S')} → {end.strftime('%d-%m-%Y %H:%M:%S')}.",
+        f"Durata {format_clock(duration)}.",
+    ]
+    video_from = str(item.get("video_from") or "")
+    if video_from == "screen":
+        bits.append("Schermo.")
+    elif video_from == "camera":
+        bits.append("Fotocamera.")
+    source = str(item.get("source") or "")
+    if source == "hear":
+        bits.append("Ciò che senti.")
+    elif source == "mic":
+        bits.append("Microfono.")
+    if daily:
+        bits.append(daily.strip())
+    return " ".join(bits)
+
+
+def _save_dialog_hwnd() -> int:
+    """Trova la finestra Salva di Windows, anche se non è in primo piano."""
+    if os.name != "nt":
+        return 0
+    user32 = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def _top(hwnd, _lp):
+        try:
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            title = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(hwnd, title, 256)
+            text = title.value or ""
+            if text.startswith("Salva la registrazione"):
+                found.append(int(hwnd))
+        except Exception:
+            return True
+        return True
+
+    try:
+        user32.EnumWindows(_top, 0)
+    except Exception:
+        return 0
+    if found:
+        return found[0]
+    try:
+        fg = int(user32.GetForegroundWindow() or 0)
+    except Exception:
+        fg = 0
+    return fg
+
+
+def _force_hwnd_foreground(hwnd: int) -> None:
+    if not hwnd:
+        return
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    try:
+        fg = int(user32.GetForegroundWindow() or 0)
+    except Exception:
+        fg = 0
+    attached = False
+    other = 0
+    current = 0
+    try:
+        current = int(kernel32.GetCurrentThreadId() or 0)
+        if fg and fg != hwnd:
+            other = int(user32.GetWindowThreadProcessId(fg, None) or 0)
+            if other and current and other != current:
+                attached = bool(user32.AttachThreadInput(current, other, True))
+        user32.ShowWindow(hwnd, 5)
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+        user32.SetActiveWindow(hwnd)
+    except Exception:
+        pass
+    if attached:
+        try:
+            user32.AttachThreadInput(current, other, False)
+        except Exception:
+            pass
+
+
+def open_save_dialog(parent, title, folder, name, wildcard):
+    """Finestra Salva di RTAD: NVDA legge il nome e ci si può scrivere."""
+    import wx
+    import rtad_picker
+
+    return rtad_picker.RTADFileDialog(
+        parent,
+        title,
+        defaultDir=folder,
+        defaultFile=name,
+        wildcard=wildcard,
+        style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
     )
+
+
+def wake_save_dialog() -> None:
+    """Porta la finestra Salva davanti e il cursore sul nome del file."""
+    if os.name != "nt":
+        return
+    user32 = ctypes.windll.user32
+    hwnd = _save_dialog_hwnd()
+    if not hwnd:
+        return
+    _force_hwnd_foreground(hwnd)
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def _child(child, _lp):
+        try:
+            if not user32.IsWindowVisible(child):
+                return True
+            name = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(child, name, 64)
+            cls = name.value or ""
+            if cls in ("Edit", "ComboBox", "ComboBoxEx32"):
+                found.append((int(child), cls))
+        except Exception:
+            return True
+        return True
+
+    try:
+        user32.EnumChildWindows(hwnd, _child, 0)
+    except Exception:
+        return
+    target = 0
+    for child, cls in found:
+        if cls == "Edit":
+            target = child
+            break
+    if not target and found:
+        target = found[0][0]
+    if target:
+        try:
+            user32.SetFocus(target)
+        except Exception:
+            pass
+        try:
+            user32.SendMessageW(target, 0x00B1, 0, -1)
+        except Exception:
+            pass
 
 
 def copy_file(src: str, dest: str) -> None:
@@ -552,9 +727,17 @@ def estimate_record_bytes(seconds, channels=2, rate=48000) -> int:
 def keep_awake(on: bool) -> None:
     if os.name != "nt":
         return
+    if not on:
+        try:
+            import rtad_vrecord
+
+            if rtad_vrecord.needs_awake():
+                on = True
+        except Exception:
+            pass
     flags = _ES_CONTINUOUS
     if on:
-        flags |= _ES_SYSTEM_REQUIRED | _ES_AWAYMODE_REQUIRED
+        flags |= _ES_SYSTEM_REQUIRED | _ES_DISPLAY_REQUIRED | _ES_AWAYMODE_REQUIRED
     try:
         ctypes.windll.kernel32.SetThreadExecutionState(flags)
     except Exception:
@@ -791,6 +974,79 @@ def prefs_path() -> str:
     return os.path.join(folder, "record.json")
 
 
+def schedule_owner_path() -> str:
+    return os.path.join(os.path.dirname(prefs_path()), "schedule_owner.pid")
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))
+    except Exception:
+        return False
+    if not handle:
+        return False
+    try:
+        ctypes.windll.kernel32.CloseHandle(handle)
+    except Exception:
+        pass
+    return True
+
+
+def schedule_owner_pid() -> int:
+    try:
+        with open(schedule_owner_path(), "r", encoding="ascii") as handle:
+            return int((handle.read() or "").strip() or "0")
+    except (OSError, ValueError):
+        return 0
+
+
+def claim_schedule_owner() -> bool:
+    """Una sola copia di RTAD segue le programmazioni: Standalone oppure Add-on."""
+    path = schedule_owner_path()
+    me = os.getpid()
+    for _ in range(3):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            other = schedule_owner_pid()
+            if other == me:
+                return True
+            if other and _pid_alive(other):
+                return False
+            try:
+                os.remove(path)
+            except OSError:
+                return False
+            continue
+        except OSError:
+            return False
+        try:
+            os.write(fd, str(me).encode("ascii"))
+        finally:
+            os.close(fd)
+        return True
+    return False
+
+
+def release_schedule_owner() -> None:
+    if schedule_owner_pid() != os.getpid():
+        return
+    try:
+        os.remove(schedule_owner_path())
+    except OSError:
+        pass
+
+
+try:
+    import atexit
+
+    atexit.register(release_schedule_owner)
+except Exception:
+    pass
+
+
 def load_prefs() -> dict:
     try:
         with open(prefs_path(), "r", encoding="utf-8") as handle:
@@ -852,6 +1108,14 @@ def schedule_from_store(raw: dict):
     item["daily"] = bool(raw.get("daily"))
     item["overnight"] = bool(raw.get("overnight"))
     return item
+
+
+def schedule_preopen_due(start, now=None) -> bool:
+    """Vero se manca poco all'ora, o se l'ora è già arrivata."""
+    now = now or datetime.now()
+    if not isinstance(start, datetime):
+        return False
+    return (start - now).total_seconds() <= SCHEDULE_PREOPEN_SEC
 
 
 def settle_schedules(items, now=None) -> list:
@@ -928,6 +1192,8 @@ def start_watch(
     _WATCH["on_saved"] = on_saved
     _WATCH["open_player"] = open_player
     _WATCH["delay_save_voice"] = bool(delay_save_voice)
+    if load_schedules():
+        claim_schedule_owner()
     _arm_watch()
 
 
@@ -957,8 +1223,9 @@ def _arm_watch() -> None:
     delay = 1000
     if isinstance(start, datetime):
         wait = (start - datetime.now()).total_seconds()
-        if wait > 1:
-            delay = min(60000, max(400, int(wait * 1000) + 200))
+        until_open = wait - SCHEDULE_PREOPEN_SEC
+        if until_open > 1:
+            delay = min(60000, max(400, int(until_open * 1000) + 200))
         else:
             delay = 300
     try:
@@ -982,7 +1249,10 @@ def _watch_tick() -> None:
         return
     now = datetime.now()
     start = items[0].get("start")
-    if isinstance(start, datetime) and start <= now:
+    if schedule_preopen_due(start, now):
+        if not claim_schedule_owner():
+            _arm_watch()
+            return
         speaker = _WATCH.get("speaker") or (lambda _text: None)
         open_dialog(
             None,
@@ -2012,6 +2282,17 @@ class RecordSession:
             self._emit("stopped", heard=self._heard)
 
 
+def _looks_like_audio_dialog(win) -> bool:
+    """Il registratore video ha anche Pausa. Non è questa finestra."""
+    if win is None:
+        return False
+    if not hasattr(win, "_has_take") or not hasattr(win, "btn_pause"):
+        return False
+    if hasattr(win, "camera"):
+        return False
+    return True
+
+
 def _living_dialog():
     for dialog in list(_OPEN_DIALOGS):
         try:
@@ -2024,7 +2305,7 @@ def _living_dialog():
 
         for win in wx.GetTopLevelWindows():
             try:
-                if not hasattr(win, "_has_take") or not hasattr(win, "btn_pause"):
+                if not _looks_like_audio_dialog(win):
                     continue
                 if getattr(win, "_closing", False) or not win.IsShown():
                     continue
@@ -2091,6 +2372,10 @@ def force_close_dialogs() -> None:
 def resume_pending(parent, speaker, config_dir="", on_saved=None, open_player=None, delay_save_voice=False):
     """Alla riapertura: se ci sono programmazioni in attesa, riapre il registratore."""
     if not load_schedules():
+        return None
+    if not claim_schedule_owner():
+        if speaker:
+            speaker(MSG_SCHEDULE_OTHER)
         return None
     return open_dialog(
         parent,
@@ -2268,6 +2553,8 @@ class _RecordDialog:
                 self._hold_summary = False
                 self._result_summary = ""
                 self._schedules = []
+                self._editing_index = None
+                self._hold_result_phrase = False
                 self._active_schedule = None
                 self._schedule_later = None
                 self._phrase = MSG_WAIT
@@ -2430,13 +2717,17 @@ class _RecordDialog:
                 root.Add(self.daily, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
                 schedule_row = wx.BoxSizer(wx.HORIZONTAL)
                 self.btn_schedule = wx.Button(panel, label="Programma")
+                self.btn_schedule.SetName("Programma")
                 self.btn_drop = wx.Button(panel, label="Togli programmazione")
+                self.btn_edit = wx.Button(panel, label="Modifica programmazione")
                 self.btn_unschedule = wx.Button(panel, label="Annulla tutte")
                 self.btn_schedule.Bind(wx.EVT_BUTTON, self._arm_schedule)
                 self.btn_drop.Bind(wx.EVT_BUTTON, self._drop_schedule)
+                self.btn_edit.Bind(wx.EVT_BUTTON, self._edit_schedule)
                 self.btn_unschedule.Bind(wx.EVT_BUTTON, self._cancel_schedule)
                 schedule_row.Add(self.btn_schedule, 0, wx.RIGHT, 8)
                 schedule_row.Add(self.btn_drop, 0, wx.RIGHT, 8)
+                schedule_row.Add(self.btn_edit, 0, wx.RIGHT, 8)
                 schedule_row.Add(self.btn_unschedule, 0)
                 root.Add(schedule_row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
                 sched_caption = wx.StaticText(panel, label="Registrazioni programmate")
@@ -2445,6 +2736,7 @@ class _RecordDialog:
                 self.schedules = wx.ListBox(panel, choices=[MSG_EMPTY_SCHEDULES])
                 self.schedules.SetName("Registrazioni programmate")
                 self.schedules.SetSelection(0)
+                self.schedules.Bind(wx.EVT_LISTBOX_DCLICK, self._edit_schedule)
                 root.Add(self.schedules, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
                 marks_caption = wx.StaticText(panel, label="Segnalibri")
                 marks_caption.SetName("Segnalibri")
@@ -2618,17 +2910,32 @@ class _RecordDialog:
             def _on_source(self, _event) -> None:
                 self._fill_devices()
                 self._remember()
+                if self._recording and not self._paused:
+                    return
                 if self._paused:
                     self._say(
                         MSG_PAUSE_SOURCE_OUT if self._hear() else MSG_PAUSE_SOURCE_MIC
                     )
+                    return
+                place = choice_place(self.source.GetSelection(), self.source.GetCount())
+                item = self._choice_text(self.source, SOURCE_MIC)
+                phrase = f"Da dove. {item}. {place}." if place else f"Da dove. {item}."
+                self._hold_result_phrase = False
+                self._say(phrase)
 
             def _on_device(self, _event) -> None:
                 self._paint_device_place()
                 self._remember()
+                if self._recording and not self._paused:
+                    return
+                name = self._choice_text(self.device, DEFAULT_DEVICE)
                 if self._paused:
-                    name = self._choice_text(self.device, DEFAULT_DEVICE)
                     self._say(MSG_PAUSE_DEVICE.format(name=name))
+                    return
+                place = choice_place(self.device.GetSelection(), self.device.GetCount())
+                phrase = f"Dispositivo. {name}. {place}." if place else f"Dispositivo. {name}."
+                self._hold_result_phrase = False
+                self._say(phrase)
 
             def _seconds(self) -> float:
                 if self.session is not None:
@@ -2698,6 +3005,10 @@ class _RecordDialog:
             def _paint(self) -> None:
                 phrase = self._phrase
                 if self._saving or self._finishing:
+                    phrase = self._phrase
+                elif getattr(self, "_editing_index", None) is not None and self._phrase:
+                    phrase = self._phrase
+                elif getattr(self, "_hold_result_phrase", False) and self._phrase:
                     phrase = self._phrase
                 elif self._schedule_on and not self._recording:
                     phrase = self._schedule_phrase()
@@ -2925,7 +3236,9 @@ class _RecordDialog:
                 self.btn_save.Enable(held and not live)
                 waiting = bool(self._schedule_on and not live)
                 self.btn_schedule.Enable(not live and not self._saving)
+                self._paint_schedule_button()
                 self.btn_drop.Enable(not live and bool(self._schedules) and not self._saving)
+                self.btn_edit.Enable(not live and bool(self._schedules) and not self._saving)
                 self.btn_unschedule.Enable((waiting or bool(self._schedules)) and not live)
                 choosing = ((not live) or paused)
                 self.source.Enable(choosing)
@@ -2948,7 +3261,7 @@ class _RecordDialog:
                 self.schedules.Enable(not live)
                 self.name.Enable(not live)
                 self.folder.Enable(not live)
-                self.btn_record.Enable(not live and not waiting)
+                self.btn_record.Enable(not live)
 
             def _record_or_resume(self, _event=None) -> None:
                 if self._paused:
@@ -3049,7 +3362,9 @@ class _RecordDialog:
                 done = self._result_summary if self._hold_summary else ""
                 active = self._active_schedule if self._scheduled_take else None
                 waiting = pending_summary(self._schedules, done, active)
-                if waiting:
+                if getattr(self, "_editing_index", None) is not None:
+                    text = form
+                elif waiting:
                     text = (
                         f"Riepilogo. {waiting} "
                         "Per aggiungerne un'altra. Completa data, ora di inizio e ora di fine."
@@ -3081,7 +3396,7 @@ class _RecordDialog:
                 pending.sort(key=lambda item: item["start"])
                 return pending[0]
 
-            def _arm_next_schedule(self) -> None:
+            def _arm_next_schedule(self, speak=True) -> None:
                 item = self._next_schedule()
                 if item is None:
                     self._schedule_on = False
@@ -3107,7 +3422,9 @@ class _RecordDialog:
                 keep_awake(True)
                 self._buttons()
                 self._pace_timer()
-                self._say(self._schedule_phrase())
+                if speak:
+                    self._hold_result_phrase = False
+                    self._say(self._schedule_phrase())
                 self._arm_end_watch()
                 if self._schedule_end and datetime.now() >= self._schedule_end:
                     self._say(MSG_SCHEDULE_MISSED)
@@ -3242,11 +3559,110 @@ class _RecordDialog:
                     "name": self.name.GetValue(),
                     "folder": self.folder.GetValue() or last_save_folder(),
                 }
+                editing = getattr(self, "_editing_index", None)
+                if editing is not None and 0 <= editing < len(self._schedules):
+                    self._schedules[editing] = item
+                    self._editing_index = None
+                    self._refresh_schedules()
+                    try:
+                        self.schedules.SetSelection(editing)
+                    except Exception:
+                        pass
+                    self._persist_schedules()
+                    self._hold_result_phrase = True
+                    self._say(MSG_EDITED.format(label=schedule_label(item)))
+                    self._arm_next_schedule(speak=False)
+                    return
+                self._editing_index = None
                 self._schedules.append(item)
                 self._refresh_schedules()
                 self._persist_schedules()
+                self._hold_result_phrase = True
                 self._say(MSG_ADDED.format(label=schedule_label(item)))
-                self._arm_next_schedule()
+                self._arm_next_schedule(speak=False)
+
+            def _schedule_index(self):
+                if not self._schedules:
+                    return None
+                index = self.schedules.GetSelection()
+                if index < 0 or index >= len(self._schedules):
+                    return None
+                return index
+
+            def _fill_when(self, item) -> None:
+                start = item.get("start")
+                end = item.get("end")
+                if not isinstance(start, datetime):
+                    return
+                if not isinstance(end, datetime):
+                    end = start + timedelta(seconds=int(item.get("duration") or 0))
+                self.date_d.SetValue(start.day)
+                self.date_m.SetValue(start.month)
+                self.date_y.SetValue(start.year)
+                self.start_h.SetValue(start.hour)
+                self.start_m.SetValue(start.minute)
+                self.start_s.SetValue(start.second)
+                self.end_h.SetValue(end.hour)
+                self.end_m.SetValue(end.minute)
+                self.end_s.SetValue(end.second)
+                self.daily.SetValue(bool(item.get("daily")))
+
+            def _fill_format_name_folder(self, item) -> None:
+                wanted = str(item.get("format") or "")
+                for index, pair in enumerate(FORMATS):
+                    if pair[0] == wanted:
+                        self.format.SetSelection(index)
+                        break
+                if item.get("name") is not None:
+                    self.name.SetValue(item.get("name") or "")
+                if item.get("folder"):
+                    self.folder.SetValue(item.get("folder"))
+
+            def _fill_device(self, item) -> None:
+                self.source.SetSelection(1 if item.get("source") == "hear" else 0)
+                self._fill_devices()
+                wanted = item.get("device") or ""
+                items = self.outs if self._hear() else self.mics
+                selection = 0
+                if wanted:
+                    for index, endpoint in enumerate(items):
+                        if endpoint.get("id") == wanted:
+                            selection = index + 1
+                            break
+                self.device.SetSelection(selection)
+
+            def _paint_schedule_button(self) -> None:
+                editing = getattr(self, "_editing_index", None) is not None
+                label = "Aggiorna programmazione" if editing else "Programma"
+                if self.btn_schedule.GetLabel() != label:
+                    self.btn_schedule.SetLabel(label)
+                    try:
+                        self.btn_schedule.GetParent().Layout()
+                    except Exception:
+                        pass
+                if self.btn_schedule.GetName() != label:
+                    self.btn_schedule.SetName(label)
+
+            def _edit_schedule(self, _event=None) -> None:
+                if self._recording or self._paused:
+                    self._say(MSG_ALREADY)
+                    return
+                index = self._schedule_index()
+                if index is None:
+                    self._say(MSG_NEED_EDIT)
+                    return
+                item = self._schedules[index]
+                self._editing_index = index
+                self._paint_schedule_button()
+                self._fill_when(item)
+                self._fill_device(item)
+                self._fill_format_name_folder(item)
+                self._refresh_end_preview()
+                self._say(MSG_EDIT.format(label=schedule_label(item)))
+                try:
+                    self.date_d.SetFocus()
+                except Exception:
+                    pass
 
             def _drop_schedule(self, _event=None) -> None:
                 if not self._schedules:
@@ -3256,6 +3672,7 @@ class _RecordDialog:
                 if index < 0 or index >= len(self._schedules):
                     index = 0
                 item = self._schedules.pop(index)
+                self._editing_index = None
                 self._refresh_schedules()
                 self._persist_schedules()
                 if self._active_schedule is item and not self._recording:
@@ -3275,6 +3692,7 @@ class _RecordDialog:
                 if not self._schedule_on and not self._schedules:
                     self._say(MSG_SCHEDULE_NONE)
                     return
+                self._editing_index = None
                 self._schedules = []
                 self._refresh_schedules()
                 self._persist_schedules()
@@ -3317,12 +3735,23 @@ class _RecordDialog:
                     self._say(MSG_SCHEDULE_MISSED)
                     self._retire_active_schedule()
                     return
+                if (
+                    (self._recording or self._paused or self._held or self._has_take())
+                    and self._schedule_start
+                    and now >= self._schedule_start
+                ):
+                    self._say(MSG_SCHEDULE_SKIP_BUSY)
+                    self._retire_active_schedule()
+                    return
                 if not self._recording and self._schedule_start and now >= self._schedule_start:
                     self._begin_scheduled()
 
             def _begin_scheduled(self) -> None:
                 if (
                     self._recording
+                    or self._paused
+                    or self._held
+                    or self._has_take()
                     or self._scheduled_take
                     or getattr(self, "_dialog_busy", False)
                     or self._saving
@@ -3330,6 +3759,9 @@ class _RecordDialog:
                 ):
                     return
                 if self._schedule_end and datetime.now() >= self._schedule_end:
+                    return
+                if not claim_schedule_owner():
+                    self._say(MSG_SCHEDULE_OTHER)
                     return
                 item = self._active_schedule or {}
                 if item.get("source") == "hear":
@@ -3432,9 +3864,6 @@ class _RecordDialog:
             def _record(self, _event=None, scheduled: bool = False) -> None:
                 if self._recording:
                     self._say(MSG_ALREADY)
-                    return
-                if self._schedule_on and not scheduled:
-                    self._say(MSG_SCHEDULED_BUSY)
                     return
                 if not scheduled and not self._disk_ok(300):
                     return
@@ -3644,13 +4073,12 @@ class _RecordDialog:
                     name = rtad_chat.free_save_name(folder, name)
                 except Exception:
                     pass
-                dialog = wx.FileDialog(
+                dialog = open_save_dialog(
                     self,
                     "Salva la registrazione",
-                    defaultDir=folder,
-                    defaultFile=name,
-                    wildcard=f"{self._choice_text(self.format, 'MP3')}|*{ext}|Tutti i file|*.*",
-                    style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
+                    folder,
+                    name,
+                    f"{self._choice_text(self.format, 'MP3')}|*{ext}|Tutti i file|*.*",
                 )
                 self._save_dialog_open = True
                 try:
@@ -3889,6 +4317,10 @@ class _RecordDialog:
                 clock = format_clock(self._seconds())
                 if self._saving or self._finishing:
                     return self._phrase or MSG_SAVING
+                if getattr(self, "_editing_index", None) is not None and self._phrase:
+                    return self._phrase
+                if getattr(self, "_hold_result_phrase", False) and self._phrase:
+                    return self._phrase
                 if self._schedule_on and not self._recording:
                     return self._schedule_phrase()
                 if self._recording and self._paused:
@@ -3949,6 +4381,25 @@ class _RecordDialog:
                 if control and code in (ord("T"), ord("t")):
                     self._say("Il registratore è già aperto.")
                     return
+                if (
+                    code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
+                    and not alt
+                    and not control
+                    and not event.ShiftDown()
+                ):
+                    focus = wx.Window.FindFocus()
+                    if focus is self.btn_edit or focus is self.schedules:
+                        self._edit_schedule()
+                        return
+                    if focus is self.btn_schedule:
+                        self._arm_schedule()
+                        return
+                    if focus is self.btn_drop:
+                        self._drop_schedule()
+                        return
+                    if focus is self.btn_unschedule:
+                        self._cancel_schedule()
+                        return
                 if not alt and not control and code in (ord("S"), ord("s")):
                     focus = wx.Window.FindFocus()
                     if focus not in (self.name, self.folder):
@@ -3966,6 +4417,9 @@ class _RecordDialog:
                         return
                     if focus is self.btn_drop:
                         self._drop_schedule()
+                        return
+                    if focus is self.btn_edit:
+                        self._edit_schedule()
                         return
                     if focus is self.btn_unschedule:
                         self._cancel_schedule()

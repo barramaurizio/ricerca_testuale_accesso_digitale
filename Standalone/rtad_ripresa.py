@@ -1771,6 +1771,15 @@ def _frame_phrase(info: dict) -> str:
     return stated
 
 
+def framing_phrase(info: dict) -> str:
+    """Frase dell'inquadratura. Stessa della fotocamera."""
+    phrase = _frame_phrase(info or {})
+    if phrase:
+        return phrase
+    verdict = str((info or {}).get("verdict") or "").strip()
+    return verdict or "Ancora niente da dire. Un attimo."
+
+
 def report_text(info: dict) -> str:
     if not info:
         return MSG_READ_FAIL

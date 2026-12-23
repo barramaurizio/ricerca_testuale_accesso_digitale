@@ -10,6 +10,7 @@ Alt+P legge lo stato: premuto due volte di seguito lo copia.
 """
 from __future__ import annotations
 
+import ctypes
 import os
 import time
 
@@ -1558,7 +1559,79 @@ class RTADFileDialog(_PickerBase):
         self.GetSizer().Add(panel, 1, wx.EXPAND)
         start = safe_start_dir(defaultDir)
         self._go(start, speak_error=False)
-        wx.CallAfter(self._focus_start)
+        if self._save:
+            self._save_name_landed = False
+            self.Bind(wx.EVT_SHOW, self._on_save_shown)
+            self.Bind(wx.EVT_ACTIVATE, self._on_save_activate)
+            wx.CallAfter(self._focus_save_name)
+            wx.CallLater(200, self._focus_save_name)
+            wx.CallLater(500, self._focus_save_name)
+            wx.CallLater(900, self._focus_save_name)
+        else:
+            wx.CallAfter(self._focus_start)
+
+    def _on_save_shown(self, event):
+        if event is not None:
+            event.Skip()
+        try:
+            shown = event is None or event.IsShown()
+        except Exception:
+            shown = True
+        if self._save and shown:
+            wx.CallAfter(self._focus_save_name)
+
+    def _on_save_activate(self, event):
+        if event is not None:
+            event.Skip()
+        try:
+            active = event is None or event.GetActive()
+        except Exception:
+            active = True
+        if self._save and active:
+            wx.CallAfter(self._focus_save_name)
+
+    def _focus_save_name(self):
+        if not self._save or self.txt_name is None:
+            return
+        try:
+            if not self.IsShown():
+                return
+        except Exception:
+            return
+        try:
+            self.Raise()
+        except Exception:
+            pass
+        try:
+            hwnd = int(self.GetHandle() or 0)
+        except Exception:
+            hwnd = 0
+        if hwnd:
+            try:
+                ctypes.windll.user32.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
+        focus = None
+        try:
+            focus = wx.Window.FindFocus()
+        except Exception:
+            focus = None
+        already_inside = False
+        try:
+            already_inside = focus is not None and focus.GetTopLevelParent() is self
+        except Exception:
+            already_inside = False
+        if getattr(self, "_save_name_landed", False):
+            if already_inside:
+                return
+        self._refocus(self.txt_name)
+        self._save_name_landed = True
+        if focus is not self.txt_name:
+            try:
+                self.txt_name.SelectAll()
+            except Exception:
+                pass
+        self._speak_start_field()
 
     def _fields_before_buttons(self, panel, vbox):
         name_row = wx.BoxSizer(wx.HORIZONTAL)

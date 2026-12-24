@@ -397,5 +397,50 @@ class CloseHookTests(unittest.TestCase):
             self.assertIn("self.Close()", text)
 
 
+class SaveAnnounceTests(unittest.TestCase):
+    def test_save_phrase_stays_after_close(self):
+        root = os.path.join(os.path.dirname(__file__), "..")
+        paths = [
+            os.path.join(root, "Standalone", "rtad_textedit.py"),
+            os.path.join(
+                root,
+                "addon",
+                "globalPlugins",
+                "ricerca_testuale",
+                "lib",
+                "rtad_textedit.py",
+            ),
+        ]
+        for path in paths:
+            with open(path, "r", encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn('bits = [f"Testo salvato in {self.path}."]', text)
+            self.assertIn("self._announce_save(", text)
+            self.assertIn('self.status.SetName("Esito salvataggio")', text)
+            self.assertIn("wx.CallLater(400, later)", text)
+            self.assertIn("self._show_saved_elsewhere()", text)
+            self.assertIn("DELAY_SAVE_VOICE = False", text)
+        with open(
+            os.path.join(root, "Standalone", "app_gui.py"),
+            "r",
+            encoding="utf-8",
+        ) as handle:
+            sa = handle.read()
+        self.assertIn("rtad_textedit.DELAY_SAVE_VOICE = True", sa)
+        with open(
+            os.path.join(
+                root,
+                "addon",
+                "globalPlugins",
+                "ricerca_testuale",
+                "__init__.py",
+            ),
+            "r",
+            encoding="utf-8",
+        ) as handle:
+            addon = handle.read()
+        self.assertNotIn("DELAY_SAVE_VOICE = True", addon)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.36)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.37)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,11 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.37
+
+- Dopo un riavvio di Windows, o se la schermata di accesso è ancora davanti, il registratore audio e il registratore video aspettano il PIN. Prima si inserisce il PIN, con la tastiera. Chi vede: il PIN si può inserire anche con il mouse, sulla schermata di Windows. Poi, se ci sono programmazioni in attesa, il registratore si apre come oggi. Se l'ora arriva mentre il PC è bloccato, il registratore aspetta lo sblocco. Vale per la Standalone e per l'Add-on.
+- Nell'editor, se il testo è cambiato e premi Esc, Invio su Salva e chiudi, o un clic, scrive il file. A schermo, subito: «Testo salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Se l'editor si chiude, la stessa frase resta sulla finestra principale. Vale anche per Ctrl+S e per Invio su Salva, o un clic. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.36
 
@@ -574,6 +579,11 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.37
+
+- After a Windows restart, or if the sign-in screen is still in front, the audio recorder and the video recorder wait for the PIN. First you enter the PIN, with the keyboard. If you see: the PIN can also be entered with the mouse, on the Windows screen. Then, if there are waiting schedules, the recorder opens as today. If the time arrives while the PC is locked, the recorder waits for the unlock. Standalone and Add-on.
+- In the editor, if the text has changed and you press Esc, Enter on Salva e chiudi, or a click, writes the file. On screen, at once: «Testo salvato in …», with the full path. In the Standalone the voice starts after four tenths of a second. If the editor closes, the same sentence stays on the main window. This also applies to Ctrl+S and to Enter on Salva, or a click. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.36
 

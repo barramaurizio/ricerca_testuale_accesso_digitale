@@ -1118,6 +1118,70 @@ def schedule_preopen_due(start, now=None) -> bool:
     return (start - now).total_seconds() <= SCHEDULE_PREOPEN_SEC
 
 
+_SESSION_READY_WAITERS = []
+_SESSION_READY_LATER = {"later": None}
+
+
+def session_desktop_ready() -> bool:
+    """Vero dopo il PIN: la schermata di blocco non è più davanti."""
+    if os.name != "nt":
+        return True
+    try:
+        user32 = ctypes.windll.user32
+        desktop = user32.OpenInputDesktop(0, False, 0x0001)
+        if not desktop:
+            return False
+        try:
+            name = ctypes.create_unicode_buffer(256)
+            needed = ctypes.c_ulong(0)
+            ok = user32.GetUserObjectInformationW(
+                desktop, 2, name, ctypes.sizeof(name), ctypes.byref(needed)
+            )
+            if not ok:
+                return False
+            return (name.value or "").strip().lower() == "default"
+        finally:
+            user32.CloseDesktop(desktop)
+    except Exception:
+        return False
+
+
+def call_when_session_ready(callback) -> None:
+    """Aspetta lo sblocco, poi richiama. Sulla schermata di blocco non apre niente."""
+    if callback is None:
+        return
+    if session_desktop_ready():
+        callback()
+        return
+    _SESSION_READY_WAITERS.append(callback)
+    _arm_session_ready_wait()
+
+
+def _arm_session_ready_wait() -> None:
+    if _SESSION_READY_LATER.get("later") is not None:
+        return
+    try:
+        import wx
+
+        _SESSION_READY_LATER["later"] = wx.CallLater(700, _session_ready_tick)
+    except Exception:
+        _SESSION_READY_LATER["later"] = None
+
+
+def _session_ready_tick() -> None:
+    _SESSION_READY_LATER["later"] = None
+    if not session_desktop_ready():
+        _arm_session_ready_wait()
+        return
+    waiters = list(_SESSION_READY_WAITERS)
+    _SESSION_READY_WAITERS[:] = []
+    for callback in waiters:
+        try:
+            callback()
+        except Exception:
+            pass
+
+
 def settle_schedules(items, now=None) -> list:
     """Toglie quelle già finite. Ogni giorno passa al prossimo giorno utile."""
     now = now or datetime.now()
@@ -1250,6 +1314,9 @@ def _watch_tick() -> None:
     now = datetime.now()
     start = items[0].get("start")
     if schedule_preopen_due(start, now):
+        if not session_desktop_ready():
+            _arm_watch()
+            return
         if not claim_schedule_owner():
             _arm_watch()
             return
@@ -2372,6 +2439,13 @@ def force_close_dialogs() -> None:
 def resume_pending(parent, speaker, config_dir="", on_saved=None, open_player=None, delay_save_voice=False):
     """Alla riapertura: se ci sono programmazioni in attesa, riapre il registratore."""
     if not load_schedules():
+        return None
+    if not session_desktop_ready():
+        call_when_session_ready(
+            lambda: resume_pending(
+                parent, speaker, config_dir, on_saved, open_player, delay_save_voice
+            )
+        )
         return None
     if not claim_schedule_owner():
         if speaker:

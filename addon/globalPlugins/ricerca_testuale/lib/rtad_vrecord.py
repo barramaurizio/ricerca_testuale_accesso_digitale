@@ -1903,6 +1903,9 @@ def _watch_tick() -> None:
     now = datetime.now()
     start = items[0].get("start")
     if rec.schedule_preopen_due(start, now):
+        if not rec.session_desktop_ready():
+            _arm_watch()
+            return
         if not rec.claim_schedule_owner():
             _arm_watch()
             return
@@ -1953,6 +1956,13 @@ def force_close_dialogs() -> None:
 
 def resume_pending(parent, speaker, config_dir="", on_saved=None, open_player=None, delay_save_voice=False):
     if not load_schedules():
+        return None
+    if not rec.session_desktop_ready():
+        rec.call_when_session_ready(
+            lambda: resume_pending(
+                parent, speaker, config_dir, on_saved, open_player, delay_save_voice
+            )
+        )
         return None
     if not rec.claim_schedule_owner():
         if speaker:

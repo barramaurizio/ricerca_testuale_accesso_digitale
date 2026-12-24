@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F24C28D-4D3A-421A-93B4-855584C1C400}}
 AppName=Ricerca Testuale Accesso Digitale
-AppVersion=2.0.36
+AppVersion=2.0.37
 AppPublisher=Maurizio Barra (Accesso Digitale)
 AppPublisherURL=https://paypal.me/AccessoDigitale
 AppSupportURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
@@ -9,7 +9,7 @@ AppUpdatesURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
 DefaultDirName={autopf}\Ricerca Testuale Accesso Digitale
 DefaultGroupName=Ricerca Testuale Accesso Digitale
 DisableProgramGroupPage=yes
-OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.36
+OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.37
 OutputDir=InstallerOutput
 Compression=lzma
 SolidCompression=yes
@@ -805,10 +805,6 @@ Root: HKCU; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; V
 Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".md"; ValueData: "RTAD.Text"
 Root: HKCU; Subkey: "Software\Classes\.ini\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ini"; ValueData: "RTAD.Text"
-Root: HKCU; Subkey: "Software\Classes\.cmd\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cmd"; ValueData: "RTAD.Text"
-Root: HKCU; Subkey: "Software\Classes\.bat\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bat"; ValueData: "RTAD.Text"
 Root: HKCU; Subkey: "Software\Classes\.ps1\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ps1"; ValueData: "RTAD.Text"
 Root: HKCU; Subkey: "Software\Classes\.json\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
@@ -938,6 +934,19 @@ begin
   end;
 end;
 
+procedure RTADDropRunFileAssociations;
+begin
+  { .bat e .cmd si eseguono. RTAD in Apri con faceva chiedere l'app e il doppio clic non partiva. }
+  if RegValueExists(HKCU, 'Software\Classes\.bat\OpenWithProgids', 'RTAD.Text') then
+    RegDeleteValue(HKCU, 'Software\Classes\.bat\OpenWithProgids', 'RTAD.Text');
+  if RegValueExists(HKCU, 'Software\Classes\.cmd\OpenWithProgids', 'RTAD.Text') then
+    RegDeleteValue(HKCU, 'Software\Classes\.cmd\OpenWithProgids', 'RTAD.Text');
+  if RegValueExists(HKCU, 'Software\RTAD\Capabilities\FileAssociations', '.bat') then
+    RegDeleteValue(HKCU, 'Software\RTAD\Capabilities\FileAssociations', '.bat');
+  if RegValueExists(HKCU, 'Software\RTAD\Capabilities\FileAssociations', '.cmd') then
+    RegDeleteValue(HKCU, 'Software\RTAD\Capabilities\FileAssociations', '.cmd');
+end;
+
 procedure RTADDropOldDefaultNames;
 begin
   { Dalla 2.0.36 c'e un solo RTAD. Le quattro voci di prima si tolgono anche in aggiornamento. }
@@ -959,6 +968,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     RTADDropOldDefaultNames;
+    RTADDropRunFileAssociations;
     RTADRegisterOpenWith;
   end;
 end;
@@ -966,7 +976,10 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
+  begin
+    RTADDropRunFileAssociations;
     RTADUnregisterOpenWith;
+  end;
 end;
 
 [Run]

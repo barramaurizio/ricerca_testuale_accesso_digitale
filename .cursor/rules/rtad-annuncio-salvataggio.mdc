@@ -20,3 +20,5 @@ Nell'Add-on `rtad_speak` aspetta già quattro decimi. Non si aggiunge un secondo
 ## Esempio del buco
 
 Salva testo nel lettore PDF, dopo Leggi le parole, diceva solo il nome del file e solo a voce. Nella Standalone partiva subito e il pulsante Salva testo la copriva. La riga «Testo salvato in …» con il percorso, e la voce dopo quattro decimi, è la 2.0.31.
+
+Nell'editor, Esc poi Salva e chiudi scriveva il file e chiudeva la finestra. La frase stava sullo Stato dell'editor, che spariva, e la voce partiva subito. Il 24/12/2026, `J:\Juve\Senza nome.txt` alle 17:13: NVDA non ha detto il percorso. Nella 2.0.37 la frase resta a schermo, anche sulla finestra principale se l'editor si chiude, e nella Standalone la voce aspetta quattro decimi.

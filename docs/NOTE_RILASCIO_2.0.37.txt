@@ -1,0 +1,89 @@
+🌟 Novità della Versione 2.0.37
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.37
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.37
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Dopo un riavvio di Windows, o se la schermata di accesso è ancora davanti, il registratore audio e il registratore video aspettano il PIN. Prima si inserisce il PIN, con la tastiera. Chi vede: il PIN si può inserire anche con il mouse, sulla schermata di Windows. Poi, se ci sono programmazioni in attesa, il registratore si apre come oggi. Se l'ora arriva mentre il PC è bloccato, il registratore aspetta lo sblocco. Vale per la Standalone e per l'Add-on.
+- Nell'editor, se il testo è cambiato e premi Esc, Invio su Salva e chiudi, o un clic, scrive il file. A schermo, subito: «Testo salvato in …», con tutto il percorso. Nella Standalone la voce parte dopo quattro decimi di secondo. Se l'editor si chiude, la stessa frase resta sulla finestra principale. Vale anche per Ctrl+S e per Invio su Salva, o un clic. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.3. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- After a Windows restart, or if the sign-in screen is still in front, the audio recorder and the video recorder wait for the PIN. First you enter the PIN, with the keyboard. If you see: the PIN can also be entered with the mouse, on the Windows screen. Then, if there are waiting schedules, the recorder opens as today. If the time arrives while the PC is locked, the recorder waits for the unlock. Standalone and Add-on.
+- In the editor, if the text has changed and you press Esc, Enter on Salva e chiudi, or a click, writes the file. On screen, at once: «Testo salvato in …», with the full path. In the Standalone the voice starts after four tenths of a second. If the editor closes, the same sentence stays on the main window. This also applies to Ctrl+S and to Enter on Salva, or a click. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.3. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.37.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.37
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.37
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.37.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.37.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Dopo un riavvio, il registratore audio e il registratore video aspettano il PIN. Nell'editor, dopo Salva e chiudi, si sente e si legge «Testo salvato in …», con tutto il percorso.
+
+Summary EN:
+After a restart, the audio recorder and the video recorder wait for the PIN. In the editor, after Salva e chiudi, you hear and read «Testo salvato in …», with the full path.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.37/ricerca_testuale_accesso_digitale-2.0.37.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.37
+
+Description:
+Dopo un riavvio, o se la schermata di accesso è ancora davanti, il registratore audio e il registratore video aspettano il PIN. Prima si entra in Windows, poi il registratore si apre come oggi. Nell'editor, dopo Esc e Salva e chiudi, a schermo e a voce: «Testo salvato in …», con tutto il percorso.

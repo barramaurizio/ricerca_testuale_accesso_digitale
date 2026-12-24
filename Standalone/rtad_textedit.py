@@ -29,6 +29,10 @@ from xml.sax.saxutils import escape
 
 import wx
 
+# Nella Standalone la voce del salvataggio aspetta quattro decimi.
+# Nell'Add-on rtad_speak aspetta già: non si aggiunge un secondo attimo.
+DELAY_SAVE_VOICE = False
+
 try:
     import rtad_reading_mark as reading_marks
 except Exception:
@@ -897,6 +901,8 @@ class TextEditorFrame(wx.Frame):
         self._mark_rows = []
         self.lst_marks = None
         self._draft = {"resume_id": "", "items": []}
+        self._last_saved_phrase = ""
+        self._save_say_token = 0
         panel = wx.Panel(self)
         vbox = wx.BoxSizer(wx.VERTICAL)
         hint = wx.StaticText(panel, label=HINT)
@@ -1087,6 +1093,65 @@ class TextEditorFrame(wx.Frame):
             self.speaker(phrase)
         except Exception:
             pass
+
+    def _announce_save(self, phrase: str) -> None:
+        """A schermo subito, con tutto il percorso. Nella Standalone la voce dopo quattro decimi."""
+        phrase = (phrase or "").strip()
+        if not phrase:
+            return
+        self._last_saved_phrase = phrase
+        try:
+            self.status.SetLabel(phrase)
+            self.status.SetName("Esito salvataggio")
+            self.status.Wrap(1080)
+        except Exception:
+            pass
+        speaker = self.speaker
+        if DELAY_SAVE_VOICE:
+            token = int(self._save_say_token or 0) + 1
+            self._save_say_token = token
+
+            def later(expected=token, text=phrase, say=speaker, holder=self):
+                try:
+                    current = getattr(holder, "_save_say_token", expected)
+                except Exception:
+                    current = expected
+                if current != expected:
+                    return
+                try:
+                    say(text)
+                except Exception:
+                    pass
+
+            wx.CallLater(400, later)
+            return
+        try:
+            speaker(phrase)
+        except Exception:
+            pass
+
+    def _show_saved_elsewhere(self) -> None:
+        """Se l'editor si chiude, la frase resta sulla finestra che rimane aperta."""
+        phrase = (self._last_saved_phrase or "").strip()
+        if not phrase:
+            return
+        try:
+            windows = list(wx.GetTopLevelWindows())
+        except Exception:
+            return
+        for window in windows:
+            if window is self:
+                continue
+            field = getattr(window, "txt_status_progress", None)
+            if field is None:
+                continue
+            try:
+                field.SetValue(phrase)
+            except Exception:
+                try:
+                    field.SetLabel(phrase)
+                except Exception:
+                    pass
 
     def _status_text(self) -> str:
         try:
@@ -1857,7 +1922,7 @@ class TextEditorFrame(wx.Frame):
             remember_folder(self.path)
         self.SetTitle(f"Editor di testo — {os.path.basename(self.path)}")
         self.txt_name.SetValue(os.path.basename(self.path))
-        bits = [f"Salvato in {self.path}."]
+        bits = [f"Testo salvato in {self.path}."]
         if office:
             if office_note:
                 bits.append(office_note)
@@ -1877,7 +1942,7 @@ class TextEditorFrame(wx.Frame):
             bits.append(
                 f"I punti di lettura segnati prima sono su questo file. Sono {kept}."
             )
-        self._say(" ".join(bits))
+        self._announce_save(" ".join(bits))
         return True
 
     def _keep_marks(self, path: str, previous: str) -> int:
@@ -2175,6 +2240,7 @@ class TextEditorFrame(wx.Frame):
                 if not self.on_save():
                     event.Veto()
                     return
+                self._show_saved_elsewhere()
         event.Skip()
 
 
@@ -2281,6 +2347,7 @@ def confirm_quit() -> bool:
             if not frame.on_save():
                 _bring_editor(frame, focus_text=False)
                 return False
+            frame._show_saved_elsewhere()
         else:
             try:
                 frame._saved = frame.text.GetValue()

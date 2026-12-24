@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.35)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.36)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,14 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.36
+
+- Dopo l'installazione del Setup, in Windows, tra i programmi predefiniti, compare un solo RTAD: Ricerca Testuale Accesso Digitale. Prima c'erano quattro voci: RTAD Riproduttore, RTAD PDF, RTAD Testo e RTAD Documenti. Il solo RTAD tiene audio, video, PDF, testi, documenti Word, RTF, ODT e .xlsx, e anche EPUB, pagine HTML e immagini. Ogni tipo continua ad aprirsi come oggi: un audio o un video nel riproduttore, un PDF o un documento nel lettore, un testo semplice nell'editor, un'immagine in Tutto sull'immagine. Apri con e la finestra «Come vuoi aprire questo file?» mostrano Ricerca Testuale Accesso Digitale: puoi scegliere Sempre o Solo una volta. Da Strumenti, Imposta riproduttore predefinito in Windows, oppure Imposta RTAD predefinito per i PDF, oppure Imposta RTAD predefinito per i testi e i documenti: Invio sulla voce, o un clic, apre le impostazioni di Windows sulle app predefinite. Portable e Add-on non registrano le associazioni di Windows.
+- Nella Standalone installata, il Registratore video sta negli stessi posti dove c'è già quello audio. Invia a ha Registratore video RTAD: Invio sulla voce, o un clic, apre il Registratore video. In Esplora file, sul vuoto del desktop o di una cartella, e sul tasto destro di una cartella: Registra video con RTAD. Invio sulla voce, o un clic, apre il Registratore video. Il registratore audio resta: Invia a Registratore RTAD, e Registra con RTAD. Il disco non ha queste voci. Portable e Add-on: niente menu di Esplora file automatico.
+- All'apertura, se ci sono programmazioni in attesa e l'altro RTAD era già aperto, a schermo e a voce: «All'apertura, le programmazioni le segue l'altro RTAD, che era già aperto.» Se all'ora detta questo RTAD non le segue perché l'altro le ha già prese, resta la stessa frase. Vale per la Standalone e per l'Add-on.
+- Se lo scarico di un video da YouTube, o da un altro sito, dice «Download non riuscito», Spazio sulla casella «Usa il login del browser», o un clic, la accende, poi si riprova. All'avvio, Invio o un clic su «Autorizza». Succede più spesso su YouTube, meno sugli altri siti. I cookie restano sul tuo PC. Vale per la Standalone e per l'Add-on.
+- Se mentre scarichi un video scarichi anche un'immagine, o fai due lavori insieme, e una delle due finestre sembra non disponibile, Alt+Tab passa da una all'altra e ciascuna torna fruibile. Chi vede: un clic su ciascuna delle due finestre, o sulla sua icona nella barra di Windows. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.35
 
@@ -566,6 +574,14 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.36
+
+- After the Setup installation, in Windows, among the default programs, there is one RTAD: Ricerca Testuale Accesso Digitale. Before there were four entries: RTAD Riproduttore, RTAD PDF, RTAD Testo and RTAD Documenti. The one RTAD holds audio, video, PDF, texts, Word, RTF, ODT documents and .xlsx, and also EPUB, HTML pages and images. Each type still opens as today: an audio or a video in the player, a PDF or a document in the reader, a plain text in the editor, an image in Tutto sull'immagine. Open with and the window «Come vuoi aprire questo file?» show Ricerca Testuale Accesso Digitale: you can choose Sempre or Solo una volta. From Strumenti, Imposta riproduttore predefinito in Windows, or Imposta RTAD predefinito per i PDF, or Imposta RTAD predefinito per i testi e i documenti: Enter on the item, or a click, opens the Windows default apps settings. Portable and Add-on do not register Windows associations.
+- In the installed Standalone, the video recorder is in the same places where the audio recorder already is. Send to has Registratore video RTAD: Enter on the item, or a click, opens the video recorder. In File Explorer, on empty desktop or folder space, and on the right click of a folder: Registra video con RTAD. Enter on the item, or a click, opens the video recorder. The audio recorder stays: Send to Registratore RTAD, and Registra con RTAD. The drive does not have these items. Portable and Add-on: no automatic File Explorer menu.
+- When RTAD opens, if there are waiting schedules and the other RTAD was already open, on screen and by voice: «All'apertura, le programmazioni le segue l'altro RTAD, che era già aperto.» If at the set time this RTAD does not follow them because the other has already taken them, the same sentence stays. Standalone and Add-on.
+- If the download of a video from YouTube, or from another site, says «Download non riuscito», Space on the checkbox «Usa il login del browser», or a click, turns it on, then you try again. At the start, Enter or a click on «Autorizza». It happens more often on YouTube, less on other sites. The cookies stay on your PC. Standalone and Add-on.
+- If while you download a video you also download an image, or you do two jobs together, and one of the two windows seems unavailable, Alt+Tab moves from one to the other and each one becomes usable again. If you see: a click on each of the two windows, or on its icon in the Windows taskbar. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.35
 

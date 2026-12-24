@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F24C28D-4D3A-421A-93B4-855584C1C400}}
 AppName=Ricerca Testuale Accesso Digitale
-AppVersion=2.0.35
+AppVersion=2.0.36
 AppPublisher=Maurizio Barra (Accesso Digitale)
 AppPublisherURL=https://paypal.me/AccessoDigitale
 AppSupportURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
@@ -9,7 +9,7 @@ AppUpdatesURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
 DefaultDirName={autopf}\Ricerca Testuale Accesso Digitale
 DefaultGroupName=Ricerca Testuale Accesso Digitale
 DisableProgramGroupPage=yes
-OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.35
+OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.36
 OutputDir=InstallerOutput
 Compression=lzma
 SolidCompression=yes
@@ -39,6 +39,7 @@ Name: "{userappdata}\Microsoft\Windows\SendTo\Scrivi nel PDF RTAD"; Filename: "{
 Name: "{userappdata}\Microsoft\Windows\SendTo\Mano sulla foto o video RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--hand"
 Name: "{userappdata}\Microsoft\Windows\SendTo\Fotocamera RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--camera"
 Name: "{userappdata}\Microsoft\Windows\SendTo\Registratore RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--record"
+Name: "{userappdata}\Microsoft\Windows\SendTo\Registratore video RTAD"; Filename: "{app}\Ricerca Testuale Accesso Digitale.exe"; Parameters: "--vrecord"
 
 [Registry]
 ; --- INTEGRAZIONE CARTELLE ---
@@ -51,12 +52,19 @@ Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestuale
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleRecord"; ValueType: string; ValueData: "Registra con RTAD (Accesso Digitale)"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleRecord"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleRecord\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --record"
+; Sfondo del desktop e di una cartella: apre il registratore video.
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleVRecord"; ValueType: string; ValueData: "Registra video con RTAD (Accesso Digitale)"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleVRecord"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\RicercaTestualeAccessoDigitaleVRecord\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --vrecord"
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitale"; ValueType: string; ValueData: "Cerca con Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitale"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitale\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleRecord"; ValueType: string; ValueData: "Registra con RTAD (Accesso Digitale)"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleRecord"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleRecord\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --record"
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleVRecord"; ValueType: string; ValueData: "Registra video con RTAD (Accesso Digitale)"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleVRecord"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleVRecord\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --vrecord"
 ; Batch immagini cartella (1.6.6)
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleBatch"; ValueType: string; ValueData: "Analizza immagini di questa cartella (Accesso Digitale)"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\RicercaTestualeAccessoDigitaleBatch"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
@@ -710,77 +718,142 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\RicercaT
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\RicercaTestualeAccessoDigitaleMedia\shell\09gemini\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --ask-gemini ""%1"""
 
 
-; --- RIPRODUTTORE: ProgID per Apri con / Sempre o Solo una volta (solo audio-video) ---
-; Il comando Applications generale (documenti/immagini) resta senza --play, nel [Code].
-Root: HKCU; Subkey: "Software\Classes\RTAD.AudioVideo"; ValueType: string; ValueData: "Riproduttore RTAD (Accesso Digitale)"; Flags: uninsdeletekey
+; --- UN SOLO RTAD tra i programmi predefiniti (2.0.36). I ProgID restano: ogni tipo si apre come oggi. ---
+; Il comando Applications generale resta nella sezione Code, per Apri con sui tipi senza ProgID.
+Root: HKCU; Subkey: "Software\Classes\RTAD.AudioVideo"; ValueType: string; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\RTAD.AudioVideo\DefaultIcon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"",0"
 Root: HKCU; Subkey: "Software\Classes\RTAD.AudioVideo\shell\open"; ValueType: string; ValueData: "Riproduci con RTAD"
 Root: HKCU; Subkey: "Software\Classes\RTAD.AudioVideo\shell\open\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --play ""%1"""
-Root: HKCU; Subkey: "Software\RTAD\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Riproduttore RTAD"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\RTAD\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Riproduttore audio e video di Ricerca Testuale Accesso Digitale"
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD Riproduttore"; ValueData: "Software\RTAD\Capabilities"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\.mp3\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp3"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.wav\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wav"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.m4a\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4a"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.flac\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flac"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.ogg\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ogg"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.mp4\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp4"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.mkv\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mkv"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webm"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.avi\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avi"; ValueData: "RTAD.AudioVideo"
-Root: HKCU; Subkey: "Software\Classes\.mov\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mov"; ValueData: "RTAD.AudioVideo"
-
-; --- PDF: ProgID per Apri con / Sempre (solo Installer). Non diventa il predefinito da solo. ---
 Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf"; ValueType: string; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf\DefaultIcon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"",0"
 Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf\shell\open"; ValueType: string; ValueData: "Apri con RTAD"
 Root: HKCU; Subkey: "Software\Classes\RTAD.Pdf\shell\open\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --open-doc ""%1"""
-Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Pdf"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTADPdf\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\RTADPdf\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Lettore PDF di Ricerca Testuale Accesso Digitale"
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD PDF"; ValueData: "Software\RTADPdf\Capabilities"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTADPdf\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "RTAD.Pdf"
-
-; --- TESTO: ProgID per Apri con / Sempre (solo Installer). Non diventa il predefinito da solo. ---
-; Il .txt si apre nell'editor, come il Blocco note.
 Root: HKCU; Subkey: "Software\Classes\RTAD.Text"; ValueType: string; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\RTAD.Text\DefaultIcon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"",0"
 Root: HKCU; Subkey: "Software\Classes\RTAD.Text\shell\open"; ValueType: string; ValueData: "Apri con RTAD"
 Root: HKCU; Subkey: "Software\Classes\RTAD.Text\shell\open\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --edit-text ""%1"""
-Root: HKCU; Subkey: "Software\Classes\.txt\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTADText\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\RTADText\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Editor di testo di Ricerca Testuale Accesso Digitale"
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD Testo"; ValueData: "Software\RTADText\Capabilities"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTADText\Capabilities\FileAssociations"; ValueType: string; ValueName: ".txt"; ValueData: "RTAD.Text"
-
-; --- DOCUMENTI: ProgID. Non diventa il predefinito da solo. ---
-; Word, RTF, DOC e ODT si aprono nell'editor. Il file resta com'è finché non salvi.
-; Al salvataggio i paragrafi si riscrivono. Non è il Word completo. L'operatore integrato viene dopo.
 Root: HKCU; Subkey: "Software\Classes\RTAD.Document"; ValueType: string; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\RTAD.Document\DefaultIcon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"",0"
 Root: HKCU; Subkey: "Software\Classes\RTAD.Document\shell\open"; ValueType: string; ValueData: "Apri con RTAD"
 Root: HKCU; Subkey: "Software\Classes\RTAD.Document\shell\open\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --open-doc ""%1"""
+Root: HKCU; Subkey: "Software\Classes\RTAD.Image"; ValueType: string; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\RTAD.Image\DefaultIcon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\RTAD.Image\shell\open"; ValueType: string; ValueData: "Apri con RTAD"
+Root: HKCU; Subkey: "Software\Classes\RTAD.Image\shell\open\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --image-all ""%1"""
+Root: HKCU; Subkey: "Software\RTAD\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\RTAD\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Audio, video, PDF, testi, documenti e immagini di Ricerca Testuale Accesso Digitale"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD"; ValueData: "Software\RTAD\Capabilities"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.mp3\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp3"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.m4a\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4a"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.m4b\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4b"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.aac\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".aac"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.flac\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flac"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.ogg\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ogg"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.opus\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".opus"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.wav\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wav"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.wma\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wma"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.aif\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".aif"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.aiff\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".aiff"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.mka\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mka"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.mp4\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp4"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.m4v\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4v"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.mkv\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mkv"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.avi\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avi"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.mov\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mov"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.wmv\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wmv"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webm"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.flv\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flv"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.mts\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mts"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.m2ts\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m2ts"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.mpg\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mpg"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.mpeg\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mpeg"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.3gp\OpenWithProgids"; ValueType: string; ValueName: "RTAD.AudioVideo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3gp"; ValueData: "RTAD.AudioVideo"
+Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Pdf"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "RTAD.Pdf"
+Root: HKCU; Subkey: "Software\Classes\.txt\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".txt"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.log\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".log"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.csv\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".csv"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".md"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.ini\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ini"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.cmd\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cmd"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.bat\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bat"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.ps1\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ps1"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.json\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".json"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.xml\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xml"; ValueData: "RTAD.Text"
+Root: HKCU; Subkey: "Software\Classes\.py\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Text"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".py"; ValueData: "RTAD.Text"
 Root: HKCU; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "RTAD.Document"
 Root: HKCU; Subkey: "Software\Classes\.doc\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\.rtf\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".doc"; ValueData: "RTAD.Document"
 Root: HKCU; Subkey: "Software\Classes\.odt\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTADDocument\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Ricerca Testuale Accesso Digitale"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\RTADDocument\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Modifica il testo dei documenti Word, RTF e ODT"
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "RTAD Documenti"; ValueData: "Software\RTADDocument\Capabilities"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\RTADDocument\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "RTAD.Document"
-Root: HKCU; Subkey: "Software\RTADDocument\Capabilities\FileAssociations"; ValueType: string; ValueName: ".doc"; ValueData: "RTAD.Document"
-Root: HKCU; Subkey: "Software\RTADDocument\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rtf"; ValueData: "RTAD.Document"
-Root: HKCU; Subkey: "Software\RTADDocument\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odt"; ValueData: "RTAD.Document"
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".odt"; ValueData: "RTAD.Document"
+Root: HKCU; Subkey: "Software\Classes\.xlsx\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsx"; ValueData: "RTAD.Document"
+Root: HKCU; Subkey: "Software\Classes\.rtf\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rtf"; ValueData: "RTAD.Document"
+Root: HKCU; Subkey: "Software\Classes\.html\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".html"; ValueData: "RTAD.Document"
+Root: HKCU; Subkey: "Software\Classes\.htm\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".htm"; ValueData: "RTAD.Document"
+Root: HKCU; Subkey: "Software\Classes\.epub\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Document"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".epub"; ValueData: "RTAD.Document"
+Root: HKCU; Subkey: "Software\Classes\.jpg\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.jpeg\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.jfif\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jfif"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.png\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".png"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.bmp\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bmp"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.gif\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".gif"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.tif\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tif"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.tiff\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tiff"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.webp\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webp"; ValueData: "RTAD.Image"
+Root: HKCU; Subkey: "Software\Classes\.ico\OpenWithProgids"; ValueType: string; ValueName: "RTAD.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\RTAD\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ico"; ValueData: "RTAD.Image"
+
 
 [Code]
 const
@@ -838,10 +911,13 @@ begin
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\RTAD.Pdf');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\RTAD.Text');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\RTAD.Document');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\RTAD.Image');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTAD');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTADPdf');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTADText');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTADDocument');
+  if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD') then
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD');
   if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD Riproduttore') then
     RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD Riproduttore');
   if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD PDF') then
@@ -862,10 +938,29 @@ begin
   end;
 end;
 
+procedure RTADDropOldDefaultNames;
+begin
+  { Dalla 2.0.36 c'e un solo RTAD. Le quattro voci di prima si tolgono anche in aggiornamento. }
+  if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD Riproduttore') then
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD Riproduttore');
+  if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD PDF') then
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD PDF');
+  if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD Testo') then
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD Testo');
+  if RegValueExists(HKCU, 'Software\RegisteredApplications', 'RTAD Documenti') then
+    RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'RTAD Documenti');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTADPdf');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTADText');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\RTADDocument');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
+  begin
+    RTADDropOldDefaultNames;
     RTADRegisterOpenWith;
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

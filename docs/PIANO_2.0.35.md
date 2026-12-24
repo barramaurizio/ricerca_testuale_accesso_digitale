@@ -1,6 +1,6 @@
 # Piano RTAD 2.0.35
 
-Pubblicata il 23/12/2026. GitHub `v2.0.35` / `app-v2.0.35`, commit `5e8a2a7`. Sulla 2.0.34, pubblicata il 22/12/2026: GitHub `v2.0.34` / `app-v2.0.34`, commit `69eb47e`, DataStore #14118 via #14119 accettato. Piano `docs/PIANO_2.0.34.md`. Non hotfixare la 2.0.34.
+Pubblicata il 23/12/2026. GitHub `v2.0.35` / `app-v2.0.35`, commit `5e8a2a7`, DataStore #14153 via #14154 accettato. Sulla 2.0.34, pubblicata il 22/12/2026: GitHub `v2.0.34` / `app-v2.0.34`, commit `69eb47e`, DataStore #14118 via #14119 accettato. Piano `docs/PIANO_2.0.34.md`. Non hotfixare la 2.0.34.
 
 Una cosa, Standalone e Add-on. La stessa frase a voce e a schermo. Invio e un clic stanno nella stessa frase. Il numero è `2.0.35`.
 

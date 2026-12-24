@@ -156,8 +156,8 @@ OFFICE_HINT = (
 )
 DEFAULT_APPS_MSG = (
     "Apro le impostazioni di Windows per le app predefinite. "
-    "Lì puoi scegliere Ricerca Testuale Accesso Digitale per i testi .txt "
-    "e per i documenti Word e RTF: "
+    "Lì c'è un solo RTAD: Ricerca Testuale Accesso Digitale. "
+    "Puoi sceglierlo per i testi, i documenti Word e RTF e i fogli .xlsx: "
     "Sempre, oppure Solo una volta da Apri con. "
     "Il .txt si modifica qui, come nel Blocco note. "
     "Word, RTF, DOC e ODT si modificano nell'editor. "

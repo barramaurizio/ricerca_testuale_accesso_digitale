@@ -14,6 +14,7 @@ Portable e Add-on non registrano.
 Invio su un file lo apre qui. Un comando si lancia solo con Esegui,
 dopo la conferma: così un .cmd non parte da solo aprendo l'elenco.
 """
+import ctypes
 import json
 import os
 import re
@@ -24,6 +25,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from ctypes import wintypes
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
@@ -224,6 +226,23 @@ def is_runnable(path: str) -> bool:
     return os.path.splitext(path or "")[1].lower() in RUN_EXTS
 
 
+def offer_open_sentence(path: str) -> str:
+    """Stessa frase a voce e a schermo, quando il file entra in elenco."""
+    if is_runnable(path):
+        return (
+            "Apri ora questo file nell'editor? "
+            "Si legge e si può modificare. "
+            "Invio sul file, in elenco, lo apre qui e non lo lancia. "
+            "Poi Invio su Esegui, o un clic, lo lancia dopo la conferma. "
+            "Invio sul pulsante Sì, oppure un clic."
+        )
+    return (
+        "Apri ora questo testo nell'editor? "
+        "Si può scrivere, come nel Blocco note. "
+        "Invio sul pulsante Sì, oppure un clic."
+    )
+
+
 def find_span(body: str, query: str, start: int, backward: bool):
     """(posizione, riparte, è la stessa). -1 se la parola non c'è."""
     body = body or ""
@@ -253,14 +272,97 @@ def find_span(body: str, query: str, start: int, backward: bool):
     return found, True, found + len(needle) == start
 
 
+def _windows_console_exe(name: str) -> str:
+    """Percorso con system32 minuscolo, come il titolo del doppio clic.
+
+    Se si lancia solo cmd.exe, Windows mette SYSTEM32 maiuscolo nel titolo
+    e NVDA fa lo spelling. Il doppio clic usa system32 minuscolo.
+    """
+    root = os.environ.get("WINDIR") or os.environ.get("SystemRoot") or ""
+    if not root:
+        return name
+    if name == "cmd.exe":
+        full = os.path.join(root, "system32", "cmd.exe")
+    elif name == "powershell.exe":
+        full = os.path.join(
+            root, "system32", "WindowsPowerShell", "v1.0", "powershell.exe"
+        )
+    else:
+        return name
+    return full if os.path.isfile(full) else name
+
+
+_CONSOLE_CLASSES = (
+    "CASCADIA_HOSTING_WINDOW_CLASS",
+    "ConsoleWindowClass",
+)
+
+
+def console_windows():
+    """Finestre nere visibili: Terminale di Windows oppure console classica."""
+    user32 = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    def _each(hwnd, _lp):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        cls = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls, 256)
+        if cls.value not in _CONSOLE_CLASSES:
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        buf = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        found.append((int(hwnd), buf.value or ""))
+        return True
+
+    user32.EnumWindows(_each, 0)
+    return found
+
+
+def pick_started_console(before, path: str, now=None):
+    """La finestra appena aperta da Esegui. Prima cerca il percorso nel titolo."""
+    seen = {int(hwnd) for hwnd, _title in (before or [])}
+    windows = console_windows() if now is None else list(now)
+    needle = os.path.normpath(path or "").lower()
+    base = os.path.basename(path or "").lower()
+    for hwnd, title in windows:
+        low = (title or "").lower()
+        if needle and needle in low:
+            return int(hwnd)
+        if base and base in low and int(hwnd) not in seen:
+            return int(hwnd)
+    for hwnd, _title in windows:
+        if int(hwnd) not in seen:
+            return int(hwnd)
+    return 0
+
+
+def front_console(hwnd) -> bool:
+    """Porta davanti la finestra nera, così NVDA la legge."""
+    if not hwnd:
+        return False
+    user32 = ctypes.windll.user32
+    try:
+        user32.ShowWindow(int(hwnd), 9)
+        user32.SetForegroundWindow(int(hwnd))
+    except Exception:
+        return False
+    try:
+        return int(user32.GetForegroundWindow() or 0) == int(hwnd)
+    except Exception:
+        return False
+
+
 def run_command(path: str, python_exe: str) -> list:
     """Argomenti per lanciare il file in una finestra che resta aperta."""
     ext = os.path.splitext(path or "")[1].lower()
     if ext in (".cmd", ".bat"):
-        return ["cmd.exe", "/k", path]
+        return [_windows_console_exe("cmd.exe"), "/k", path]
     if ext == ".ps1":
         return [
-            "powershell.exe",
+            _windows_console_exe("powershell.exe"),
             "-NoExit",
             "-ExecutionPolicy",
             "Bypass",
@@ -1562,6 +1664,7 @@ class TextEditorFrame(wx.Frame):
             )
             return
         flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010)
+        before = console_windows()
         try:
             subprocess.Popen(
                 command,
@@ -1575,6 +1678,15 @@ class TextEditorFrame(wx.Frame):
             f"Eseguo {name}. Resta aperta la finestra, così leggi l'esito. "
             "Invio sul file, in elenco, lo apre qui e non lo lancia."
         )
+        wx.CallLater(400, self._front_run_window, before, self.path, 0)
+
+    def _front_run_window(self, before, path, tries=0):
+        """Nell'Add-on la console resta dietro: NVDA deve arrivare lì."""
+        hwnd = pick_started_console(before, path)
+        if hwnd and front_console(hwnd):
+            return
+        if tries < 8:
+            wx.CallLater(250, self._front_run_window, before, path, tries + 1)
 
     def _ask_run(self, name: str) -> bool:
         phrase = (

@@ -1,4 +1,4 @@
-# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.37)
+# Ricerca Testuale Accesso Digitale / Text Search Accesso Digitale (v2.0.38)
 **Autore / Author:** Maurizio Barra (Accesso Digitale)
 
 ---
@@ -6,6 +6,10 @@
 ## 🇮🇹 Italiano
 
 Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibilità e il recupero rapido di informazioni all'interno del computer. Disponibile sia come **Componente Aggiuntivo (Add-on) per NVDA** sia come **Applicazione Standalone (.exe)**.
+
+### 🌟 Novità della Versione 2.0.38
+
+- Nella Standalone installata, in Esplora file, su un file .bat, .cmd, .ps1 o .py, tasto destro o tasto Applicazioni: Apri con RTAD. Invio sulla voce, o un clic, apre il file nell'editor. Si legge e si può modificare. Il doppio clic su un .bat o un .cmd resta l'esecuzione. Nell'editor, Invio su Esegui, o un clic, lo lancia dopo la conferma. Annulla non lo esegue. L'Installer non mette RTAD in Apri con per i .bat e i .cmd, così il doppio clic continua a partire. Con Ctrl+Alt+V, trascinando il file sulla finestra, o con Sfoglia, il file va in elenco: Invio sul file lo apre nell'editor e non lo lancia. Poi Esegui, dopo la conferma. Portable e Add-on non hanno il menu di Esplora file: da lì si apre da Sfoglia, da Ctrl+Alt+V, o dall'elenco, poi Esegui. Un file .exe non si apre nell'editor. Vale per la Standalone e per l'Add-on.
 
 ### 🌟 Novità della Versione 2.0.37
 
@@ -579,6 +583,10 @@ Uno strumento di ricerca testuale avanzata progettato per facilitare l'accessibi
 - **Filtri tipologici più ricchi:** più estensioni in Immagini, Audio/Video e Documenti (es. m4a, flac, webp, html, md…).
 - **Scorciatoie Alt senza conflitti:** una sola azione per lettera (T/P/N/I/S/K); Avvia con INVIO nel campo testo.
 - Restano le novità 1.5.3 (PDF testo/immagini, Copia/Salva Immagine).
+
+### 🌟 What's New in Version 2.0.38
+
+- In the installed Standalone, in File Explorer, on a .bat, .cmd, .ps1 or .py file, right click or the Applications key: Apri con RTAD. Enter on the item, or a click, opens the file in the editor. You can read it and change it. Double click on a .bat or a .cmd still runs it. In the editor, Enter on Esegui, or a click, starts it after the confirmation. Annulla does not run it. The Installer does not put RTAD in Open with for .bat and .cmd, so double click still starts it. With Ctrl+Alt+V, dragging the file onto the window, or with Sfoglia, the file goes in the list: Enter on the file opens it in the editor and does not start it. Then Esegui, after the confirmation. Portable and Add-on do not have the File Explorer menu: from there you open it from Sfoglia, from Ctrl+Alt+V, or from the list, then Esegui. An .exe file does not open in the editor. Standalone and Add-on.
 
 ### 🌟 What's New in Version 2.0.37
 

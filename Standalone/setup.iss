@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F24C28D-4D3A-421A-93B4-855584C1C400}}
 AppName=Ricerca Testuale Accesso Digitale
-AppVersion=2.0.37
+AppVersion=2.0.38
 AppPublisher=Maurizio Barra (Accesso Digitale)
 AppPublisherURL=https://paypal.me/AccessoDigitale
 AppSupportURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
@@ -9,7 +9,7 @@ AppUpdatesURL=https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
 DefaultDirName={autopf}\Ricerca Testuale Accesso Digitale
 DefaultGroupName=Ricerca Testuale Accesso Digitale
 DisableProgramGroupPage=yes
-OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.37
+OutputBaseFilename=Setup_RicercaTestualeAccessoDigitale_v2.0.38
 OutputDir=InstallerOutput
 Compression=lzma
 SolidCompression=yes
@@ -92,8 +92,23 @@ Root: HKCU; Subkey: "Software\Classes\Drive\shell\RicercaTestualeAccessoDigitale
 ; --- FILE GENERICI (non immagini / non documenti col sottomenù) ---
 Root: HKCU; Subkey: "Software\Classes\*\shell\RicercaTestualeAccessoDigitale"; ValueType: string; ValueData: "Cerca con Accesso Digitale"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\RicercaTestualeAccessoDigitale"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
-Root: HKCU; Subkey: "Software\Classes\*\shell\RicercaTestualeAccessoDigitale"; ValueName: "AppliesTo"; ValueType: string; ValueData: "System.Kind:<>System.Kind#Picture AND System.FileExtension:<>.pdf AND System.FileExtension:<>.docx AND System.FileExtension:<>.xlsx AND System.FileExtension:<>.odt AND System.FileExtension:<>.txt AND System.FileExtension:<>.md AND System.FileExtension:<>.epub AND System.FileExtension:<>.html AND System.FileExtension:<>.htm AND System.FileExtension:<>.rtf AND System.FileExtension:<>.csv AND System.FileExtension:<>.log AND System.FileExtension:<>.mp3 AND System.FileExtension:<>.wav AND System.FileExtension:<>.m4a AND System.FileExtension:<>.flac AND System.FileExtension:<>.ogg AND System.FileExtension:<>.mp4 AND System.FileExtension:<>.mkv AND System.FileExtension:<>.webm AND System.FileExtension:<>.avi AND System.FileExtension:<>.mov"
+Root: HKCU; Subkey: "Software\Classes\*\shell\RicercaTestualeAccessoDigitale"; ValueName: "AppliesTo"; ValueType: string; ValueData: "System.Kind:<>System.Kind#Picture AND System.FileExtension:<>.pdf AND System.FileExtension:<>.docx AND System.FileExtension:<>.xlsx AND System.FileExtension:<>.odt AND System.FileExtension:<>.txt AND System.FileExtension:<>.md AND System.FileExtension:<>.epub AND System.FileExtension:<>.html AND System.FileExtension:<>.htm AND System.FileExtension:<>.rtf AND System.FileExtension:<>.csv AND System.FileExtension:<>.log AND System.FileExtension:<>.mp3 AND System.FileExtension:<>.wav AND System.FileExtension:<>.m4a AND System.FileExtension:<>.flac AND System.FileExtension:<>.ogg AND System.FileExtension:<>.mp4 AND System.FileExtension:<>.mkv AND System.FileExtension:<>.webm AND System.FileExtension:<>.avi AND System.FileExtension:<>.mov AND System.FileExtension:<>.bat AND System.FileExtension:<>.cmd AND System.FileExtension:<>.ps1 AND System.FileExtension:<>.py"
 Root: HKCU; Subkey: "Software\Classes\*\shell\RicercaTestualeAccessoDigitale\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" ""%1"""
+
+; --- COMANDI E SCRIPT: Apri con RTAD (2.0.38). Il doppio clic resta l'esecuzione. ---
+; Non si mette RTAD in Apri con per .bat e .cmd: su Windows 11 il doppio clic smette di partire.
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.bat\shell\RicercaTestualeAccessoDigitaleEdit"; ValueType: string; ValueData: "Apri con RTAD"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.bat\shell\RicercaTestualeAccessoDigitaleEdit"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.bat\shell\RicercaTestualeAccessoDigitaleEdit\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --edit-text ""%1"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.cmd\shell\RicercaTestualeAccessoDigitaleEdit"; ValueType: string; ValueData: "Apri con RTAD"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.cmd\shell\RicercaTestualeAccessoDigitaleEdit"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.cmd\shell\RicercaTestualeAccessoDigitaleEdit\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --edit-text ""%1"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.ps1\shell\RicercaTestualeAccessoDigitaleEdit"; ValueType: string; ValueData: "Apri con RTAD"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.ps1\shell\RicercaTestualeAccessoDigitaleEdit"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.ps1\shell\RicercaTestualeAccessoDigitaleEdit\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --edit-text ""%1"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.py\shell\RicercaTestualeAccessoDigitaleEdit"; ValueType: string; ValueData: "Apri con RTAD"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.py\shell\RicercaTestualeAccessoDigitaleEdit"; ValueName: "Icon"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.py\shell\RicercaTestualeAccessoDigitaleEdit\command"; ValueType: string; ValueData: """{app}\Ricerca Testuale Accesso Digitale.exe"" --edit-text ""%1"""
 
 ; --- SOTTOMENÙ IMMAGINI (SystemFileAssociations) ---
 ; .jpg

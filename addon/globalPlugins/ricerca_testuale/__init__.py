@@ -174,7 +174,7 @@ except ImportError:
 addonHandler.initTranslation()
 
 APP_TITLE = "Ricerca Testuale Accesso Digitale"
-APP_VERSION = "2.0.37"
+APP_VERSION = "2.0.38"
 DONATION_URL = "https://paypal.me/AccessoDigitale"
 YOUTUBE_URL = "https://www.youtube.com/@AccessoDigitale"
 GITHUB_URL = "https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases"
@@ -13176,8 +13176,9 @@ class WhatsNewFrame(wx.Frame):
             f"Benvenuto nella versione {APP_VERSION} dell'Add-on per NVDA!\n\n"
             "Ecco le principali novità di questo aggiornamento:\n"
             "--------------------------------------------------\n"
-            "• Dopo un riavvio di Windows, o se la schermata di accesso è ancora davanti, il registratore audio e il registratore video aspettano il PIN. Prima si inserisce il PIN, con la tastiera. Chi vede: il PIN si può inserire anche con il mouse, sulla schermata di Windows. Poi, se ci sono programmazioni in attesa, il registratore si apre come oggi. Se l'ora arriva mentre il PC è bloccato, il registratore aspetta lo sblocco. Vale per la Standalone e per l'Add-on.\n"
-            "• Nell'editor, se il testo è cambiato e premi Esc, Invio su Salva e chiudi, o un clic, scrive il file. A schermo, subito: «Testo salvato in …», con tutto il percorso. Nell'Add-on la voce parte dopo quattro decimi di secondo. Se l'editor si chiude, la stessa frase resta sulla finestra principale. Vale anche per Ctrl+S e per Invio su Salva, o un clic. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.3. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Nella Standalone installata, in Esplora file, su un file .bat, .cmd, .ps1 o .py, tasto destro o tasto Applicazioni: Apri con RTAD. Invio sulla voce, o un clic, apre il file nell'editor. Si legge e si può modificare. Il doppio clic su un .bat o un .cmd resta l'esecuzione. Nell'editor, Invio su Esegui, o un clic, lo lancia dopo la conferma. Annulla non lo esegue. L'Installer non mette RTAD in Apri con per i .bat e i .cmd, così il doppio clic continua a partire. Con Ctrl+Alt+V, trascinando il file sulla finestra, o con Sfoglia, il file va in elenco: Invio sul file lo apre nell'editor e non lo lancia. Poi Esegui, dopo la conferma. Portable e Add-on non hanno il menu di Esplora file: da lì si apre da Sfoglia, da Ctrl+Alt+V, o dall'elenco, poi Esegui. Un file .exe non si apre nell'editor. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.3. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
+            "• Resta dalla 2.0.37: Dopo un riavvio di Windows, o se la schermata di accesso è ancora davanti, il registratore audio e il registratore video aspettano il PIN. Prima si inserisce il PIN, con la tastiera. Chi vede: il PIN si può inserire anche con il mouse, sulla schermata di Windows. Poi, se ci sono programmazioni in attesa, il registratore si apre come oggi. Se l'ora arriva mentre il PC è bloccato, il registratore aspetta lo sblocco. Vale per la Standalone e per l'Add-on.\n"
+            "• Resta dalla 2.0.37: Nell'editor, se il testo è cambiato e premi Esc, Invio su Salva e chiudi, o un clic, scrive il file. A schermo, subito: «Testo salvato in …», con tutto il percorso. Nell'Add-on la voce parte dopo quattro decimi di secondo. Se l'editor si chiude, la stessa frase resta sulla finestra principale. Vale anche per Ctrl+S e per Invio su Salva, o un clic. Vale per la Standalone e per l'Add-on. Nell'Add-on, ultima versione NVDA testata: 2026.3.3. Le chat stanno nella cartella comune, insieme alla Standalone.\n"
             "• Resta dalla 2.0.36: Dopo l'installazione del Setup, in Windows, tra i programmi predefiniti, compare un solo RTAD: Ricerca Testuale Accesso Digitale. Prima c'erano quattro voci: RTAD Riproduttore, RTAD PDF, RTAD Testo e RTAD Documenti. Il solo RTAD tiene audio, video, PDF, testi, documenti Word, RTF, ODT e .xlsx, e anche EPUB, pagine HTML e immagini. Ogni tipo continua ad aprirsi come oggi: un audio o un video nel riproduttore, un PDF o un documento nel lettore, un testo semplice nell'editor, un'immagine in Tutto sull'immagine. Apri con e la finestra «Come vuoi aprire questo file?» mostrano Ricerca Testuale Accesso Digitale: puoi scegliere Sempre o Solo una volta. Da Strumenti, Imposta riproduttore predefinito in Windows, oppure Imposta RTAD predefinito per i PDF, oppure Imposta RTAD predefinito per i testi e i documenti: Invio sulla voce, o un clic, apre le impostazioni di Windows sulle app predefinite. Portable e Add-on non registrano le associazioni di Windows.\n"
             "• Resta dalla 2.0.36: Nella Standalone installata, il Registratore video sta negli stessi posti dove c'è già quello audio. Invia a ha Registratore video RTAD: Invio sulla voce, o un clic, apre il Registratore video. In Esplora file, sul vuoto del desktop o di una cartella, e sul tasto destro di una cartella: Registra video con RTAD. Invio sulla voce, o un clic, apre il Registratore video. Il registratore audio resta: Invia a Registratore RTAD, e Registra con RTAD. Il disco non ha queste voci. Portable e Add-on: niente menu di Esplora file automatico.\n"
             "• Resta dalla 2.0.36: All'apertura, se ci sono programmazioni in attesa e l'altro RTAD era già aperto, a schermo e a voce: «All'apertura, le programmazioni le segue l'altro RTAD, che era già aperto.» Se all'ora detta questo RTAD non le segue perché l'altro le ha già prese, resta la stessa frase. Vale per la Standalone e per l'Add-on.\n"
@@ -16741,9 +16742,7 @@ class SearchFrame(wx.Frame):
         elif rtad_textedit is not None and rtad_textedit.is_plain_editable(selected_path):
             ask = (
                 "edit",
-                "Apri ora questo testo nell'editor? "
-                "Si può scrivere, come nel Blocco note. "
-                "Invio sul pulsante Sì, oppure un clic.",
+                rtad_textedit.offer_open_sentence(selected_path),
             )
         elif ext in DOC_EXTS:
             ask = ("doc", "Apri ora la lettura di questo documento?")

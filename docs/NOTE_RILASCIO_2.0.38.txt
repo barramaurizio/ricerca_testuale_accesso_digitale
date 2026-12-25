@@ -1,0 +1,87 @@
+🌟 Novità della Versione 2.0.38
+(Testi pronti da incollare — ordine = campi Web con NVDA)
+
+Ordine campi GitHub «Draft new release»:
+  Tag → Titolo → Descrizione → Asset(s)
+
+Ordine campi NVDA Add-on DataStore:
+  Summary → Download URL → Source URL → Nome e cognome → License → License URL
+
+════════════════════════════════════════════════════════
+ADD-ON — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+v2.0.38
+
+Titolo:
+Ricerca Testuale Accesso Digitale - NVDA Add-on v2.0.38
+
+Descrizione:
+
+```markdown
+## 🇮🇹 Italiano
+
+- Nella Standalone installata, in Esplora file, su un file .bat, .cmd, .ps1 o .py, tasto destro o tasto Applicazioni: Apri con RTAD. Invio sulla voce, o un clic, apre il file nell'editor. Si legge e si può modificare. Il doppio clic su un .bat o un .cmd resta l'esecuzione. Nell'editor, Invio su Esegui, o un clic, lo lancia dopo la conferma. Annulla non lo esegue. L'Installer non mette RTAD in Apri con per i .bat e i .cmd, così il doppio clic continua a partire. Con Ctrl+Alt+V, trascinando il file sulla finestra, o con Sfoglia, il file va in elenco: Invio sul file lo apre nell'editor e non lo lancia. Poi Esegui, dopo la conferma. Portable e Add-on non hanno il menu di Esplora file: da lì si apre da Sfoglia, da Ctrl+Alt+V, o dall'elenco, poi Esegui. Un file .exe non si apre nell'editor. Vale per la Standalone e per l'Add-on.
+- Nell'Add-on, ultima versione NVDA testata: 2026.3.3. Le chat stanno nella cartella comune, insieme alla Standalone.
+
+## 🇬🇧 English
+
+- In the installed Standalone, in File Explorer, on a .bat, .cmd, .ps1 or .py file, right click or the Applications key: Apri con RTAD. Enter on the item, or a click, opens the file in the editor. You can read it and change it. Double click on a .bat or a .cmd still runs it. In the editor, Enter on Esegui, or a click, starts it after the confirmation. Annulla does not run it. The Installer does not put RTAD in Open with for .bat and .cmd, so double click still starts it. With Ctrl+Alt+V, dragging the file onto the window, or with Sfoglia, the file goes in the list: Enter on the file opens it in the editor and does not start it. Then Esegui, after the confirmation. Portable and Add-on do not have the File Explorer menu: from there you open it from Sfoglia, from Ctrl+Alt+V, or from the list, then Esegui. An .exe file does not open in the editor. Standalone and Add-on.
+- Last NVDA version tested: 2026.3.3. The chats live in the shared folder, together with the Standalone.
+```
+
+Asset(s):
+ricerca_testuale_accesso_digitale-2.0.38.nvda-addon
+
+════════════════════════════════════════════════════════
+STANDALONE — Release GitHub
+════════════════════════════════════════════════════════
+
+Tag:
+app-v2.0.38
+
+Titolo:
+Ricerca Testuale Accesso Digitale Standalone v2.0.38
+
+Descrizione:
+stessa della release Add-on (completa i bullet IT/EN sopra).
+
+Asset(s):
+Setup_RicercaTestualeAccessoDigitale_v2.0.38.exe
+RicercaTestualeAccessoDigitale_Portable_v2.0.38.exe
+
+════════════════════════════════════════════════════════
+ADD-ON — NVDA DataStore (ordine campi Web)
+════════════════════════════════════════════════════════
+
+Summary IT:
+Nella Standalone installata, su un .bat, .cmd, .ps1 o .py, Apri con RTAD apre l'editor. Poi Esegui, dopo la conferma. Il doppio clic resta l'esecuzione.
+
+Summary EN:
+In the installed Standalone, on a .bat, .cmd, .ps1 or .py, Apri con RTAD opens the editor. Then Esegui, after the confirmation. Double click still runs the file.
+
+Download URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale/releases/download/v2.0.38/ricerca_testuale_accesso_digitale-2.0.38.nvda-addon
+
+Source URL:
+https://github.com/barramaurizio/ricerca_testuale_accesso_digitale
+
+Nome e cognome:
+Maurizio Barra
+
+License:
+GPL v2
+
+License URL:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+---
+
+GitHub Desktop — Commit
+
+Summary:
+Aggiornamento Standalone e Add-on alla v2.0.38
+
+Description:
+Nella Standalone installata, su un .bat, .cmd, .ps1 o .py, tasto destro o tasto Applicazioni, Apri con RTAD apre il file nell'editor. Poi Esegui, dopo la conferma. Il doppio clic su un .bat o un .cmd resta l'esecuzione.

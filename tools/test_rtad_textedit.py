@@ -112,6 +112,15 @@ class NameTests(unittest.TestCase):
         self.assertFalse(t.is_runnable(r"C:\note\firma.html"))
         self.assertTrue(t.is_runnable(r"C:\note\avvia.cmd"))
         self.assertFalse(t.is_runnable(r"C:\note\pagina.html"))
+        ask_cmd = t.offer_open_sentence(r"C:\note\avvia.cmd")
+        self.assertIn("non lo lancia", ask_cmd)
+        self.assertIn("Esegui", ask_cmd)
+        self.assertIn("Invio sul pulsante Sì, oppure un clic.", ask_cmd)
+        ask_txt = t.offer_open_sentence(r"C:\note\lezione.txt")
+        self.assertIn("Blocco note", ask_txt)
+        self.assertNotIn("Esegui", ask_txt)
+        self.assertFalse(t.is_plain_editable(r"C:\Windows\notepad.exe"))
+        self.assertFalse(t.is_runnable(r"C:\Windows\notepad.exe"))
 
     def test_html_saves_the_text_with_tags(self):
         folder = tempfile.mkdtemp()
@@ -188,16 +197,40 @@ class FindTests(unittest.TestCase):
 
     def test_run_keeps_a_window_and_txt_does_not_run(self):
         cmd = t.run_command(r"J:\Juve\avvia.cmd", "py")
-        self.assertEqual(cmd[:2], ["cmd.exe", "/k"])
+        self.assertTrue(cmd[0].lower().endswith("cmd.exe"))
+        self.assertEqual(cmd[1], "/k")
         self.assertTrue(cmd[-1].endswith("avvia.cmd"))
+        if os.path.isfile(cmd[0]):
+            self.assertIn("system32", cmd[0].replace("/", "\\").lower())
+            self.assertNotIn("SYSTEM32", cmd[0])
         ps1 = t.run_command(r"J:\Juve\nota.ps1", "py")
+        self.assertTrue(ps1[0].lower().endswith("powershell.exe"))
         self.assertIn("-NoExit", ps1)
         self.assertIn("-File", ps1)
+        if os.path.isfile(ps1[0]):
+            self.assertIn("system32", ps1[0].replace("/", "\\").lower())
+            self.assertNotIn("SYSTEM32", ps1[0])
         py = t.run_command(r"J:\Juve\nota.py", r"C:\Python\python.exe")
         self.assertEqual(py[0], r"C:\Python\python.exe")
         self.assertEqual(t.run_command(r"J:\Juve\nota.txt", "py"), [])
         self.assertTrue(t.is_runnable(r"J:\Juve\avvia.bat"))
         self.assertFalse(t.is_runnable(r"J:\Juve\nota.txt"))
+
+    def test_pick_started_console_finds_the_new_window(self):
+        before = [(10, "C:\\WINDOWS\\system32\\cmd.exe")]
+        now = [
+            (10, "C:\\WINDOWS\\system32\\cmd.exe"),
+            (20, "C:\\WINDOWS\\system32\\cmd.exe - J:\\Juve\\avvia.cmd"),
+        ]
+        self.assertEqual(
+            t.pick_started_console(before, r"J:\Juve\avvia.cmd", now),
+            20,
+        )
+        only_new = [(10, "vecchia"), (30, "py.exe")]
+        self.assertEqual(
+            t.pick_started_console([(10, "vecchia")], r"J:\Juve\nota.py", only_new),
+            30,
+        )
 
 
 class ReadonlyCopyTests(unittest.TestCase):
